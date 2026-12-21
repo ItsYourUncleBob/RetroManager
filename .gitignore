@@ -1,0 +1,19 @@
+# Personal / machine-local files (prompts, scratch notes, downloads)
+/LocalFiles/
+
+# Claude Code per-user / runtime files (.claude/commands/ and a shared
+# .claude/settings.json ARE versioned)
+/.claude/settings.local.json
+/.claude/scheduled_tasks.lock
+CLAUDE.local.md
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.bak
+*.swp
+*~
+.vs/
+.idea/
