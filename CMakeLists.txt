@@ -37,7 +37,9 @@ enable_testing()
 # RetroManagerCore: everything that is not UI (data classes now; later importing, scraping, exporting).
 file(GLOB_RECURSE RetroCoreSources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Data/*.h"
-    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Data/*.cpp")
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Data/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Systems/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Systems/*.cpp")
 add_library(RetroManagerCore STATIC ${RetroCoreSources})
 target_include_directories(RetroManagerCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/App/Src)
 target_link_libraries(RetroManagerCore PUBLIC GDSerialization PRIVATE GDWarnings)
@@ -58,10 +60,13 @@ endif()
 file(GLOB_RECURSE RetroTestSources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Tests/*.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Tests/*.cpp")
+# The measurement program has its own main().
+list(FILTER RetroTestSources EXCLUDE REGEX "/App/Tests/Perf/")
 add_executable(RetroManagerTests ${RetroTestSources})
 target_include_directories(RetroManagerTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/App/Tests)
 target_compile_definitions(RetroManagerTests PRIVATE GD_ASSETS_ROOT="${GD_ASSETS_ROOT_DIR}"
-    RETRO_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/App/Tests/Data")
+    RETRO_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/App/Tests/Data"
+    RETRO_ASSETS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/App/Assets")
 target_link_libraries(RetroManagerTests PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,RetroManagerCore>" GDSerialization doctest GDWarnings)
 add_test(NAME RetroManagerTests COMMAND RetroManagerTests)
 
@@ -69,3 +74,19 @@ add_test(NAME RetroManagerTests COMMAND RetroManagerTests)
 add_test(NAME RetroManagerHeadless
     COMMAND RetroManager --headless 3 ${CMAKE_CURRENT_SOURCE_DIR}/App/Tests/Data/SmallProject
             --settings ${PROJECT_BINARY_DIR}/Tests/HeadlessSettings.json)
+
+# RetroManagerPerf: builds, saves, loads and changes a generated project of 50,000 games and 300,000 media records and prints the
+# times (Docs/Design/ProjectData.md). Not run by ctest: Build\<Preset>\Bin\RetroManagerPerf.exe [--systems N] [--games N] [--media N] [--keep].
+add_executable(RetroManagerPerf
+    App/Tests/Perf/Main.cpp
+    App/Tests/Perf/PerfOptions.cpp
+    App/Tests/Perf/PerfProcess.cpp
+    App/Tests/Perf/PerfReport.cpp
+    App/Tests/Perf/PerfRun.cpp
+    App/Tests/Support/LargeProjectBuilder.cpp)
+target_include_directories(RetroManagerPerf PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/App/Tests)
+target_compile_definitions(RetroManagerPerf PRIVATE RETRO_ASSETS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/App/Assets")
+target_link_libraries(RetroManagerPerf PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,RetroManagerCore>" GDSerialization GDWarnings)
+if(WIN32)
+    target_link_libraries(RetroManagerPerf PRIVATE psapi advapi32)
+endif()

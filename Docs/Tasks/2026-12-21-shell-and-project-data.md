@@ -87,7 +87,9 @@ commands, layout table incl. `App/Tests`, `Tools`, `Build`; conventions); `READM
 - [x] Step 2 - build and shell
 - [x] Step 3 - data classes (the class-level tests of Step 5's first bullet are in too)
 - [ ] Step 4 - system table, picker, Add Systems
+  - table loader done (`App/Src/Systems`, tests); picker and Add Systems pending
 - [ ] Step 5 - tests and measurement
+  - measurement done (`RetroManagerPerf`, results in `Docs/Design/ProjectData.md`); headless recording pending
 - [ ] Step 6 - documentation
 - [ ] Exit: `Tools\Build.ps1 -Preset Win64-Debug -Test` passes here and in the library; the user has built a
       project in the UI and agreed
@@ -155,3 +157,21 @@ commands, layout table incl. `App/Tests`, `Tools`, `Build`; conventions); `READM
   own-file patterns, icons from the library's manifest, group + tooltip on every property), `RetroRoundTripTests` (all properties of all classes, driven by the class
   description), `RetroProjectFilesTests` (file layout, cross-file references, delete / undo), `RetroCreateTests`, `SmallProjectTests`.
   `App/Tests/Data/SmallProject` is written by `TestProjectBuilder`; regenerate it with `RETROMANAGER_WRITE_SMALLPROJECT=1 RetroManagerTests`.
+
+### Step 4a / 5a decisions
+
+- **System table** (`App/Src/Systems`, part of `RetroManagerCore`): `RetroSystemInfo` (one entry), `RetroSystemTable` (plain value; `Load(file)`,
+  `LoadText(text)`, `Systems()`, `Find(id)`, `FindByCacheId(n)`, `DisplayName(id)` falling back to the id). Validation follows Step 4 plus: every
+  error names the entry, wrong member types are errors, unknown keys are ignored. There is no process-wide accessor yet and the file is not located
+  at run time; the application step owns both. Tests get the folder from the compile definition `RETRO_ASSETS_DIR` (`App/Assets`).
+- **Category** is its own enum `RetroSystemCategory {Console, Handheld, Computer, Arcade, Engine}` (what `Systems.json` uses), not the
+  `SystemCategory` of `RetroEnums.h`, which is the scraper configuration's filter (`All`, `Pinball`, `Other`, no `Engine`). Mapping between them
+  is left to the step that needs it.
+- **Pinned entries**: the first 39 entries are pinned in the test (cache id, id, ScreenScraper id); the 40th entry of Step 4's "first 40" is not
+  pinned yet (the list for this step had 39).
+- **Measurement program** `RetroManagerPerf` (`App/Tests/Perf`, not in ctest, not built into the test executable): the generator is
+  `App/Tests/Support/LargeProjectBuilder` (no doctest, so both executables use it; small-size smoke test in `LargeProjectTests.cpp`).
+  The load phase runs in a child process of the program so that its peak memory is its own. The scratch folder is in the system temp folder and is
+  deleted unless `--keep`. `--breakdown` adds a timer breakdown of the load.
+- Results, the targets and the analysis are in `Docs/Design/ProjectData.md`. The decision between child items and the compact fallback of plan 5.5
+  is left to the user (see there); nothing of the fallback is implemented.
