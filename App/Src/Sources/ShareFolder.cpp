@@ -128,7 +128,7 @@ std::expected<std::vector<FileEntry>, Error> ShareFolder::ListDirectory(std::str
     return entries;
 }
 
-std::expected<std::unique_ptr<ContentSource>, Error> ShareFolder::OpenFile(std::string_view sharePath) const
+std::expected<std::unique_ptr<GenericData::IReadSource>, Error> ShareFolder::OpenFile(std::string_view sharePath) const
 {
     const std::expected<fs::path, Error> local = LocalPath(sharePath);
     if (!local)
@@ -139,7 +139,7 @@ std::expected<std::unique_ptr<ContentSource>, Error> ShareFolder::OpenFile(std::
     std::expected<std::unique_ptr<LocalFileContentSource>, Error> source = LocalFileContentSource::Open(*local);
     if (!source)
         return std::unexpected(source.error());
-    return std::unique_ptr<ContentSource>(std::move(*source));
+    return std::unique_ptr<GenericData::IReadSource>(std::move(*source));
 }
 
 } // namespace RetroManager

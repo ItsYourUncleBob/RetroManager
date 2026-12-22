@@ -44,7 +44,7 @@ public:
     std::string Describe() const override;
     std::expected<FileEntry, GenericData::Error> Stat(std::string_view sharePath) const override;
     std::expected<std::vector<FileEntry>, GenericData::Error> ListDirectory(std::string_view sharePath) const override;
-    std::expected<std::unique_ptr<ContentSource>, GenericData::Error> OpenFile(std::string_view sharePath) const override;
+    std::expected<std::unique_ptr<GenericData::IReadSource>, GenericData::Error> OpenFile(std::string_view sharePath) const override;
 
 private:
     DiskImage() = default;

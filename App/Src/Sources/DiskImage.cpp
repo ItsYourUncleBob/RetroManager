@@ -147,7 +147,7 @@ std::expected<std::vector<FileEntry>, Error> DiskImage::ListDirectory(std::strin
     return entries;
 }
 
-std::expected<std::unique_ptr<ContentSource>, Error> DiskImage::OpenFile(std::string_view sharePath) const
+std::expected<std::unique_ptr<GenericData::IReadSource>, Error> DiskImage::OpenFile(std::string_view sharePath) const
 {
     std::expected<Ext4PathResult, Error> result = m_share->ResolvePath(sharePath, true);
     if (!result)
@@ -159,7 +159,7 @@ std::expected<std::unique_ptr<ContentSource>, Error> DiskImage::OpenFile(std::st
     std::expected<std::unique_ptr<Ext4ContentSource>, Error> source = Ext4ContentSource::Open(*m_share, result->inode);
     if (!source)
         return std::unexpected(source.error().WithContext(std::format("opening '{}'", sharePath)));
-    return std::unique_ptr<ContentSource>(std::move(*source));
+    return std::unique_ptr<GenericData::IReadSource>(std::move(*source));
 }
 
 } // namespace RetroManager

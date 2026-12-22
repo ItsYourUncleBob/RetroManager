@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <expected>
 #include <memory>
 #include <string>
@@ -7,7 +8,6 @@
 #include <vector>
 
 #include "Error.h"
-#include "Sources/CancelCheck.h"
 #include "Sources/FileEntry.h"
 #include "Sources/FileSource.h"
 
@@ -37,7 +37,7 @@ public:
     // Directories below that depth have childrenLoaded = false. `cancel` (may be null) is asked at each directory; a cancelled
     // build is an Error saying so. Damage in the source is an Error naming the directory.
     static std::expected<MemFileTree, GenericData::Error> Build(const FileSource& source, std::string_view root = "/", int maxDepth = -1,
-                                                                const CancelCheck* cancel = nullptr);
+                                                                const std::atomic<bool>* cancel = nullptr);
 
     // The root's share path as cleaned.
     const std::string& RootPath() const { return m_rootPath; }
@@ -61,7 +61,7 @@ private:
     MemFileTree() = default;
 
     static std::expected<void, GenericData::Error> ReadDirectory(const FileSource& source, const std::string& path, MemFileNode& node,
-                                                                 int depthLeft, const CancelCheck* cancel, MemFileTree& tree);
+                                                                 int depthLeft, const std::atomic<bool>* cancel, MemFileTree& tree);
 
     std::string m_rootPath;
     std::unique_ptr<MemFileNode> m_root;

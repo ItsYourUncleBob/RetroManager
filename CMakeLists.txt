@@ -41,10 +41,14 @@ file(GLOB_RECURSE RetroCoreSources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Systems/*.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Systems/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Sources/*.h"
-    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Sources/*.cpp")
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Sources/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/GameLists/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/GameLists/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Hashing/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Hashing/*.cpp")
 add_library(RetroManagerCore STATIC ${RetroCoreSources})
 target_include_directories(RetroManagerCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/App/Src)
-target_link_libraries(RetroManagerCore PUBLIC GDSerialization PRIVATE GDWarnings)
+target_link_libraries(RetroManagerCore PUBLIC GDSerialization GDFormats PRIVATE GDWarnings)
 
 # RetroManagerUi: the application's own widgets, dialogs and editor extensions (App/Src/Views).
 file(GLOB_RECURSE RetroUiSources CONFIGURE_DEPENDS

@@ -11,7 +11,6 @@
 #include <vector>
 
 #include "Sources/CheckedMath.h"
-#include "Sources/Crc32.h"
 #include "Sources/ImageFile.h"
 #include "Sources/ImageRegion.h"
 #include "Sources/SharePath.h"
@@ -38,11 +37,11 @@ void ReadRanges(const ImageFile& file, const std::vector<std::byte>& data, std::
 
 } // namespace
 
-TEST_CASE("Crc32 matches the standard check value")
+TEST_CASE("the test helper Crc32 matches the standard check value")
 {
     const std::vector<std::byte> text = TestBytes::FromText("123456789");
-    CHECK(Crc32::Compute(text) == 0xCBF43926u);
-    CHECK(Crc32::Compute({}) == 0u);
+    CHECK(TestBytes::Crc32(text) == 0xCBF43926u);
+    CHECK(TestBytes::Crc32({}) == 0u);
 }
 
 TEST_CASE("CheckedMath reports overflow instead of wrapping")

@@ -17,7 +17,7 @@ std::expected<std::unique_ptr<Ext4ContentSource>, Error> Ext4ContentSource::Open
     return std::unique_ptr<Ext4ContentSource>(new Ext4ContentSource(fs, std::move(*map)));
 }
 
-std::expected<std::size_t, Error> Ext4ContentSource::Read(std::uint64_t offset, std::span<std::byte> out) const
+std::expected<std::size_t, Error> Ext4ContentSource::Read(std::uint64_t offset, std::span<std::byte> out)
 {
     return m_fs.ReadFileBytes(m_map, offset, out);
 }

@@ -5,7 +5,6 @@
 
 #include <vector>
 
-#include "Sources/Crc32.h"
 #include "Sources/GptTable.h"
 #include "Sources/ImageFile.h"
 #include "Support/TestBytes.h"
@@ -168,9 +167,9 @@ TEST_CASE("GptTable rejects an entry that ends before it starts, even with a val
     std::span<std::byte> image(disk.bytes);
     TestBytes::Put64(image, 2 * 512 + 32, 5000);
     TestBytes::Put64(image, 2 * 512 + 40, 100);
-    TestBytes::Put32(image, 512 + 88, Crc32::Compute(image.subspan(2 * 512, 128 * 128)));
+    TestBytes::Put32(image, 512 + 88, TestBytes::Crc32(image.subspan(2 * 512, 128 * 128)));
     TestBytes::Put32(image, 512 + 16, 0);
-    TestBytes::Put32(image, 512 + 16, Crc32::Compute(image.subspan(512, 92)));
+    TestBytes::Put32(image, 512 + 16, TestBytes::Crc32(image.subspan(512, 92)));
     disk.bytes[disk.backupHeaderOffset + 40] ^= std::byte{0x01};
     const auto table = ReadFrom(folder, disk.bytes);
     REQUIRE_FALSE(table.has_value());

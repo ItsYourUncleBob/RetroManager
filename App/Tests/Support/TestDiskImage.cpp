@@ -4,7 +4,6 @@
 #include <fstream>
 #include <stdexcept>
 
-#include "Sources/Crc32.h"
 #include "Support/TestBytes.h"
 
 namespace RetroManagerTests
@@ -44,7 +43,7 @@ void WriteHeader(std::span<std::byte> sector, std::uint64_t myLba, std::uint64_t
     TestBytes::Put32(sector, 80, EntryCount);
     TestBytes::Put32(sector, 84, EntrySize);
     TestBytes::Put32(sector, 88, entryCrc);
-    TestBytes::Put32(sector, 16, RetroManager::Crc32::Compute(sector.first(92)));
+    TestBytes::Put32(sector, 16, TestBytes::Crc32(sector.first(92)));
 }
 
 } // namespace
@@ -117,7 +116,7 @@ TestDisk TestDiskImage::BuildGpt(const std::vector<TestPartition>& partitions)
     const std::uint64_t totalSectors = lastPartitionEnd + EntrySectors + 1;
     const std::uint64_t lastLba = totalSectors - 1;
     const std::uint64_t backupEntriesLba = totalSectors - 1 - EntrySectors;
-    const std::uint32_t entryCrc = RetroManager::Crc32::Compute(entries);
+    const std::uint32_t entryCrc = TestBytes::Crc32(entries);
 
     disk.bytes.assign(static_cast<std::size_t>(totalSectors * SectorSize), std::byte{0});
     std::vector<std::byte>& image = disk.bytes;

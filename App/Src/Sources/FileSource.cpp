@@ -46,7 +46,7 @@ std::string FileSource::ResolveSharePath(std::string_view systemId, std::string_
 
 std::expected<std::vector<std::byte>, Error> FileSource::ReadFile(std::string_view sharePath, std::uint64_t maxBytes) const
 {
-    std::expected<std::unique_ptr<ContentSource>, Error> file = OpenFile(sharePath);
+    std::expected<std::unique_ptr<GenericData::IReadSource>, Error> file = OpenFile(sharePath);
     if (!file)
         return std::unexpected(file.error());
     const std::uint64_t size = (*file)->Size();
@@ -61,11 +61,11 @@ std::expected<std::vector<std::byte>, Error> FileSource::ReadFile(std::string_vi
     return bytes;
 }
 
-std::expected<std::uint64_t, Error> FileSource::CopyFileTo(std::string_view sharePath, ByteSink& sink, std::size_t blockSize, const CancelCheck* cancel) const
+std::expected<std::uint64_t, Error> FileSource::CopyFileTo(std::string_view sharePath, GenericData::IByteSink& sink, std::size_t blockSize, const std::atomic<bool>* cancel) const
 {
     if (blockSize == 0)
         return std::unexpected(Error("the block size for copying a file must be greater than 0"));
-    std::expected<std::unique_ptr<ContentSource>, Error> file = OpenFile(sharePath);
+    std::expected<std::unique_ptr<GenericData::IReadSource>, Error> file = OpenFile(sharePath);
     if (!file)
         return std::unexpected(file.error());
     const std::uint64_t size = (*file)->Size();
@@ -73,7 +73,7 @@ std::expected<std::uint64_t, Error> FileSource::CopyFileTo(std::string_view shar
     std::uint64_t done = 0;
     while (done < size)
     {
-        if (cancel != nullptr && cancel->IsCancelled())
+        if (cancel != nullptr && cancel->load())
             return std::unexpected(Error(std::format("copying '{}' was cancelled after {} of {} bytes", sharePath, done, size)));
         const std::size_t want = static_cast<std::size_t>(std::min<std::uint64_t>(block.size(), size - done));
         std::expected<std::size_t, Error> read = (*file)->Read(done, std::span<std::byte>(block.data(), want));

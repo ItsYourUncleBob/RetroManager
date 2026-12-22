@@ -210,11 +210,7 @@ TEST_CASE("MemFileTree is a snapshot of a source")
     CHECK(links->IsFile("/roms/snes/Example Quest.sfc"));
 
     // A cancelled walk is an Error.
-    struct AlwaysCancelled : CancelCheck
-    {
-        bool IsCancelled() const override { return true; }
-    };
-    AlwaysCancelled cancel;
+    const std::atomic<bool> cancel {true};
     const auto cancelled = MemFileTree::Build(*image, "/", -1, &cancel);
     REQUIRE_FALSE(cancelled.has_value());
     CHECK(cancelled.error().Message().find("cancelled") != std::string_view::npos);

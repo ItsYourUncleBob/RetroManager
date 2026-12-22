@@ -1,4 +1,5 @@
 // <ostream> first: doctest only forward-declares std::ostream, which string_view stringification needs complete.
+#include <atomic>
 #include <ostream>
 
 #include <doctest/doctest.h>
@@ -351,7 +352,7 @@ TEST_CASE("files stream to a sink in blocks, with a cancel check")
     const auto image = OpenImage(fixture);
     const std::vector<std::byte>& large = BytesOf(fixture, "/roms/big/Large File.bin");
 
-    struct BlockSink : ByteSink
+    struct BlockSink : GenericData::IByteSink
     {
         std::vector<std::size_t> sizes;
         std::vector<std::byte> bytes;
@@ -378,21 +379,28 @@ TEST_CASE("files stream to a sink in blocks, with a cancel check")
 
     CHECK_FALSE(image->CopyFileTo("/roms/big/Large File.bin", sink, 0).has_value());
 
-    // Cancelled after three blocks.
-    struct CancelAfter : CancelCheck
+    // Cancelled after three blocks (the sink raises the flag).
+    std::atomic<bool> cancel {false};
+    struct CancellingSink : BlockSink
     {
-        mutable int asked = 0;
-        bool IsCancelled() const override { return ++asked > 3; }
+        std::atomic<bool>* flag = nullptr;
+        std::expected<void, GenericData::Error> Write(std::span<const std::byte> block) override
+        {
+            auto result = BlockSink::Write(block);
+            if (sizes.size() == 3)
+                flag->store(true);
+            return result;
+        }
     };
-    CancelAfter cancel;
-    BlockSink partial;
+    CancellingSink partial;
+    partial.flag = &cancel;
     const auto cancelled = image->CopyFileTo("/roms/big/Large File.bin", partial, 100000, &cancel);
     REQUIRE_FALSE(cancelled.has_value());
     CHECK(cancelled.error().Message().find("cancelled") != std::string_view::npos);
     CHECK(partial.sizes.size() == 3);
 
     // A sink that fails stops the copy and its Error is the result.
-    struct FailingSink : ByteSink
+    struct FailingSink : GenericData::IByteSink
     {
         std::expected<void, GenericData::Error> Write(std::span<const std::byte>) override { return std::unexpected(GenericData::Error("disk full")); }
     };

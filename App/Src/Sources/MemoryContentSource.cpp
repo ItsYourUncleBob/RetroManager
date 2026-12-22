@@ -6,7 +6,7 @@
 namespace RetroManager
 {
 
-std::expected<std::size_t, GenericData::Error> MemoryContentSource::Read(std::uint64_t offset, std::span<std::byte> out) const
+std::expected<std::size_t, GenericData::Error> MemoryContentSource::Read(std::uint64_t offset, std::span<std::byte> out)
 {
     if (offset >= m_bytes.size())
         return std::size_t{0};

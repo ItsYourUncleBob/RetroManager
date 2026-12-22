@@ -1,7 +1,16 @@
 #include "Support/TestBytes.h"
 
+#include "Crc32.h"
+
 namespace RetroManagerTests
 {
+
+std::uint32_t TestBytes::Crc32(std::span<const std::byte> bytes)
+{
+    GenericData::Crc32 crc;
+    crc.Update(bytes);
+    return crc.Final();
+}
 
 void TestBytes::Put16(std::span<std::byte> bytes, std::size_t offset, std::uint16_t value)
 {

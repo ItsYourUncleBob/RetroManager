@@ -11,9 +11,9 @@ namespace RetroManager
 using GenericData::Error;
 
 std::expected<void, Error> MemFileTree::ReadDirectory(const FileSource& source, const std::string& path, MemFileNode& node, int depthLeft,
-                                                      const CancelCheck* cancel, MemFileTree& tree)
+                                                      const std::atomic<bool>* cancel, MemFileTree& tree)
 {
-    if (cancel != nullptr && cancel->IsCancelled())
+    if (cancel != nullptr && cancel->load())
         return std::unexpected(Error(std::format("reading the tree below '{}' was cancelled", path)));
     std::expected<std::vector<FileEntry>, Error> entries = source.ListDirectory(path);
     if (!entries)
@@ -46,7 +46,7 @@ std::expected<void, Error> MemFileTree::ReadDirectory(const FileSource& source, 
     return {};
 }
 
-std::expected<MemFileTree, Error> MemFileTree::Build(const FileSource& source, std::string_view root, int maxDepth, const CancelCheck* cancel)
+std::expected<MemFileTree, Error> MemFileTree::Build(const FileSource& source, std::string_view root, int maxDepth, const std::atomic<bool>* cancel)
 {
     MemFileTree tree;
     tree.m_rootPath = SharePath::Clean(root);

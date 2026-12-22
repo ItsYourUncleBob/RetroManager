@@ -6,7 +6,7 @@
 
 #include "Log.h"
 #include "Sources/CheckedMath.h"
-#include "Sources/Crc32.h"
+#include "Crc32.h"
 
 namespace RetroManager
 {
@@ -16,6 +16,13 @@ using GenericData::Log;
 
 namespace
 {
+
+std::uint32_t ComputeCrc32(std::span<const std::byte> bytes)
+{
+    GenericData::Crc32 crc;
+    crc.Update(bytes);
+    return crc.Final();
+}
 
 // The on-disk header (UEFI specification 5.3.2); only the fields used are named.
 #pragma pack(push, 1)
@@ -120,7 +127,7 @@ std::expected<GptTable, Error> GptTable::ReadHeaderAt(const ImageFile& file, std
     // The header CRC is computed over headerSize bytes with the CRC field itself zero.
     std::array<std::byte, GptPartition::SectorSize> forCrc = sector;
     std::memset(forCrc.data() + offsetof(RawHeader, headerCrc32), 0, sizeof(header.headerCrc32));
-    if (Crc32::Compute(std::span<const std::byte>(forCrc.data(), header.headerSize)) != header.headerCrc32)
+    if (ComputeCrc32(std::span<const std::byte>(forCrc.data(), header.headerSize)) != header.headerCrc32)
         return std::unexpected(Error(std::format("header at LBA {} fails its CRC check", lba)));
     if (header.myLba != lba)
         return std::unexpected(Error(std::format("header at LBA {} says it is at LBA {}", lba, header.myLba)));
@@ -136,7 +143,7 @@ std::expected<GptTable, Error> GptTable::ReadHeaderAt(const ImageFile& file, std
     std::vector<std::byte> array(static_cast<std::size_t>(arrayBytes));
     if (std::expected<void, Error> read = file.Read(header.entryArrayLba * GptPartition::SectorSize, array); !read)
         return std::unexpected(Error(std::format("cannot read the partition entries of the header at LBA {}: {}", lba, read.error().Message())));
-    if (Crc32::Compute(array) != header.entryArrayCrc32)
+    if (ComputeCrc32(array) != header.entryArrayCrc32)
         return std::unexpected(Error(std::format("the partition entries of the header at LBA {} fail their CRC check", lba)));
 
     GptTable table;

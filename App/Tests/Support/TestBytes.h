@@ -19,6 +19,8 @@ public:
     static void Put16(std::span<std::byte> bytes, std::size_t offset, std::uint16_t value);
     static void Put32(std::span<std::byte> bytes, std::size_t offset, std::uint32_t value);
     static void Put64(std::span<std::byte> bytes, std::size_t offset, std::uint64_t value);
+    // CRC-32 (the library's) of the bytes.
+    static std::uint32_t Crc32(std::span<const std::byte> bytes);
     static std::uint16_t Get16(std::span<const std::byte> bytes, std::size_t offset);
     static std::uint32_t Get32(std::span<const std::byte> bytes, std::size_t offset);
 

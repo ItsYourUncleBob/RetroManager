@@ -15,7 +15,7 @@ std::expected<std::unique_ptr<LocalFileContentSource>, Error> LocalFileContentSo
     return std::unique_ptr<LocalFileContentSource>(new LocalFileContentSource(std::move(*file)));
 }
 
-std::expected<std::size_t, Error> LocalFileContentSource::Read(std::uint64_t offset, std::span<std::byte> out) const
+std::expected<std::size_t, Error> LocalFileContentSource::Read(std::uint64_t offset, std::span<std::byte> out)
 {
     if (offset >= m_file->Size())
         return std::size_t{0};
