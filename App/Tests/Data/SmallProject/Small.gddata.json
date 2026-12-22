@@ -1,0 +1,557 @@
+{
+  "$format": "GD.Data",
+  "$formatVersion": 1,
+  "$app": "RetroManager",
+  "$descriptionVersion": 1,
+  "$breakingVersion": 1,
+  "$root": {
+    "$type": "RetroProject",
+    "$id": "0x0001000000000001",
+    "$name": "Small",
+    "$order": "0x0000000000000000",
+    "Comments": "",
+    "ProjectName": "Small test project",
+    "ScrapeCacheRoot": "D:/Example/ScrapeCache",
+    "$children": [
+      {
+        "$type": "GamesData",
+        "$id": "0x0001000000000002",
+        "$name": "Games",
+        "$order": "0x0000000000100000",
+        "Comments": "",
+        "$children": [
+          {
+            "$type": "GamesConfig",
+            "$id": "0x0001000000000003",
+            "$name": "Games Config",
+            "$order": "0x0000000000100000",
+            "Comments": "",
+            "$children": [
+              {
+                "$type": "RetroImageSource",
+                "$id": "0x0001000000000004",
+                "$name": "Device Image",
+                "$order": "0x0000000000100000",
+                "Comments": "",
+                "UseInImport": true,
+                "UseForRoms": true,
+                "UseForMetaData": false,
+                "UseForBios": false,
+                "MediaSearchPattern": "",
+                "MetaDataMode": "Include",
+                "Filename": "D:/Example/device.img",
+                "$children": [
+                  {
+                    "$type": "MetaDataMapEntry",
+                    "$id": "0x0001000000000005",
+                    "$name": "fanart",
+                    "$order": "0x0000000000100000",
+                    "Comments": "",
+                    "SrcTag": "",
+                    "DstTag": "",
+                    "$children": []
+                  }
+                ]
+              },
+              {
+                "$type": "RetroFolderSource",
+                "$id": "0x0001000000000006",
+                "$name": "Share Folder",
+                "$order": "0x0000000000200000",
+                "Comments": "",
+                "UseInImport": true,
+                "UseForRoms": false,
+                "UseForMetaData": true,
+                "UseForBios": true,
+                "MediaSearchPattern": "media/{Tag}/{GameName}.*",
+                "MetaDataMode": "Exclude",
+                "FolderPath": "D:/Example/share",
+                "$children": [
+                  {
+                    "$type": "MetaDataMapEntry",
+                    "$id": "0x0001000000000007",
+                    "$name": "controlpanel",
+                    "$order": "0x0000000000100000",
+                    "Comments": "",
+                    "SrcTag": "controlpanel",
+                    "DstTag": "panel",
+                    "$children": []
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$type": "RetroSystems",
+            "$id": "0x0001000000000008",
+            "$name": "Systems",
+            "$order": "0x0000000000200000",
+            "Comments": "",
+            "$children": []
+          }
+        ]
+      },
+      {
+        "$type": "ScraperData",
+        "$id": "0x000100000000000e",
+        "$name": "Scraper",
+        "$order": "0x0000000000200000",
+        "Comments": "",
+        "$children": [
+          {
+            "$type": "ScraperConfig",
+            "$id": "0x000100000000000f",
+            "$name": "Scraper Config",
+            "$order": "0x0000000000100000",
+            "Comments": "",
+            "DefaultSource": "Any",
+            "ScreenScraperCacheRefreshDays": 7,
+            "PixelcadeMarqueesPath": "D:/Example/Pixelcade",
+            "RegionPriority": [ "Europe", "World" ],
+            "$children": [
+              {
+                "$type": "ScraperSystemConfig",
+                "$id": "0x0001000000000010",
+                "$name": "All Systems",
+                "$order": "0x0000000000100000",
+                "Comments": "",
+                "Category": "All",
+                "SpecificSystems": [ "snes", "nes" ],
+                "$children": [
+                  {
+                    "$type": "ScraperGameConfig",
+                    "$id": "0x0001000000000011",
+                    "$name": "Games",
+                    "$order": "0x0000000000100000",
+                    "Comments": "",
+                    "$children": [
+                      {
+                        "$type": "ScraperGameMediaConfig",
+                        "$id": "0x0001000000000012",
+                        "$name": "Box Front",
+                        "$order": "0x0000000000100000",
+                        "Comments": "",
+                        "Source": "ScreenScraperFirst",
+                        "RegionOverride": "Any",
+                        "PreferredDimensions": [ 600, 0 ],
+                        "DimensionTolerance": 1.5,
+                        "DimensionMatchMode": "Density",
+                        "MediaType": "BoxFront",
+                        "OutputTag": "image",
+                        "Priority": "High",
+                        "$children": [
+                          {
+                            "$type": "ScraperGameMediaFallback",
+                            "$id": "0x0001000000000013",
+                            "$name": "Box Back Fallback",
+                            "$order": "0x0000000000100000",
+                            "Comments": "",
+                            "Source": "Any",
+                            "RegionOverride": "Any",
+                            "PreferredDimensions": [ 0, 0 ],
+                            "DimensionTolerance": 1.5,
+                            "DimensionMatchMode": "Density",
+                            "MediaType": "BoxFront",
+                            "$children": []
+                          },
+                          {
+                            "$type": "ScraperSystemMediaFallback",
+                            "$id": "0x0001000000000014",
+                            "$name": "System Logo Fallback",
+                            "$order": "0x0000000000200000",
+                            "Comments": "",
+                            "Source": "Any",
+                            "RegionOverride": "Any",
+                            "PreferredDimensions": [ 0, 0 ],
+                            "DimensionTolerance": 1.5,
+                            "DimensionMatchMode": "Density",
+                            "MediaType": "SystemLogo",
+                            "$children": []
+                          },
+                          {
+                            "$type": "StaticFileFallback",
+                            "$id": "0x0001000000000015",
+                            "$name": "Placeholder",
+                            "$order": "0x0000000000300000",
+                            "Comments": "",
+                            "Source": "Any",
+                            "RegionOverride": "Any",
+                            "PreferredDimensions": [ 0, 0 ],
+                            "DimensionTolerance": 1.5,
+                            "DimensionMatchMode": "Density",
+                            "MediaFile": "",
+                            "$children": []
+                          }
+                        ]
+                      },
+                      {
+                        "$type": "ScraperGameMixConfig",
+                        "$id": "0x0001000000000016",
+                        "$name": "Marquee",
+                        "$order": "0x0000000000200000",
+                        "Comments": "",
+                        "OutputTag": "marquee",
+                        "Mix": "0x0001000000000027",
+                        "$children": []
+                      }
+                    ]
+                  },
+                  {
+                    "$type": "ScraperSystemMediaConfig",
+                    "$id": "0x0001000000000017",
+                    "$name": "System Logo",
+                    "$order": "0x0000000000200000",
+                    "Comments": "",
+                    "Source": "Any",
+                    "RegionOverride": "Any",
+                    "PreferredDimensions": [ 0, 0 ],
+                    "DimensionTolerance": 1.5,
+                    "DimensionMatchMode": "Density",
+                    "MediaType": "SystemLogo",
+                    "$children": [
+                      {
+                        "$type": "ScraperSystemMediaFallback",
+                        "$id": "0x0001000000000018",
+                        "$name": "Wheel Fallback",
+                        "$order": "0x0000000000100000",
+                        "Comments": "",
+                        "Source": "Any",
+                        "RegionOverride": "Any",
+                        "PreferredDimensions": [ 0, 0 ],
+                        "DimensionTolerance": 1.5,
+                        "DimensionMatchMode": "Density",
+                        "MediaType": "SystemLogo",
+                        "$children": []
+                      },
+                      {
+                        "$type": "StaticFileFallback",
+                        "$id": "0x0001000000000019",
+                        "$name": "Placeholder",
+                        "$order": "0x0000000000200000",
+                        "Comments": "",
+                        "Source": "Any",
+                        "RegionOverride": "Any",
+                        "PreferredDimensions": [ 0, 0 ],
+                        "DimensionTolerance": 1.5,
+                        "DimensionMatchMode": "Density",
+                        "MediaFile": "",
+                        "$children": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$type": "ScrapedData",
+            "$id": "0x000100000000001a",
+            "$name": "Scraped Data",
+            "$order": "0x0000000000200000",
+            "Comments": "",
+            "$children": []
+          },
+          {
+            "$type": "MixData",
+            "$id": "0x0001000000000022",
+            "$name": "Mixes",
+            "$order": "0x0000000000300000",
+            "Comments": "",
+            "$children": [
+              {
+                "$type": "MixMediaSources",
+                "$id": "0x0001000000000023",
+                "$name": "Mix Media Sources",
+                "$order": "0x0000000000100000",
+                "Comments": "",
+                "$children": [
+                  {
+                    "$type": "MixGameMediaSource",
+                    "$id": "0x0001000000000024",
+                    "$name": "Clear Logo Source",
+                    "$order": "0x0000000000100000",
+                    "Comments": "",
+                    "Source": "Any",
+                    "RegionOverride": "Any",
+                    "PreferredDimensions": [ 0, 0 ],
+                    "DimensionTolerance": 1.5,
+                    "DimensionMatchMode": "Density",
+                    "MediaType": "BoxFront",
+                    "$children": [
+                      {
+                        "$type": "ScraperGameMediaFallback",
+                        "$id": "0x0001000000000025",
+                        "$name": "Wheel Fallback",
+                        "$order": "0x0000000000100000",
+                        "Comments": "",
+                        "Source": "Any",
+                        "RegionOverride": "Any",
+                        "PreferredDimensions": [ 0, 0 ],
+                        "DimensionTolerance": 1.5,
+                        "DimensionMatchMode": "Density",
+                        "MediaType": "BoxFront",
+                        "$children": []
+                      }
+                    ]
+                  },
+                  {
+                    "$type": "MixSystemMediaSource",
+                    "$id": "0x0001000000000026",
+                    "$name": "System Logo Source",
+                    "$order": "0x0000000000200000",
+                    "Comments": "",
+                    "Source": "Any",
+                    "RegionOverride": "Any",
+                    "PreferredDimensions": [ 0, 0 ],
+                    "DimensionTolerance": 1.5,
+                    "DimensionMatchMode": "Density",
+                    "MediaType": "SystemLogo",
+                    "$children": []
+                  }
+                ]
+              },
+              {
+                "$type": "MixImage",
+                "$id": "0x0001000000000027",
+                "$name": "Marquee Mix",
+                "$order": "0x0000000000200000",
+                "Comments": "",
+                "CanvasPixelSize": [ 1080, 360 ],
+                "$children": [
+                  {
+                    "$type": "MixLayer",
+                    "$id": "0x0001000000000028",
+                    "$name": "Logo",
+                    "$order": "0x0000000000100000",
+                    "Comments": "",
+                    "Kind": "Media",
+                    "FillColor": "#000000ff",
+                    "MediaConfig": "0x0001000000000024",
+                    "TextureFilter": "Bilinear",
+                    "$components": [
+                      {
+                        "$type": "MixTransform",
+                        "$name": "Transform",
+                        "Comments": "",
+                        "Pos": [ 0, 0 ],
+                        "Anchor": [ 0.5, 0.5 ],
+                        "Origin": [ 0.5, 0.5 ],
+                        "Rotation": 0,
+                        "Scale": [ 1, 1 ],
+                        "SizeMode": "Natural",
+                        "FitSize": [ 0, 0 ]
+                      },
+                      {
+                        "$type": "MixDisplay",
+                        "$name": "Display",
+                        "Comments": "",
+                        "Visible": true,
+                        "Opacity": 1,
+                        "ZIndex": 1
+                      }
+                    ],
+                    "$children": [
+                      {
+                        "$type": "ImageClip",
+                        "$id": "0x000100000000002b",
+                        "$name": "Clip",
+                        "$order": "0x0000000000100000",
+                        "Comments": "",
+                        "Anchor": "Center",
+                        "Size": [ 0, 0 ],
+                        "$children": []
+                      },
+                      {
+                        "$type": "ImageResize",
+                        "$id": "0x000100000000002c",
+                        "$name": "Resize",
+                        "$order": "0x0000000000200000",
+                        "Comments": "",
+                        "Method": "Uniform",
+                        "TargetWidth": 0,
+                        "TargetHeight": 0,
+                        "ScaleWidth": 0,
+                        "ScaleHeight": 0,
+                        "$children": []
+                      },
+                      {
+                        "$type": "ImageTransform",
+                        "$id": "0x000100000000002d",
+                        "$name": "Transform",
+                        "$order": "0x0000000000300000",
+                        "Comments": "",
+                        "Translation": [ 0, 0 ],
+                        "Rotation": 0,
+                        "$children": []
+                      },
+                      {
+                        "$type": "MixLayer",
+                        "$id": "0x000100000000002e",
+                        "$name": "Shadow",
+                        "$order": "0x0000000000400000",
+                        "Comments": "",
+                        "Kind": "Media",
+                        "FillColor": "#000000ff",
+                        "MediaConfig": null,
+                        "TextureFilter": "Bilinear",
+                        "$components": [
+                          {
+                            "$type": "MixTransform",
+                            "$name": "Transform",
+                            "Comments": "",
+                            "Pos": [ 0, 0 ],
+                            "Anchor": [ 0, 0 ],
+                            "Origin": [ 0, 0 ],
+                            "Rotation": 0,
+                            "Scale": [ 1, 1 ],
+                            "SizeMode": "Natural",
+                            "FitSize": [ 0, 0 ]
+                          },
+                          {
+                            "$type": "MixDisplay",
+                            "$name": "Display",
+                            "Comments": "",
+                            "Visible": true,
+                            "Opacity": 1,
+                            "ZIndex": 0
+                          }
+                        ],
+                        "$children": []
+                      }
+                    ]
+                  },
+                  {
+                    "$type": "MixLayer",
+                    "$id": "0x0001000000000031",
+                    "$name": "Background",
+                    "$order": "0x0000000000200000",
+                    "Comments": "",
+                    "Kind": "SolidColor",
+                    "FillColor": "#14143cff",
+                    "MediaConfig": null,
+                    "TextureFilter": "Bilinear",
+                    "$components": [
+                      {
+                        "$type": "MixTransform",
+                        "$name": "Transform",
+                        "Comments": "",
+                        "Pos": [ 0, 0 ],
+                        "Anchor": [ 0, 0 ],
+                        "Origin": [ 0, 0 ],
+                        "Rotation": 0,
+                        "Scale": [ 1, 1 ],
+                        "SizeMode": "Natural",
+                        "FitSize": [ 0, 0 ]
+                      },
+                      {
+                        "$type": "MixDisplay",
+                        "$name": "Display",
+                        "Comments": "",
+                        "Visible": true,
+                        "Opacity": 1,
+                        "ZIndex": 0
+                      }
+                    ],
+                    "$children": []
+                  },
+                  {
+                    "$type": "MixImageFallback",
+                    "$id": "0x0001000000000034",
+                    "$name": "No Marquee",
+                    "$order": "0x0000000000300000",
+                    "Comments": "",
+                    "CanvasPixelSize": [ 1024, 1024 ],
+                    "$children": [
+                      {
+                        "$type": "MixLayer",
+                        "$id": "0x0001000000000035",
+                        "$name": "Colour",
+                        "$order": "0x0000000000100000",
+                        "Comments": "",
+                        "Kind": "Media",
+                        "FillColor": "#000000ff",
+                        "MediaConfig": null,
+                        "TextureFilter": "Bilinear",
+                        "$components": [
+                          {
+                            "$type": "MixTransform",
+                            "$name": "Transform",
+                            "Comments": "",
+                            "Pos": [ 0, 0 ],
+                            "Anchor": [ 0, 0 ],
+                            "Origin": [ 0, 0 ],
+                            "Rotation": 0,
+                            "Scale": [ 1, 1 ],
+                            "SizeMode": "Natural",
+                            "FitSize": [ 0, 0 ]
+                          },
+                          {
+                            "$type": "MixDisplay",
+                            "$name": "Display",
+                            "Comments": "",
+                            "Visible": true,
+                            "Opacity": 1,
+                            "ZIndex": 0
+                          }
+                        ],
+                        "$children": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "$type": "ScraperStaticImageConfig",
+                "$id": "0x0001000000000038",
+                "$name": "Frame",
+                "$order": "0x0000000000300000",
+                "Comments": "",
+                "ImagePath": "",
+                "$children": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "$type": "Destinations",
+        "$id": "0x0001000000000039",
+        "$name": "Destinations",
+        "$order": "0x0000000000300000",
+        "Comments": "",
+        "$children": [
+          {
+            "$type": "Destination",
+            "$id": "0x000100000000003a",
+            "$name": "Arcade cabinet",
+            "$order": "0x0000000000100000",
+            "Comments": "",
+            "Kind": "Batocera",
+            "RootPath": "D:/Example/share",
+            "ExportRoms": true,
+            "ExportBios": true,
+            "ExportMedia": true,
+            "KeepDeviceState": true,
+            "LastExport": "",
+            "$children": []
+          },
+          {
+            "$type": "Destination",
+            "$id": "0x000100000000003b",
+            "$name": "Staging folder",
+            "$order": "0x0000000000200000",
+            "Comments": "",
+            "Kind": "LocalFolder",
+            "RootPath": "D:/Example/staging",
+            "ExportRoms": true,
+            "ExportBios": false,
+            "ExportMedia": true,
+            "KeepDeviceState": true,
+            "LastExport": "",
+            "$children": []
+          }
+        ]
+      }
+    ]
+  }
+}

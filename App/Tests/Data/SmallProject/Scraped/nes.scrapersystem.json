@@ -1,0 +1,30 @@
+{
+  "$format": "GD.Data",
+  "$formatVersion": 1,
+  "$app": "RetroManager",
+  "$descriptionVersion": 1,
+  "$breakingVersion": 1,
+  "$parent": "0x000100000000001a",
+  "$root": {
+    "$type": "ScraperSystem",
+    "$id": "0x0001000000000020",
+    "$name": "nes",
+    "$order": "0x0000000000200000",
+    "Comments": "",
+    "System": "0x000100000000000c",
+    "$children": [
+      {
+        "$type": "ScraperGame",
+        "$id": "0x0001000000000021",
+        "$name": "Demo Puzzle",
+        "$order": "0x0000000000100000",
+        "Comments": "",
+        "Game": "0x000100000000000d",
+        "ScreenScraperGameId": "",
+        "CacheName": "Demo Puzzle",
+        "ProcessedImageTags": {},
+        "$children": []
+      }
+    ]
+  }
+}

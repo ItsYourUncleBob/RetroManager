@@ -1,0 +1,76 @@
+{
+  "$format": "GD.Data",
+  "$formatVersion": 1,
+  "$app": "RetroManager",
+  "$descriptionVersion": 1,
+  "$breakingVersion": 1,
+  "$parent": "0x000100000000001a",
+  "$root": {
+    "$type": "ScraperSystem",
+    "$id": "0x000100000000001b",
+    "$name": "snes",
+    "$order": "0x0000000000100000",
+    "Comments": "",
+    "System": "0x0001000000000009",
+    "$children": [
+      {
+        "$type": "ScraperGame",
+        "$id": "0x000100000000001c",
+        "$name": "Example Quest",
+        "$order": "0x0000000000100000",
+        "Comments": "",
+        "Game": "0x000100000000000a",
+        "ScreenScraperGameId": "100001",
+        "CacheName": "Example Quest",
+        "ProcessedImageTags": {},
+        "$children": [
+          {
+            "$type": "ScraperGameMedia",
+            "$id": "0x000100000000001d",
+            "$name": "Box Front",
+            "$order": "0x0000000000100000",
+            "Comments": "",
+            "SourceUrl": "",
+            "Crc": "",
+            "Region": "",
+            "StorageLocation": "Example Quest/BoxFront.png",
+            "FileSize": "0",
+            "Source": "ScreenScraper",
+            "MediaType": "BoxFront",
+            "ConfigRef": "0x0001000000000012",
+            "Locked": false,
+            "HasAlternatives": false,
+            "$children": []
+          }
+        ]
+      },
+      {
+        "$type": "ScraperGame",
+        "$id": "0x000100000000001e",
+        "$name": "Sample Racer",
+        "$order": "0x0000000000200000",
+        "Comments": "",
+        "Game": "0x000100000000000b",
+        "ScreenScraperGameId": "",
+        "CacheName": "Sample Racer",
+        "ProcessedImageTags": {},
+        "$children": []
+      },
+      {
+        "$type": "ScraperSystemMedia",
+        "$id": "0x000100000000001f",
+        "$name": "System Logo",
+        "$order": "0x0000000000300000",
+        "Comments": "",
+        "SourceUrl": "",
+        "Crc": "",
+        "Region": "",
+        "StorageLocation": "",
+        "FileSize": "0",
+        "Source": "Unknown",
+        "MediaType": "SystemLogo",
+        "$children": []
+      }
+    ]
+  }
+}

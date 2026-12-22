@@ -39,5 +39,5 @@ from.
   model, destinations, eleven stages with exit demonstrations, risks.
 - `Docs/PlanningDocs/SourceSurvey.md`: the facts about the existing code that the plan relies on.
 - Stage 1 (the library and TestDataEditor) is tracked in the GenericDataEditor repository, in
-  `Docs/Tasks/2026-12-21-library-and-test-data-editor.md`. Later stages each get a task document in the
+  `Docs/CompletedTasks/2026-12-21-library-and-test-data-editor.md` (completed 2026-12-21). Later stages each get a task document in the
   repository they change when they start.

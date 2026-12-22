@@ -1,0 +1,21 @@
+#pragma once
+
+#include "Data/RetroDataBase.h"
+
+namespace RetroManager
+{
+
+// What was scraped: one ScraperSystem per system, each in a file of its own.
+class ScrapedData : public GDItem
+{
+    GD_CLASS(ScrapedData, GDItem)
+    GD_CLASS_DISPLAY_NAME("Scraped Data")
+    GD_CLASS_ICON("inventory_2")
+    GD_ALLOWED_CHILDREN(ScraperSystem)
+
+public:
+    ScrapedData();
+    ~ScrapedData() override;
+};
+
+} // namespace RetroManager
