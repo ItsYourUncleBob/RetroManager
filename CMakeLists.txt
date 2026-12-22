@@ -44,6 +44,8 @@ file(GLOB_RECURSE RetroCoreSources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Sources/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/GameLists/*.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/GameLists/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Import/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Import/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Hashing/*.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Hashing/*.cpp")
 add_library(RetroManagerCore STATIC ${RetroCoreSources})
@@ -134,4 +136,19 @@ target_compile_definitions(RetroManagerPerf PRIVATE RETRO_ASSETS_DIR="${CMAKE_CU
 target_link_libraries(RetroManagerPerf PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,RetroManagerCore>" GDSerialization GDWarnings)
 if(WIN32)
     target_link_libraries(RetroManagerPerf PRIVATE psapi advapi32)
+endif()
+
+# RetroManagerSourcesPerf: measures the game list reader, ROM hashing and the ROM index with generated data (Docs/Design/Sources.md). Not run by ctest:
+# Build\<Preset>\Bin\RetroManagerSourcesPerf.exe --phase gamelist|throughput|batch.
+add_executable(RetroManagerSourcesPerf
+    App/Tests/Perf/SourcesPerfMain.cpp
+    App/Tests/Perf/PerfProcess.cpp
+    App/Tests/Support/TestBytes.cpp
+    App/Tests/Support/TestFolder.cpp
+    App/Tests/Support/TestMainThread.cpp
+    App/Tests/Support/TestZipWriter.cpp)
+target_include_directories(RetroManagerSourcesPerf PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/App/Tests)
+target_link_libraries(RetroManagerSourcesPerf PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,RetroManagerCore>" GDSerialization GDWarnings)
+if(WIN32)
+    target_link_libraries(RetroManagerSourcesPerf PRIVATE psapi advapi32)
 endif()

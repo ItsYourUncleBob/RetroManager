@@ -30,7 +30,7 @@ Port from Qt types to `std`, reading only:
   files only), with 1 KB and 4 KB block sizes, a symlink, a file with several extents, a deep folder; and a folder source in a temporary
   folder.
 
-### Step 3 - Game lists, folder scan and hashing (`App/Src/GameLists`, `App/Src/Sources`)
+### Step 3 - Game lists, folder scan and hashing (`App/Src/GameLists`, `App/Src/Import`, `App/Src/Hashing`)
 
 - `GameListReader` (from the old reader) on the library's XML wrapper; reads through the source interface, so it works for images and folders.
 - Plain-folder scan: a folder source without a `gamelist.xml` for a system is scanned by that system's extensions from the system table.
@@ -70,7 +70,7 @@ approval), this document.
 
 - [ ] Step 1 - library support (other repository)
 - [x] Step 2 - reading sources (debug and release `Tools\Build.ps1 -Test` pass)
-- [ ] Step 3 - game lists, folder scan, hashing, ROM index
+- [x] Step 3 - game lists, folder scan, hashing, ROM index (debug and release `Tools\Build.ps1 -Test` pass; design in `Docs/Design/Sources.md`)
 - [ ] Step 4 - import services
 - [ ] Step 5 - image browser panel and commands
 - [ ] Step 6 - documentation
@@ -134,3 +134,28 @@ independent tool. Instead the test writer spells out every field's byte offset f
 reader's structure offsets against the same numbers and the layout against literal block numbers. To validate once by hand when a Linux tool is
 available: write a test image to disk and run `e2fsck -fn` and `debugfs -R "ls -l /roms/snes"` on the SHARE partition (the image has one
 superblock and no backups, so `e2fsck` will note that).
+
+### Step 3 decisions (game lists, scan, hashing, index)
+
+Design: `Docs/Design/Sources.md`. Folders: `App/Src/GameLists` (reader), `App/Src/Import` (the scan; the import services of step 4 go here too),
+`App/Src/Hashing` (hasher, batch, index). The library's `IReadSource`, `IByteSink`, `Crc32` and an atomic cancel flag replaced the local
+`ContentSource`, `ByteSink`, `CancelCheck` and `Crc32` (the sources' `Read` is non-const; they are still safe from several threads).
+
+- Game lists: `GameListReader` (`Load(FileSource, path)`, `LoadFile`, `LoadText`, `LoadBytes`) gives `GameListResult { list, problems }`.
+  Values are kept as found; `GameListValues::NormalizeDate` is the date helper. Deviations from the old reader: tags are matched without
+  regard to case; a missing name comes from the file name without its last extension (the old code cut at the first dot); `<folder>`
+  entries are read into their own list; `yes`/`no` also count as booleans; the `source` attribute and `<provider><System>` are kept.
+- Scan: `RomScanner::Scan(source, system, SystemFolderMap, options, cancel)`. Skip list: names starting with `.`; folders `media`, `images`,
+  `videos`, `manuals`, `snap`, `wheel`, `marquee` and `downloaded_*` (any case); `gamelist.xml`; links to folders; depth limit 4.
+  m3u/cue: a candidate `.m3u` hides the files it names; a candidate `.cue` hides the files of its `FILE` lines (so `.bin` only when `.cue` is
+  in the list); a playlist that is not a candidate hides nothing. Folder-to-system mapping is only `SystemFolderMap` (system id today).
+  Hidden is the dot rule only: `FileSource` carries no Windows hidden attribute.
+- Hashing: zips with exactly one file entry (folders not counted) are hashed by the entry, streamed; everything else as the file; a damaged
+  zip or entry falls back to the file with a `problem`. The old `.gz` unwrapping and the "ignore `.txt` entries" rule are not carried.
+  `RomHashBatch` takes a `shared_ptr<const FileSource>`, one task per file, results on the main thread queue; it saves the index when it ends.
+- Index: JSON array of entries keyed by the caller's path (the batch uses `<system id>/<relative path>`); location policy in `RomIndexLocation`
+  (`mayWriteIntoSource` constructor parameter, default true). An existing index inside a source is not read when writing into sources is off.
+  The "source id" is a string the caller supplies; it is made safe as a file name (other characters become `_`), so two ids that differ only
+  in such characters would share a file: use ids made of letters, digits, `-` and `_`.
+- Measured (Release): 20,000-game list 0.35 s, peak 162 MB; hashing 989 MB/s on 31 threads (131 MB/s on one); 5,000 small files 1.16 s cold
+  and 0.003 s with the index.
