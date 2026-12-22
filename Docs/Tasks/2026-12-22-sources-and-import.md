@@ -69,7 +69,7 @@ approval), this document.
 ## Status
 
 - [ ] Step 1 - library support (other repository)
-- [ ] Step 2 - reading sources
+- [x] Step 2 - reading sources (debug and release `Tools\Build.ps1 -Test` pass)
 - [ ] Step 3 - game lists, folder scan, hashing, ROM index
 - [ ] Step 4 - import services
 - [ ] Step 5 - image browser panel and commands
@@ -86,3 +86,51 @@ Asked of the user on 2026-12-22 (answers to be recorded here):
 3. Whether a disk image or share folder is available on the development machine for the user's own manual trial at the end of the stage
    (tests never read a real collection).
 4. Whether WebP images occur in the sources' media and need decoding in this stage.
+
+### Step 2 decisions (reading sources, `App/Src/Sources`)
+
+Class map, old (`BatoceraUtilsLib`) to new (namespace `RetroManager`, target `RetroManagerCore`):
+
+| Old | New |
+|---|---|
+| `ImageFile` (partition state, writing) | `ImageFile` (read-only, 64-bit offsets, mutex) + `ImageRegion` (a partition: checked, relative reads) |
+| `GptTable`, `GptPartitionEntry`, `Guid` (read part) | `GptTable`, `GptPartition`, `Guid` (CRC checked, falls back to the backup header) |
+| `Ext4Structs.h`, `Ext4Geometry` | `Ext4Structs.h`, `Ext4Geometry`, `Ext4InodeInfo`, `Ext4DirEntry`, `Ext4ExtentMap`, `Ext4PathResult` |
+| `Ext4Reader` | `Ext4FileSystem` (inodes, directories, extents, file bytes) + `Ext4PathResolver` (paths and symbolic links) |
+| `DeferredExt4ContentSource`, `InlineContentSource`, `LocalDiskFileContentSource` | `Ext4ContentSource`, `MemoryContentSource`, `LocalFileContentSource` behind `ContentSource` |
+| `MemFileTree` | `MemFileTree` (a read-only snapshot built from any `FileSource`; no lazy placeholders other than a depth limit) |
+| `BatoceraFileSource` | `FileSource` (+ `FileEntry`, `SharePath`, `ByteSink`, `CancelCheck`) |
+| `BatoceraDiskImage` (read paths) | `DiskImage` |
+| `BatoceraShareFiles` | `ShareFolder` |
+
+Not ported: `Ext4Writer`, `BatoceraImageWriter`, `BatoceraEtcher`, `EtcherUtils`, `BatoceraWriteDest`, `ScratchDir`, the content sources that
+write or scratch, `CopyFileInto`, the games-list discovery in the old classes (step 3 does it through `FileSource`). The old code never read
+the FAT32 BOOT partition (it only copied it), so there is no FAT32 reader; `DiskImage::PartitionRegion` gives the raw bytes.
+
+Threading rule: a source is opened once and is read-only. Every method of `FileSource`, `Ext4FileSystem`, `ContentSource`, `MemFileTree` and
+`ImageFile` is const and may be called from any number of threads at once. Reads of one image file go through one file handle serialised by a
+mutex, so threads share correctness, not speed; a worker that wants its own handle calls `DiskImage::Open` on the same path again (reads a
+GPT, a superblock and the group table). A source must outlive the `ContentSource` objects it made. Tested with 8 threads on one image and on one file.
+
+Behaviour decided:
+- Group descriptor table: block 2 for 1 KB blocks, block 1 otherwise; `s_desc_size` (at least 64) with the 64bit feature, else 32.
+- Symbolic links are followed inside the file system, relative and absolute; absolute ones are tried from the root after removing the
+  mount point `/userdata` (where Batocera mounts SHARE). Nested depth limit 8, 40 links per lookup, a link met again while it is followed is a
+  loop. A link that does not resolve is listed with `FileKind::Missing`, `isSymlink` and a `LinkState` (Broken, Loop, TooDeep); a missing path is
+  not an Error. `".."` is resolved on the real path and stays at the root. Links to directories are shown but `MemFileTree` does not enter them.
+- Errors: `std::expected<T, GenericData::Error>`; every read is checked against the partition and the file; the messages start with what was being
+  read (`ext4 superblock`, `inode 12`, `directory inode 2`, ...). Sizes and block numbers from disk go through `CheckedMath`.
+- File names are the raw bytes from the directory (UTF-8 in practice; the old code decoded them as Latin-1). Names with `/` or NUL are an Error.
+- Whole-file reads are capped (`FileSource::ReadFile`, default 256 MiB, caller can change); larger files are streamed by `CopyFileTo` with a block
+  size, a `ByteSink` and an optional `CancelCheck`.
+
+Not supported (each gives an Error that says so): inodes without the extents flag (old ext2/ext3 block maps; the old reader read only the 12
+direct blocks and silently stopped), compression, meta_bg, journal-device and encrypted file systems, inline data that continues in extended
+attributes, inline directories, 4 KB-sector disks (GPT with 512-byte sectors only), checksums are not verified, FAT32 is not read. A folder source
+follows operating-system links only; a Windows folder is not case sensitive, an ext4 image is.
+
+Test image validation: neither WSL, `debugfs`, `e2fsck` nor 7-Zip is installed on the development machine (checked), so the image was not checked by an
+independent tool. Instead the test writer spells out every field's byte offset from the kernel documentation, and `TestExt4WriterTests.cpp` asserts the
+reader's structure offsets against the same numbers and the layout against literal block numbers. To validate once by hand when a Linux tool is
+available: write a test image to disk and run `e2fsck -fn` and `debugfs -R "ls -l /roms/snes"` on the SHARE partition (the image has one
+superblock and no backups, so `e2fsck` will note that).

@@ -39,7 +39,9 @@ file(GLOB_RECURSE RetroCoreSources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Data/*.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Data/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Systems/*.h"
-    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Systems/*.cpp")
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Systems/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Sources/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Sources/*.cpp")
 add_library(RetroManagerCore STATIC ${RetroCoreSources})
 target_include_directories(RetroManagerCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/App/Src)
 target_link_libraries(RetroManagerCore PUBLIC GDSerialization PRIVATE GDWarnings)
