@@ -23,5 +23,7 @@ int main(int argc, char** argv)
     launch.buildTimeApplicationAssetsRoot = RETRO_ASSETS_DIR;
     launch.applicationAssetsFolderName = RetroManager::RetroStartup::AssetsFolderName;
     launch.editor.application.windowIconFile = RetroManager::RetroStartup::WindowIconFile;
+    // The application's command, menu and context-menu entry, installed once the editor exists and before a project opens.
+    launch.onEditorCreated = &RetroManager::RetroStartup::OnEditorCreated;
     return GDEEditorLauncher::Run(argc, argv, launch);
 }

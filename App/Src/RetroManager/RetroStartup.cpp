@@ -6,6 +6,7 @@
 #include "Data/RetroDescriptionWidgets.h"
 #include "Log.h"
 #include "Systems/RetroSystemTableService.h"
+#include "Views/RetroEditorExtensions.h"
 #include "Views/RetroViewWidgets.h"
 
 namespace RetroManager
@@ -32,6 +33,11 @@ void RetroStartup::Prepare(const std::filesystem::path& buildTimeAssets)
     }
     // No path in the message: the draw-list check records the output panel, and a recording holds no machine path.
     Log::Info() << "System table: " << RetroSystemTableService::Table().Systems().size() << " systems loaded";
+}
+
+void RetroStartup::OnEditorCreated(GDEEditorApplication& editor)
+{
+    RetroEditorExtensions::Install(editor);
 }
 
 } // namespace RetroManager

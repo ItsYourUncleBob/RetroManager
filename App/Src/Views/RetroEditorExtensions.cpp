@@ -13,6 +13,7 @@
 #include "GDItem.h"
 #include "Log.h"
 #include "Menus/GDEMenuModel.h"
+#include "Tree/GDEProjectTree.h"
 #include "Systems/RetroSystemAdder.h"
 #include "Systems/RetroSystemTableService.h"
 #include "Views/RetroAddSystemsDialog.h"
@@ -32,7 +33,11 @@ RetroEditorExtensions::RetroEditorExtensions(GDEEditorApplication& editor) : m_e
         command->SetDescription("Add systems of the system table to the project");
     }
     command->Bind(this, &RetroEditorExtensions::AddSystems, &RetroEditorExtensions::CanAddSystems);
-    editor.AddMenu(std::string(MenuName), "&Retro", this, "Help");
+    editor.AddMenu(std::string(MenuName), "&Collection", this, "Help");
+    if (GDEProjectTree* tree = editor.ProjectTree())
+    {
+        tree->AddContextCommand(std::string(AddSystemsCommandId), std::string(SystemsClassName));
+    }
 }
 
 RetroEditorExtensions::~RetroEditorExtensions() = default;

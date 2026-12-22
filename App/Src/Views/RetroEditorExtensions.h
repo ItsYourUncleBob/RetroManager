@@ -18,19 +18,22 @@ namespace RetroManager
 
 class RetroAddSystemsDialog;
 
-// What RetroManager adds to the library's editor once it exists: the command "Retro.AddSystems" ("Add Systems...") and the
-// application menu "Retro" that holds it. The command lists the systems of the system table that the project does not have yet in
+// What RetroManager adds to the library's editor once it exists: the command "Retro.AddSystems" ("Add Systems..."), the application
+// menu "Collection" that holds it (later stages add Import, Filter and Export there) and the entry of the same command in the project
+// tree's context menu of a RetroSystems item. The command lists the systems of the system table that the project does not have yet in
 // RetroAddSystemsDialog and, on OK, creates a RetroSystem for each ticked one in ONE undo step (RetroSystemAdder).
 //
-// Install must run right after GDEEditorApplication::Create. The library's launcher has no hook for that yet (see the task
-// document, Step 4b decisions), so the program does not call it; the UI tests do.
+// Install must run right after GDEEditorApplication::Create: the program does it from RetroStartup::OnEditorCreated, which is the
+// launcher's onEditorCreated callback; the UI tests call it directly.
 class RetroEditorExtensions : public GenericData::SignalReceiver, public GenericData::GDEMenuProvider
 {
 public:
     static constexpr std::string_view AddSystemsCommandId = "Retro.AddSystems";
-    static constexpr std::string_view MenuName = "Retro";
+    static constexpr std::string_view MenuName = "Collection";
+    // The class whose project-tree context menu offers the command.
+    static constexpr std::string_view SystemsClassName = "RetroSystems";
 
-    // Registers the command and the menu for `editor`, which must outlive the extensions. The extensions are kept until the next
+    // Registers the command, the menu and the context-menu entry for `editor`, which must outlive the extensions. The extensions are kept until the next
     // Install or Uninstall; the editor must be destroyed first.
     static RetroEditorExtensions& Install(GenericData::GDEEditorApplication& editor);
     // Releases the extensions (tests, before the editor goes away).
@@ -47,7 +50,7 @@ public:
     // The open dialog, or null.
     RetroAddSystemsDialog* Dialog() const { return m_dialog; }
 
-    // The "Retro" menu: the command.
+    // The "Collection" menu: the command.
     void BuildMenu(std::string_view menuName, GenericData::GDEMenuModel& model) override;
     void ExecuteCustomItem(std::string_view menuName, int tag) override;
 

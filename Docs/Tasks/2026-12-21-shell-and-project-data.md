@@ -86,9 +86,9 @@ commands, layout table incl. `App/Tests`, `Tools`, `Build`; conventions); `READM
 - [ ] Step 1 - library support (other repository)
 - [x] Step 2 - build and shell
 - [x] Step 3 - data classes (the class-level tests of Step 5's first bullet are in too)
-- [ ] Step 4 - system table, picker, Add Systems
-  - table loader, run-time service, picker widget and the Add Systems command with its dialog are built and tested; the command is
-    not reachable from the program until the launcher has an "editor created" hook (Step 4b decisions)
+- [x] Step 4 - system table, picker, Add Systems
+  - table loader, run-time service, picker widget and the Add Systems command with its dialog are built and tested; the command is wired
+    into the program (Step 4c decisions)
 - [x] Step 5 - tests and measurement
   - measurement done (`RetroManagerPerf`, results in `Docs/Design/ProjectData.md`); headless recording done (`RetroManagerDrawListCheck`)
 - [ ] Step 6 - documentation
@@ -102,8 +102,6 @@ commands, layout table incl. `App/Tests`, `Tools`, `Build`; conventions); `READM
 - The old sources (`RetroTools`) and the scrape cache copy are read-only references on the development machine;
   nothing is copied from them except table values and class / property definitions rewritten for this library.
 - The application icon and the `App/Assets` lookup are hooked up (Step 4b decisions); the icon is an original cartridge drawing.
-- WAITING FOR THE LIBRARY: Add Systems needs an "editor created" hook in `GDEEditorLauncher` and a context-menu extension in
-  `GDEProjectTree` (Step 4b decisions).
 
 ### Step 2 decisions
 
@@ -216,3 +214,15 @@ commands, layout table incl. `App/Tests`, `Tools`, `Build`; conventions); `READM
 - **Headless recording**: ctest `RetroManagerDrawListCheck` (`--draw-list-check App/Tests/Expected/HeadlessEditor --select "Games/Systems/snes/Example Quest"
   --select-second "Scraper/Mixes/Marquee Mix/Logo"` on SmallProject); `Tools/HeadlessCheck.ps1 [-WriteExpected]` records / compares it. The expected files are LF
   and hold no machine path; Debug and Release record the same text.
+
+### Step 4c decisions (wiring Add Systems; library Step 3c)
+
+- The library now has `GDEEditorLaunchOptions::onEditorCreated` and `GDEProjectTree::AddContextCommand` (library task document, Step 3c). `main()` sets
+  `launch.onEditorCreated = &RetroStartup::OnEditorCreated`, which calls `RetroEditorExtensions::Install(editor)`; the launcher reloads the keymaps afterwards.
+- `Install` registers `Retro.AddSystems` (the id is unchanged), adds the application menu **Collection** (was "Retro"; it holds Add Systems for now, later stages
+  add Import, Filter and Export) before Help, and the context command `Retro.AddSystems` for the class `RetroSystems` (shown for a single selected Systems
+  container). `RetroEditorExtensions::MenuName` is "Collection".
+- Tests (`RetroAddSystemsTests`): the Collection menu exists and holds the command, no "Retro" menu; the context menu of `Games/Systems` holds the command,
+  that of `Games/Systems/snes` and `Games` does not.
+- `App/Tests/Expected/HeadlessEditor` was recorded again: the only differences in both files are the new menu-bar entry "Collection" and the shifted
+  "Help" entry (text and mnemonic underline).

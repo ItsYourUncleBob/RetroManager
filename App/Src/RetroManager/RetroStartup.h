@@ -2,6 +2,11 @@
 
 #include <filesystem>
 
+namespace GenericData
+{
+class GDEEditorApplication;
+} // namespace GenericData
+
 namespace RetroManager
 {
 
@@ -22,6 +27,10 @@ public:
     // with the library's GDEAssetsLocator::FindApplicationAssets, exactly as the launcher looks it up for its own use. A table that
     // cannot be loaded is logged as an error and the program starts with an empty table (the system pickers then show plain text).
     static void Prepare(const std::filesystem::path& buildTimeAssets);
+
+    // The launcher's onEditorCreated callback: installs RetroEditorExtensions (the Add Systems command, the Collection menu and the
+    // RetroSystems context-menu entry) into the new editor, before a project is opened.
+    static void OnEditorCreated(GenericData::GDEEditorApplication& editor);
 };
 
 } // namespace RetroManager

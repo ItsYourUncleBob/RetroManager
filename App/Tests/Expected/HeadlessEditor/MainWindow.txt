@@ -19,8 +19,10 @@ text "View" role ui size 13.00 at 80.00 34.00 color #ebebebff wrap 0.00 max 46.0
 line 88.00 49.00 97.00 49.00 #ebebebff w 1.00
 text "Tools" role ui size 13.00 at 126.00 34.00 color #ebebebff wrap 0.00 max 49.00 elide right align center
 line 134.00 49.00 142.00 49.00 #ebebebff w 1.00
-text "Help" role ui size 13.00 at 175.00 34.00 color #ebebebff wrap 0.00 max 44.00 elide right align center
+text "Collection" role ui size 13.00 at 175.00 34.00 color #ebebebff wrap 0.00 max 77.00 elide right align center
 line 183.00 49.00 192.00 49.00 #ebebebff w 1.00
+text "Help" role ui size 13.00 at 252.00 34.00 color #ebebebff wrap 0.00 max 44.00 elide right align center
+line 260.00 49.00 269.00 49.00 #ebebebff w 1.00
 clip-
 clip+ 0.00 54.00 1280.00 718.00
 clip+ 4.00 58.00 1272.00 710.00

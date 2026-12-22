@@ -11,6 +11,8 @@
 
 #include "Commands/GDECommandRegistry.h"
 #include "Menus/GDEMenuBar.h"
+#include "Menus/GDEMenuModel.h"
+#include "Tree/GDEProjectTree.h"
 #include "Systems/RetroSystemAdder.h"
 #include "Systems/RetroSystemLabels.h"
 #include "Systems/RetroSystemTableService.h"
@@ -38,7 +40,39 @@ RetroAddSystemsDialog& OpenDialog(UiFixture& f)
     return *extensions.Dialog();
 }
 
+// True when the project tree's context menu for the item at `path` holds the Add Systems command.
+bool ContextMenuHasAddSystems(UiFixture& f, std::string_view path)
+{
+    auto* item = dynamic_cast<GDItem*>(GDEObjectPathResolver::Resolve(*f.document, path));
+    REQUIRE(item != nullptr);
+    f.editor->Selection().Set({item});
+    f.Settle();
+    GDEProjectTree* tree = f.editor->ProjectTree();
+    REQUIRE(tree != nullptr);
+    GDEMenuModel menu;
+    tree->BuildMenu("ProjectTreeContext", menu);
+    return menu.IndexOfCommand(std::string(RetroEditorExtensions::AddSystemsCommandId)) >= 0;
+}
+
 } // namespace
+
+TEST_CASE("The Collection menu holds Add Systems, and so does the context menu of the Systems container only")
+{
+    UiFixture f;
+    CHECK_FALSE(ContextMenuHasAddSystems(f, "Games/Systems"));
+    RetroEditorExtensions& extensions = RetroEditorExtensions::Install(*f.editor);
+
+    CHECK(f.editor->MenuBar().FindMenu("Collection") >= 0);
+    CHECK(f.editor->MenuBar().FindMenu("Retro") < 0);
+    GDEMenuModel model;
+    extensions.BuildMenu("Collection", model);
+    CHECK(model.IndexOfCommand(std::string(RetroEditorExtensions::AddSystemsCommandId)) == 0);
+
+    CHECK(ContextMenuHasAddSystems(f, "Games/Systems"));
+    CHECK_FALSE(ContextMenuHasAddSystems(f, "Games/Systems/snes"));
+    CHECK_FALSE(ContextMenuHasAddSystems(f, "Games"));
+    RetroEditorExtensions::Uninstall();
+}
 
 TEST_CASE("The dialog lists the missing systems, filters them and keeps ticks while a search hides them")
 {
