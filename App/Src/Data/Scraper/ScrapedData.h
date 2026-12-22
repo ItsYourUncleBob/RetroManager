@@ -9,6 +9,7 @@ namespace RetroManager
 class ScrapedData : public GDItem
 {
     GD_CLASS(ScrapedData, GDItem)
+    GD_CLASS_FIXED
     GD_CLASS_DISPLAY_NAME("Scraped Data")
     GD_CLASS_ICON("inventory_2")
     GD_ALLOWED_CHILDREN(ScraperSystem)

@@ -16,6 +16,7 @@
 #include "GDRegistry.h"
 #include "GDSerializer.h"
 #include "Data/RetroProject.h"
+#include "Support/TestNewProject.h"
 
 using namespace GenericData;
 using namespace RetroManager;
@@ -64,7 +65,7 @@ TEST_CASE("RetroProject is saved and loaded with its two properties")
 
     {
         GDDocument built("Test");
-        std::unique_ptr<RetroProject> project = GDRegistry::Instance().Create<RetroProject>(CreateMode::New);
+        std::unique_ptr<RetroProject> project = RetroManagerTests::TestNewProject::Create(built);
         REQUIRE(project != nullptr);
         project->SetId(UniqueId(0x0001000000000001));
         project->SetName("Test");

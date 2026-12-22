@@ -5,8 +5,9 @@
 namespace RetroManager
 {
 
-// The root of a RetroManager project (plan 5.1). A new project arrives with its fixed containers: GamesData, ScraperData and
-// Destinations, each with the parts of RetroCreateCompleters.
+// The root of a RetroManager project (plan 5.1). A new project arrives with its fixed containers (GD_CLASS_FIXED, created by the
+// library): GamesData (GamesConfig, RetroSystems), ScraperData (ScraperConfig, ScrapedData, MixData with MixMediaSources) and
+// Destinations.
 class RetroProject : public GDProject
 {
     GD_CLASS(RetroProject, GDProject)
@@ -25,10 +26,6 @@ class RetroProject : public GDProject
 public:
     RetroProject();
     ~RetroProject() override;
-
-    // A project made through GDRegistry (File > New, tests) is given its fixed containers here: the library runs create
-    // completers only for items added under a parent, never for a root.
-    void OnCreated() override;
 };
 
 } // namespace RetroManager

@@ -44,10 +44,22 @@ add_library(RetroManagerCore STATIC ${RetroCoreSources})
 target_include_directories(RetroManagerCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/App/Src)
 target_link_libraries(RetroManagerCore PUBLIC GDSerialization PRIVATE GDWarnings)
 
-# RetroManager: the program. The data classes register themselves from static initialisers, so the whole archive is linked.
-add_executable(RetroManager App/Src/RetroManager/Main.cpp)
-target_link_libraries(RetroManager PRIVATE GDEditor "$<LINK_LIBRARY:WHOLE_ARCHIVE,RetroManagerCore>" GDCore GDWarnings)
-target_compile_definitions(RetroManager PRIVATE GD_ASSETS_ROOT="${GD_ASSETS_ROOT_DIR}")
+# RetroManagerUi: the application's own widgets, dialogs and editor extensions (App/Src/Views).
+file(GLOB_RECURSE RetroUiSources CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Views/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Views/*.cpp")
+add_library(RetroManagerUi STATIC ${RetroUiSources})
+target_link_libraries(RetroManagerUi PUBLIC RetroManagerCore GDEditor PRIVATE GDWarnings)
+
+# RetroManager: the program (App/Src/RetroManager). The data classes register themselves from static initialisers, so the whole archive
+# of RetroManagerCore is linked.
+file(GLOB_RECURSE RetroProgramSources CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/RetroManager/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/RetroManager/*.cpp")
+add_executable(RetroManager ${RetroProgramSources})
+target_link_libraries(RetroManager PRIVATE RetroManagerUi GDEditor "$<LINK_LIBRARY:WHOLE_ARCHIVE,RetroManagerCore>" GDCore GDWarnings)
+target_compile_definitions(RetroManager PRIVATE GD_ASSETS_ROOT="${GD_ASSETS_ROOT_DIR}"
+    RETRO_ASSETS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/App/Assets")
 if(WIN32)
     # A GUI-subsystem program with the standard main() entry; the launcher attaches the parent console.
     set_target_properties(RetroManager PROPERTIES WIN32_EXECUTABLE TRUE)
@@ -60,8 +72,9 @@ endif()
 file(GLOB_RECURSE RetroTestSources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Tests/*.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Tests/*.cpp")
-# The measurement program has its own main().
+# The measurement program and the UI tests have their own main().
 list(FILTER RetroTestSources EXCLUDE REGEX "/App/Tests/Perf/")
+list(FILTER RetroTestSources EXCLUDE REGEX "/App/Tests/Ui/")
 add_executable(RetroManagerTests ${RetroTestSources})
 target_include_directories(RetroManagerTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/App/Tests)
 target_compile_definitions(RetroManagerTests PRIVATE GD_ASSETS_ROOT="${GD_ASSETS_ROOT_DIR}"
@@ -75,6 +88,31 @@ add_test(NAME RetroManagerHeadless
     COMMAND RetroManager --headless 3 ${CMAKE_CURRENT_SOURCE_DIR}/App/Tests/Data/SmallProject
             --settings ${PROJECT_BINARY_DIR}/Tests/HeadlessSettings.json)
 
+# RetroManagerUiTests: the widgets, dialogs and editor extensions of RetroManagerUi in a real editor under SDL's dummy video driver
+# (no window opens).
+file(GLOB_RECURSE RetroUiTestSources CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Tests/Ui/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Tests/Ui/*.cpp")
+add_executable(RetroManagerUiTests ${RetroUiTestSources}
+    App/Tests/Support/TestFolder.cpp
+    App/Tests/Support/TestNewProject.cpp)
+target_include_directories(RetroManagerUiTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/App/Tests)
+target_compile_definitions(RetroManagerUiTests PRIVATE GD_ASSETS_ROOT="${GD_ASSETS_ROOT_DIR}"
+    RETRO_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/App/Tests/Data"
+    RETRO_ASSETS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/App/Assets")
+target_link_libraries(RetroManagerUiTests PRIVATE RetroManagerUi "$<LINK_LIBRARY:WHOLE_ARCHIVE,RetroManagerCore>" GDEditor doctest GDWarnings)
+add_test(NAME RetroManagerUiTests COMMAND RetroManagerUiTests)
+set_tests_properties(RetroManagerUiTests PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy")
+
+# The headless draw-list gate: opens the small project under the dummy driver in a fixed state (scale 1.0, 1280x800, default theme and
+# layout, a game selected, then a mix layer) and compares the recorded draw list of every window with App/Tests/Expected/HeadlessEditor
+# (Tools/HeadlessCheck.ps1 -WriteExpected records them again after an intended UI change).
+add_test(NAME RetroManagerDrawListCheck
+    COMMAND RetroManager --draw-list-check ${CMAKE_CURRENT_SOURCE_DIR}/App/Tests/Expected/HeadlessEditor
+            --out ${PROJECT_BINARY_DIR}/Tests/DrawListCheck
+            --select "Games/Systems/snes/Example Quest" --select-second "Scraper/Mixes/Marquee Mix/Logo"
+            ${CMAKE_CURRENT_SOURCE_DIR}/App/Tests/Data/SmallProject)
+
 # RetroManagerPerf: builds, saves, loads and changes a generated project of 50,000 games and 300,000 media records and prints the
 # times (Docs/Design/ProjectData.md). Not run by ctest: Build\<Preset>\Bin\RetroManagerPerf.exe [--systems N] [--games N] [--media N] [--keep].
 add_executable(RetroManagerPerf
@@ -83,7 +121,8 @@ add_executable(RetroManagerPerf
     App/Tests/Perf/PerfProcess.cpp
     App/Tests/Perf/PerfReport.cpp
     App/Tests/Perf/PerfRun.cpp
-    App/Tests/Support/LargeProjectBuilder.cpp)
+    App/Tests/Support/LargeProjectBuilder.cpp
+    App/Tests/Support/TestNewProject.cpp)
 target_include_directories(RetroManagerPerf PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/App/Tests)
 target_compile_definitions(RetroManagerPerf PRIVATE RETRO_ASSETS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/App/Assets")
 target_link_libraries(RetroManagerPerf PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,RetroManagerCore>" GDSerialization GDWarnings)

@@ -12,7 +12,7 @@ class Destination : public GDItem
 {
     GD_CLASS(Destination, GDItem)
     GD_CLASS_DISPLAY_NAME("Destination")
-    GD_CLASS_ICON("open_in_new")
+    GD_CLASS_ICON("destination")
     GD_IS_LEAF
 
     GD_PROPERTY(DestinationKind, Kind, DestinationKind::LocalFolder)

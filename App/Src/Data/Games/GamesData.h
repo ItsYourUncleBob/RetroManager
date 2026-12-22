@@ -9,6 +9,7 @@ namespace RetroManager
 class GamesData : public GDItem
 {
     GD_CLASS(GamesData, GDItem)
+    GD_CLASS_FIXED
     GD_CLASS_DISPLAY_NAME("Games")
     GD_CLASS_ICON("category")
     GD_ALLOWED_CHILDREN(GamesConfig, RetroSystems)

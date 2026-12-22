@@ -1,0 +1,6 @@
+{
+  "system": "retro_console",
+  "game": "retro_dpad",
+  "destination": "retro_tray",
+  "mix_image": "retro_picture"
+}

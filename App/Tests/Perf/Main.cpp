@@ -3,12 +3,14 @@
 #include <cstdio>
 #include <string>
 
+#include "Data/RetroDescriptionWidgets.h"
 #include "Perf/PerfOptions.h"
 #include "Perf/PerfRun.h"
 
 int main(int argc, char** argv)
 {
     using namespace RetroManagerPerf;
+    RetroManager::RetroDescriptionWidgets::Register();
     const std::expected<PerfOptions, std::string> options = PerfOptions::Parse(argc, argv);
     if (!options)
     {

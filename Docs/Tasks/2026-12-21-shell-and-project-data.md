@@ -87,9 +87,10 @@ commands, layout table incl. `App/Tests`, `Tools`, `Build`; conventions); `READM
 - [x] Step 2 - build and shell
 - [x] Step 3 - data classes (the class-level tests of Step 5's first bullet are in too)
 - [ ] Step 4 - system table, picker, Add Systems
-  - table loader done (`App/Src/Systems`, tests); picker and Add Systems pending
-- [ ] Step 5 - tests and measurement
-  - measurement done (`RetroManagerPerf`, results in `Docs/Design/ProjectData.md`); headless recording pending
+  - table loader, run-time service, picker widget and the Add Systems command with its dialog are built and tested; the command is
+    not reachable from the program until the launcher has an "editor created" hook (Step 4b decisions)
+- [x] Step 5 - tests and measurement
+  - measurement done (`RetroManagerPerf`, results in `Docs/Design/ProjectData.md`); headless recording done (`RetroManagerDrawListCheck`)
 - [ ] Step 6 - documentation
 - [ ] Exit: `Tools\Build.ps1 -Preset Win64-Debug -Test` passes here and in the library; the user has built a
       project in the UI and agreed
@@ -100,8 +101,9 @@ commands, layout table incl. `App/Tests`, `Tools`, `Build`; conventions); `READM
   and every push wait for the user's request.
 - The old sources (`RetroTools`) and the scrape cache copy are read-only references on the development machine;
   nothing is copied from them except table values and class / property definitions rewritten for this library.
-- WAITING FOR THE LIBRARY: the application icon and the `App/Assets` lookup are not hooked up yet; they wait for the library's asset-folder step (step 1 follow-up).
-- Open: which application icon to use (a simple made-up one is drawn for now).
+- The application icon and the `App/Assets` lookup are hooked up (Step 4b decisions); the icon is an original cartridge drawing.
+- WAITING FOR THE LIBRARY: Add Systems needs an "editor created" hook in `GDEEditorLauncher` and a context-menu extension in
+  `GDEProjectTree` (Step 4b decisions).
 
 ### Step 2 decisions
 
@@ -129,10 +131,8 @@ commands, layout table incl. `App/Tests`, `Tools`, `Build`; conventions); `READM
   `ImageOperation`. `MixImageFallback` derives from `MixCanvas`, not `MixImage` as before, and `ScraperGameMediaFallback`
   / `ScraperGameMediaConfig` / `MixGameMediaSource` are siblings, because the library accepts a child when its class *derives
   from* an allowed class: with the old derivation a media config would have been allowed under itself and a fallback mix wherever a mix is.
-- **Create completers**: the library runs completers only for an item added under a parent, never for a root (File > New creates the
-  root through `GDRegistry::Create`). `RetroCreateCompleters` therefore registers completers for `GamesData`, `ScraperData` and
-  `MixData`, and `RetroProject::OnCreated()` (called by the registry for a new root, tests included) calls the same
-  `AddFixedChildren`. A new `MixLayer` needs no completer: `Transform` (`MixTransform`) and `Display` (`MixDisplay`) are required components.
+- **Create completers**: SUPERSEDED by Step 4b (`GD_CLASS_FIXED`; `RetroCreateCompleters` and `RetroProject::OnCreated` are gone). A new `MixLayer`
+  needs no completer: `Transform` (`MixTransform`) and `Display` (`MixDisplay`) are required components.
 - **Game name**: `RetroGame` uses the item's own `Name` as the game name (the library's `GDObject` already has a `Name` property
   that cannot be redeclared); the class is `GD_NAME_UNIQUE(false)` so two games may share a name. The old read-only metadata
   fields are editable now (the user may type a value, plan 5.3); hashes, device state and the source references stay read-only.
@@ -152,7 +152,7 @@ commands, layout table incl. `App/Tests`, `Tools`, `Build`; conventions); `READM
 - **Types**: the old `QPoint` / `QVector2D` properties (`PreferredDimensions`, `CanvasPixelSize`, clip `Size`, transform vectors) are `Vector2` (floats).
   `ProcessedImageTags` stays (hidden dictionary) on `ScraperGame`.
 - **Not done**: the old read-only "Info" counters (not serialised there either) and `GD_NAME_FROM` (the library does not keep
-  the name in step with a property); the fixed containers are not protected (the library has no such notion yet).
+  the name in step with a property); the fixed containers are protected since Step 4b.
 - **Tests** (`App/Tests`, `Support/` holds the helpers): `RetroEnumsTests`, `RetroClassTests` (allowed-children table, leaf, abstract,
   own-file patterns, icons from the library's manifest, group + tooltip on every property), `RetroRoundTripTests` (all properties of all classes, driven by the class
   description), `RetroProjectFilesTests` (file layout, cross-file references, delete / undo), `RetroCreateTests`, `SmallProjectTests`.
@@ -175,3 +175,44 @@ commands, layout table incl. `App/Tests`, `Tools`, `Build`; conventions); `READM
   deleted unless `--keep`. `--breakdown` adds a timer breakdown of the load.
 - Results, the targets and the analysis are in `Docs/Design/ProjectData.md`. The decision between child items and the compact fallback of plan 5.5
   is left to the user (see there); nothing of the fallback is implemented.
+
+### Step 4b decisions
+
+- **Fixed containers**: `GamesData`, `GamesConfig`, `RetroSystems`, `ScraperData`, `ScraperConfig`, `ScrapedData`, `MixData`, `MixMediaSources` and
+  `Destinations` carry `GD_CLASS_FIXED`; the library creates them with their parent (a new project's root through `GDCreateCompleters::CompleteRoot`,
+  and when a loaded file lacks them, not marked modified). `RetroCreateCompleters` and `RetroProject::OnCreated` were deleted (nothing in them did
+  more than create these containers). Their item names are the class display names. Tests (`RetroCreateTests`): exactly once and named after the
+  display names, saved and loaded, a hand-written minimal project file loads with them and is not dirty, a second one is refused, none can be removed or
+  renamed. Test code makes a new root with `Tests/Support/TestNewProject::Create(document)` (registry + `CompleteRoot`). `App/Tests/Data/SmallProject` is
+  unchanged: it loads identically and was not regenerated.
+- **Application assets**: `App/Assets` is the application asset folder (`launch.buildTimeApplicationAssetsRoot` = the source tree, else `App/Assets` found
+  from the executable upwards; `RetroStartup::AssetsFolderName`). `Icons/AppIcon.svg` (an original cartridge) is the window icon. Four original class icons
+  in `Icons/20|24` (`retro_console`, `retro_dpad`, `retro_tray`, `retro_picture`) with `Icons/Remap.json` mapping the logical names `system`, `game`,
+  `destination`, `mix_image`; used by `RetroSystem` / `ScraperSystem`, `RetroGame`, `Destination`, `MixImage`. `Assets/README.md` records that they are
+  original work under the MIT licence. `RetroClassTests` accepts the application's remap keys and checks both sizes exist.
+- **System table at run time**: `RetroSystemTableService` (Core, static; `Load(<assets>/Data)`, `Table()`, `HasTable()`, `Set` / `Clear` for tests).
+  `RetroStartup::Prepare` (program, start of `main()`) registers the widgets and finds the asset folder with `GDEAssetsLocator::FindApplicationAssets`, the same
+  call the launcher makes for its own use. A failure is logged as an error and the program starts with an empty table. The success line is
+  "System table: N systems loaded" without a path, because the draw-list check records the output panel.
+- **System picker** (`RetroSystem`): description side `RetroDescriptionWidgets::Register()` (Core; start of `main()`, `TestMain`, perf and UI test mains),
+  editor side `RetroViewWidgets::Register()` (`App/Src/Views`). The library has no searchable dropdown (`GDEDropdown` is a plain popup list and the
+  ComboBox / List choice sources carry no display labels), so `RetroSystemRow` is a read-only field showing "Display Name (id)" plus a button that opens
+  `RetroSystemPickerDialog` (search field over a list sorted by display name; double click, Return or OK chooses). The id is stored; an id the table does
+  not know shows as "<id> (unknown system)". Without a table the row is a plain editable text field (tooltip explains). The factory gives a whole list
+  property the widget named by its attribute, so the creator returns the library's `GDECollectionRow` for a list; the library passes the attribute down to
+  the elements, which therefore get `RetroSystemRow` (works, tested). `RetroSystem.System` and `ScraperSystemConfig.SpecificSystems` use it.
+- **Add Systems**: UI-free `RetroSystemAdder` (`MissingSystems`, `Add` as one `GDTransaction`: item name = id, System = id, IsIncluded = true; unknown id changes
+  nothing; ids already present are skipped), `RetroSystemLabels` (labels, sorting, search), dialog `RetroAddSystemsDialog` (check boxes under category headings,
+  search, Select All / None on the shown ones, ticks survive a search, OK enabled while something is ticked), `RetroEditorExtensions::Install(editor)` (command
+  `Retro.AddSystems`, application menu "Retro" before Help). Library gaps, so NOT reachable from the program yet (nothing is registered from
+  `main()` except the widgets): (1) `GDEEditorLaunchOptions` has no "editor created" hook; needed:
+  `using EditorReady = void (*)(GDEEditorApplication&); EditorReady onEditorCreated = nullptr;` called by `GDEEditorLauncher::RunWith` right after
+  `GDEEditorApplication::Create` succeeds (before the project opens), where the program would call `RetroEditorExtensions::Install`. (2) `GDEProjectTree` has
+  only `AddQuickAdd` for its context menu; needed: a way to add a command entry for an item class, for example
+  `AddContextCommand(std::string commandId, std::string itemClass)` which `BuildMenu` shows as a command item for an item of that class (here `RetroSystems`).
+- **Layout**: `RetroManagerUi` (static library, `App/Src/Views`), `RetroManager` (`App/Src/RetroManager`: `Main.cpp`, `RetroStartup`), `RetroManagerUiTests`
+  (`App/Tests/Ui`, a real editor under the dummy video driver on a copy of SmallProject, its own main). The test `Screenshot of the Add Systems dialog...`
+  writes `AddSystems.bmp` when `RETRO_UI_SCREENSHOT_DIR` is set.
+- **Headless recording**: ctest `RetroManagerDrawListCheck` (`--draw-list-check App/Tests/Expected/HeadlessEditor --select "Games/Systems/snes/Example Quest"
+  --select-second "Scraper/Mixes/Marquee Mix/Logo"` on SmallProject); `Tools/HeadlessCheck.ps1 [-WriteExpected]` records / compares it. The expected files are LF
+  and hold no machine path; Debug and Release record the same text.

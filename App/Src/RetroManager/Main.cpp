@@ -3,16 +3,25 @@
 // application (RetroManagerCore) register themselves when the program starts.
 
 #include "Application/GDEEditorLauncher.h"
+#include "RetroManager/RetroStartup.h"
 
 using namespace GenericData;
 
 int main(int argc, char** argv)
 {
+    // Widgets and the system table first: the launcher builds the description, which names the widgets.
+    RetroManager::RetroStartup::Prepare(RETRO_ASSETS_DIR);
+
     GDEEditorLaunchOptions launch;
     launch.editor.applicationName = "RetroManager";
     launch.editor.applicationTitle = "Retro Manager";
     launch.editor.rootClassName = "RetroProject";
     // No organisation: the user settings go under the application name alone.
     launch.buildTimeAssetsRoot = GD_ASSETS_ROOT;
+    // The application's own assets (class icons, the window icon, the system table): the source-tree folder, else "App/Assets"
+    // beside or above the executable.
+    launch.buildTimeApplicationAssetsRoot = RETRO_ASSETS_DIR;
+    launch.applicationAssetsFolderName = RetroManager::RetroStartup::AssetsFolderName;
+    launch.editor.application.windowIconFile = RetroManager::RetroStartup::WindowIconFile;
     return GDEEditorLauncher::Run(argc, argv, launch);
 }

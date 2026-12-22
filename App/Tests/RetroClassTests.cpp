@@ -159,6 +159,21 @@ TEST_CASE("Every RetroManager class is accounted for, has an icon and every prop
     for (const auto& [key, value] : remap->Members())
         icons.push_back(key);
 
+    // The application's own icons: the keys of its Remap.json, each with a file of both sizes.
+    const std::filesystem::path appIcons = std::filesystem::path(RETRO_ASSETS_DIR) / "Icons";
+    const auto appRemap = JsonParser::ParseFile(appIcons / "Remap.json");
+    REQUIRE(appRemap.has_value());
+    for (const auto& [key, value] : appRemap->Members())
+    {
+        icons.push_back(key);
+        for (const char* size : {"20", "24"})
+        {
+            const std::filesystem::path file = appIcons / size / (std::string(value.AsString()) + ".svg");
+            CHECK_MESSAGE(std::filesystem::exists(file), "missing application icon file for " << key << " at size " << size);
+        }
+    }
+    CHECK(std::filesystem::exists(appIcons / "AppIcon.svg"));
+
     std::vector<std::string> known;
     for (const ChildRule& rule : Rules())
         known.push_back(rule.parent);

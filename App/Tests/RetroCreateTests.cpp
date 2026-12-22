@@ -3,6 +3,7 @@
 
 #include <doctest/doctest.h>
 
+#include <fstream>
 #include <memory>
 #include <string>
 #include <vector>
@@ -13,8 +14,11 @@
 #include "GDDocument.h"
 #include "GDLoader.h"
 #include "GDRegistry.h"
+#include "GDRemoveCommand.h"
+#include "GDRenameCommand.h"
 #include "GDSerializer.h"
 #include "Support/TestFolder.h"
+#include "Support/TestNewProject.h"
 
 using namespace GenericData;
 using namespace RetroManager;
@@ -31,7 +35,15 @@ std::vector<std::string> ChildClasses(const GDItem& item)
     return names;
 }
 
-const GDItem* ChildOfClass(const GDItem& item, const std::string& className)
+std::vector<std::string> ChildNames(const GDItem& item)
+{
+    std::vector<std::string> names;
+    for (const auto& child : item.Children())
+        names.emplace_back(child->Name());
+    return names;
+}
+
+GDItem* ChildOfClass(const GDItem& item, const std::string& className)
 {
     for (const auto& child : item.Children())
     {
@@ -41,27 +53,53 @@ const GDItem* ChildOfClass(const GDItem& item, const std::string& className)
     return nullptr;
 }
 
-} // namespace
-
-TEST_CASE("A new project is created with its fixed containers")
+// Checks the whole fixed structure of a project, every container exactly once, with its display name as item name.
+void CheckFixedStructure(const GDItem& project)
 {
-    // As File > New does: through the registry, which calls OnCreated on the root.
-    std::unique_ptr<RetroProject> project = GDRegistry::Instance().Create<RetroProject>(CreateMode::New);
-    CHECK(ChildClasses(*project) == std::vector<std::string>{"GamesData", "ScraperData", "Destinations"});
+    CHECK(ChildClasses(project) == std::vector<std::string>{"GamesData", "ScraperData", "Destinations"});
+    CHECK(ChildNames(project) == std::vector<std::string>{"Games", "Scraper", "Destinations"});
 
-    const GDItem* games = ChildOfClass(*project, "GamesData");
-    const GDItem* scraper = ChildOfClass(*project, "ScraperData");
-    const GDItem* destinations = ChildOfClass(*project, "Destinations");
+    const GDItem* games = ChildOfClass(project, "GamesData");
+    const GDItem* scraper = ChildOfClass(project, "ScraperData");
     REQUIRE(games != nullptr);
     REQUIRE(scraper != nullptr);
-    REQUIRE(destinations != nullptr);
     CHECK(ChildClasses(*games) == std::vector<std::string>{"GamesConfig", "RetroSystems"});
     CHECK(ChildClasses(*scraper) == std::vector<std::string>{"ScraperConfig", "ScrapedData", "MixData"});
-    CHECK(destinations->Children().empty());
     const GDItem* mix = ChildOfClass(*scraper, "MixData");
     REQUIRE(mix != nullptr);
     CHECK(ChildClasses(*mix) == std::vector<std::string>{"MixMediaSources"});
+    CHECK(ChildOfClass(project, "Destinations")->Children().empty());
     CHECK(ChildOfClass(*games, "RetroSystems")->Children().empty());
+}
+
+// A project file that has none of the fixed containers (written by hand: an old or hand-edited file).
+void WriteMinimalProject(const std::filesystem::path& folder)
+{
+    std::ofstream out(folder / "Bare.gddata.json", std::ios::binary);
+    out << "{\n"
+           "  \"$format\": \"GD.Data\",\n"
+           "  \"$formatVersion\": 1,\n"
+           "  \"$app\": \"RetroManager\",\n"
+           "  \"$descriptionVersion\": 1,\n"
+           "  \"$breakingVersion\": 1,\n"
+           "  \"$root\": {\n"
+           "    \"$type\": \"RetroProject\",\n"
+           "    \"$id\": \"0x0001000000000001\",\n"
+           "    \"$name\": \"Bare\",\n"
+           "    \"$order\": \"0x0000000000000000\",\n"
+           "    \"ProjectName\": \"Bare project\",\n"
+           "    \"$children\": []\n"
+           "  }\n"
+           "}\n";
+}
+
+} // namespace
+
+TEST_CASE("A new project is created with its fixed containers exactly once")
+{
+    GDDocument document("New");
+    std::unique_ptr<RetroProject> project = TestNewProject::Create(document);
+    CheckFixedStructure(*project);
 }
 
 TEST_CASE("A new project is saved and loaded with its containers")
@@ -69,39 +107,72 @@ TEST_CASE("A new project is saved and loaded with its containers")
     const TestFolder folder("NewProject");
     {
         GDDocument document("New");
-        REQUIRE(document.SetRoot(GDRegistry::Instance().Create<RetroProject>(CreateMode::New)).has_value());
+        REQUIRE(document.SetRoot(TestNewProject::Create(document)).has_value());
         document.SetPath(folder.Path() / "New.gddata.json");
         REQUIRE(GDSerializer(GDDescription::Instance()).Save(document).has_value());
     }
     GDDocument loaded("Loaded");
     GDLoader loader(GDDescription::Instance());
     REQUIRE(loader.LoadProject(loaded, folder.Path()).has_value());
-    CHECK(ChildClasses(*loaded.Root()) == std::vector<std::string>{"GamesData", "ScraperData", "Destinations"});
-    CHECK(ChildOfClass(*ChildOfClass(*loaded.Root(), "ScraperData"), "MixData")->Children().size() == 1);
+    CheckFixedStructure(*loaded.Root());
 }
 
-TEST_CASE("The completers give a container added under a parent its parts")
+TEST_CASE("A project file saved without the containers loads with them and is not modified")
+{
+    const TestFolder folder("BareProject");
+    WriteMinimalProject(folder.Path());
+
+    GDDocument loaded("Bare");
+    GDLoader loader(GDDescription::Instance());
+    REQUIRE(loader.LoadProject(loaded, folder.Path()).has_value());
+    CheckFixedStructure(*loaded.Root());
+    CHECK_FALSE(loaded.IsDirty());
+}
+
+TEST_CASE("A container added under a parent is completed by the library")
 {
     GDDocument document("Completers");
-    REQUIRE(document.SetRoot(GDRegistry::Instance().Create<RetroProject>(CreateMode::New)).has_value());
+    REQUIRE(document.SetRoot(TestNewProject::Create(document)).has_value());
     GDItem& root = *document.Root();
 
-    // Created the way the tree's Add Child does: a bare item, then the completers, then the add.
-    auto scraper = GDRegistry::Instance().CreateItem("ScraperData", CreateMode::New);
-    REQUIRE(scraper.has_value());
-    CHECK((*scraper)->Children().empty());
-    GDCreateCompleters::Complete(**scraper, document, root);
-    CHECK(ChildClasses(**scraper) == std::vector<std::string>{"ScraperConfig", "ScrapedData", "MixData"});
-    CHECK(ChildClasses(*ChildOfClass(**scraper, "MixData")) == std::vector<std::string>{"MixMediaSources"});
-
+    // As the tree's Add Child does: a bare item, then the completion, then the add (a second one is refused: it is fixed).
     auto games = GDRegistry::Instance().CreateItem("GamesData", CreateMode::New);
     REQUIRE(games.has_value());
+    CHECK((*games)->Children().empty());
     GDCreateCompleters::Complete(**games, document, root);
     CHECK(ChildClasses(**games) == std::vector<std::string>{"GamesConfig", "RetroSystems"});
+    CHECK_FALSE(root.CanAddChild(**games).has_value());
 
     // Items without fixed parts are left alone.
     auto system = GDRegistry::Instance().CreateItem("RetroSystem", CreateMode::New);
     REQUIRE(system.has_value());
     GDCreateCompleters::Complete(**system, document, root);
     CHECK((*system)->Children().empty());
+}
+
+TEST_CASE("The fixed containers cannot be removed or renamed")
+{
+    GDDocument document("Fixed");
+    REQUIRE(document.SetRoot(TestNewProject::Create(document)).has_value());
+    GDItem& root = *document.Root();
+
+    std::vector<GDItem*> containers;
+    for (const char* name : {"GamesData", "ScraperData", "Destinations"})
+        containers.push_back(ChildOfClass(root, name));
+    containers.push_back(ChildOfClass(*containers[0], "GamesConfig"));
+    containers.push_back(ChildOfClass(*containers[0], "RetroSystems"));
+    containers.push_back(ChildOfClass(*containers[1], "ScraperConfig"));
+    containers.push_back(ChildOfClass(*containers[1], "ScrapedData"));
+    GDItem* mixData = ChildOfClass(*containers[1], "MixData");
+    containers.push_back(mixData);
+    containers.push_back(ChildOfClass(*mixData, "MixMediaSources"));
+    CHECK(containers.size() == 9);
+    for (GDItem* container : containers)
+    {
+        REQUIRE(container != nullptr);
+        INFO(container->Class().Name());
+        CHECK(container->Class().IsFixed());
+        CHECK_FALSE(GDRemoveCommand::Create(*container).has_value());
+        CHECK_FALSE(GDRenameCommand::Create(*container, "Other").has_value());
+    }
 }

@@ -9,6 +9,7 @@ namespace RetroManager
 class MixMediaSources : public GDItem
 {
     GD_CLASS(MixMediaSources, GDItem)
+    GD_CLASS_FIXED
     GD_CLASS_DISPLAY_NAME("Mix Media Sources")
     GD_CLASS_ICON("layers")
     GD_ALLOWED_CHILDREN(MixGameMediaSource, MixSystemMediaSource)

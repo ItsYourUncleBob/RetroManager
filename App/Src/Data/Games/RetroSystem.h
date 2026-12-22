@@ -11,13 +11,14 @@ class RetroSystem : public GDItem
 {
     GD_CLASS(RetroSystem, GDItem)
     GD_CLASS_DISPLAY_NAME("System")
-    GD_CLASS_ICON("dashboard")
+    GD_CLASS_ICON("system")
     GD_OWN_FILE("Systems/{Name}.retrosystem.json")
     GD_ALLOWED_CHILDREN(RetroGame)
 
     GD_PROPERTY(std::string, System, "")
     GD_ATTR_GROUP(System, "System")
     GD_ATTR_TOOLTIP(System, "The system-table id of this system (for example snes); never an index")
+    GD_ATTR_WIDGET(System, "RetroSystem")
     GD_PROPERTY(bool, IsIncluded, false)
     GD_ATTR_GROUP(IsIncluded, "System")
     GD_ATTR_TOOLTIP(IsIncluded, "Include this system when exporting")

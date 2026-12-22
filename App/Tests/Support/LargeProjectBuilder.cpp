@@ -24,6 +24,7 @@
 #include "Data/Scraper/ScraperSystemConfig.h"
 #include "GDRegistry.h"
 #include "ReferenceTypeHandler.h"
+#include "Support/TestNewProject.h"
 #include "UniqueId.h"
 
 namespace RetroManagerTests
@@ -174,7 +175,9 @@ std::expected<LargeProject, Error> LargeProjectBuilder::Build(const LargeProject
         return std::unexpected(Error(std::format("The system table has only {} systems", table.Systems().size())));
 
     Maker maker;
-    std::unique_ptr<RetroProject> project = GDRegistry::Instance().Create<RetroProject>(CreateMode::New);
+    LargeProject result;
+    result.document = std::make_unique<GDDocument>("Large");
+    std::unique_ptr<RetroProject> project = TestNewProject::Create(*result.document);
     project->SetName("Large");
     GamesData* games = FindChild<GamesData>(*project);
     ScraperData* scraper = FindChild<ScraperData>(*project);
@@ -196,7 +199,6 @@ std::expected<LargeProject, Error> LargeProjectBuilder::Build(const LargeProject
         slots.push_back(slot);
     }
 
-    LargeProject result;
     for (int s = 0; s < size.systems; ++s)
     {
         const RetroSystemInfo& info = table.Systems()[static_cast<std::size_t>(s)];
@@ -245,7 +247,6 @@ std::expected<LargeProject, Error> LargeProjectBuilder::Build(const LargeProject
         }
     }
 
-    result.document = std::make_unique<GDDocument>("Large");
     if (std::expected<void, Error> set = result.document->SetRoot(std::move(project)); !set)
         return std::unexpected(set.error());
     return result;

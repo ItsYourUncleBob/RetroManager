@@ -17,7 +17,7 @@ class RetroGame : public GDItem
 {
     GD_CLASS(RetroGame, GDItem)
     GD_CLASS_DISPLAY_NAME("Game")
-    GD_CLASS_ICON("draft")
+    GD_CLASS_ICON("game")
     GD_NAME_UNIQUE(false)
     GD_IS_LEAF
 

@@ -17,6 +17,7 @@ class ScraperSystemConfig : public GDItem
     GD_PROPERTY_LIST(std::string, SpecificSystems)
     GD_ATTR_GROUP(SpecificSystems, "Systems")
     GD_ATTR_TOOLTIP(SpecificSystems, "The system-table ids of the systems this configuration applies to (for example snes). Empty means all systems")
+    GD_ATTR_WIDGET(SpecificSystems, "RetroSystem")
     GD_PROPERTY(SystemCategory, Category, SystemCategory::All)
     GD_ATTR_GROUP(Category, "Systems")
     GD_ATTR_TOOLTIP(Category, "The kind of system this configuration is meant for (not used to filter yet)")

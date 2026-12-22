@@ -9,6 +9,7 @@ namespace RetroManager
 class GamesConfig : public GDItem
 {
     GD_CLASS(GamesConfig, GDItem)
+    GD_CLASS_FIXED
     GD_CLASS_DISPLAY_NAME("Games Config")
     GD_CLASS_ICON("settings")
     GD_ALLOWED_CHILDREN(RetroImageSource, RetroFolderSource)

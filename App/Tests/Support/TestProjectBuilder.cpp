@@ -37,6 +37,7 @@
 #include "GDDescription.h"
 #include "GDRegistry.h"
 #include "GDSerializer.h"
+#include "Support/TestNewProject.h"
 #include "Support/TestValues.h"
 
 namespace RetroManagerTests
@@ -77,7 +78,8 @@ T* Find(GDItem& parent)
 TestProjectBuilder::TestProjectBuilder(TestProjectMode mode)
 {
     const bool everything = mode == TestProjectMode::EveryProperty;
-    std::unique_ptr<RetroProject> project = GDRegistry::Instance().Create<RetroProject>(CreateMode::New);
+    m_document = std::make_unique<GDDocument>("Small");
+    std::unique_ptr<RetroProject> project = TestNewProject::Create(*m_document);
     Parts& p = m_parts;
     p.project = project.get();
     project->SetName("Small");
@@ -238,7 +240,6 @@ TestProjectBuilder::TestProjectBuilder(TestProjectMode mode)
             TestValues::SetReference(*p.quest, name, *folderSource);
     }
 
-    m_document = std::make_unique<GDDocument>("Small");
     REQUIRE(m_document->SetRoot(std::move(project)).has_value());
 }
 

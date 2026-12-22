@@ -9,6 +9,7 @@ namespace RetroManager
 class RetroSystems : public GDItem
 {
     GD_CLASS(RetroSystems, GDItem)
+    GD_CLASS_FIXED
     GD_CLASS_DISPLAY_NAME("Systems")
     GD_CLASS_ICON("folder")
     GD_ALLOWED_CHILDREN(RetroSystem)
