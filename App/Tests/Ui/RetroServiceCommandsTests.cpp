@@ -1,0 +1,369 @@
+// <ostream> first: doctest only forward-declares std::ostream, which string_view stringification needs complete.
+#include <ostream>
+
+#include <doctest/doctest.h>
+
+#include <string>
+#include <vector>
+
+#include "Commands/GDECommandRegistry.h"
+#include "Data/Games/RetroGame.h"
+#include "Data/Games/RetroSystem.h"
+#include "Menus/GDEMenuModel.h"
+#include "Support/TestLogCapture.h"
+#include "Tree/GDEProjectTree.h"
+#include "UiImportFixture.h"
+#include "Views/Jobs/RetroRunnerJob.h"
+#include "Views/RetroServiceCommands.h"
+#include "Dialogs/GDEMessageDialog.h"
+
+using namespace GenericData;
+using namespace RetroManager;
+using namespace RetroManagerTests;
+
+namespace
+{
+
+constexpr std::string_view AllIds[] = {RetroServiceCommands::ImportDataId, RetroServiceCommands::ImportNewGamesId, RetroServiceCommands::PruneMissingGamesId,
+                                       RetroServiceCommands::UpdateMetadataId, RetroServiceCommands::ImportGameIdsId, RetroServiceCommands::HashGamesId};
+
+// The commands offered by the context menu of the item at `path`.
+std::vector<std::string> ContextCommands(UiImportFixture& f, std::string_view path)
+{
+    auto* item = dynamic_cast<GDItem*>(GDEObjectPathResolver::Resolve(*f.ui.document, path));
+    REQUIRE_MESSAGE(item != nullptr, "no item " << path);
+    f.ui.editor->Selection().Set({item});
+    f.ui.Settle();
+    GDEMenuModel menu;
+    f.ui.editor->ProjectTree()->BuildMenu("ProjectTreeContext", menu);
+    std::vector<std::string> ids;
+    for (const GDEMenuItem& entry : menu.Items())
+    {
+        if (entry.kind == GDEMenuItem::Kind::Command)
+            ids.push_back(entry.commandId);
+    }
+    return ids;
+}
+
+bool Has(const std::vector<std::string>& ids, std::string_view id)
+{
+    for (const std::string& candidate : ids)
+    {
+        if (candidate == id)
+            return true;
+    }
+    return false;
+}
+
+// Starts Import Data through the command and waits for the job.
+void RunImport(UiImportFixture& f)
+{
+    f.ui.editor->Selection().Clear();
+    f.extensions->Services().ImportData();
+    REQUIRE(f.extensions->Services().Jobs().IsBusy());
+    REQUIRE(f.WaitForJobs());
+}
+
+} // namespace
+
+TEST_CASE("The service commands exist with their labels and no default shortcut")
+{
+    UiImportFixture f;
+    GDECommandRegistry& commands = f.ui.editor->Application().Commands();
+    const std::pair<std::string_view, const char*> expected[] = {{RetroServiceCommands::ImportDataId, "Import Data"},
+                                                                {RetroServiceCommands::ImportNewGamesId, "Import New Games"},
+                                                                {RetroServiceCommands::PruneMissingGamesId, "Prune Missing Games"},
+                                                                {RetroServiceCommands::UpdateMetadataId, "Update Metadata"},
+                                                                {RetroServiceCommands::ImportGameIdsId, "Import Game IDs Only"},
+                                                                {RetroServiceCommands::HashGamesId, "Compute Hashes"},
+                                                                {"Retro.BrowseImage", "Browse Image..."}};
+    for (const auto& [id, label] : expected)
+    {
+        GDECommand* command = commands.Find(id);
+        REQUIRE_MESSAGE(command != nullptr, "no command " << id);
+        CHECK(command->Label() == label);
+        CHECK(command->DefaultChord().empty());
+        CHECK_FALSE(command->Description().empty());
+    }
+}
+
+TEST_CASE("The Collection menu holds the project-wide commands and the context menus the per-item ones")
+{
+    UiImportFixture f;
+    GDEMenuModel model;
+    f.extensions->BuildMenu("Collection", model);
+    CHECK(model.IndexOfCommand("Retro.AddSystems") >= 0);
+    CHECK(model.IndexOfCommand(std::string(RetroServiceCommands::ImportDataId)) >= 0);
+    CHECK(model.IndexOfCommand(std::string(RetroServiceCommands::UpdateMetadataId)) >= 0);
+    CHECK(model.IndexOfCommand(std::string(RetroServiceCommands::ImportGameIdsId)) >= 0);
+    CHECK(model.IndexOfCommand(std::string(RetroServiceCommands::HashGamesId)) >= 0);
+    CHECK(model.IndexOfCommand("Retro.BrowseImage") >= 0);
+    CHECK(model.IndexOfCommand(std::string(RetroServiceCommands::ImportNewGamesId)) < 0);
+    CHECK(model.IndexOfCommand(std::string(RetroServiceCommands::PruneMissingGamesId)) < 0);
+
+    const std::vector<std::string> system = ContextCommands(f, "Games/Systems/snes");
+    CHECK(Has(system, RetroServiceCommands::ImportNewGamesId));
+    CHECK(Has(system, RetroServiceCommands::PruneMissingGamesId));
+    CHECK(Has(system, RetroServiceCommands::UpdateMetadataId));
+    CHECK(Has(system, RetroServiceCommands::HashGamesId));
+    CHECK_FALSE(Has(system, RetroServiceCommands::ImportDataId));
+    CHECK_FALSE(Has(system, "Retro.BrowseImage"));
+
+    // Import the games, so that there is a game to select.
+    RunImport(f);
+    const std::vector<std::string> game = ContextCommands(f, "Games/Systems/snes/Folder Quest");
+    CHECK(Has(game, RetroServiceCommands::UpdateMetadataId));
+    CHECK_FALSE(Has(game, RetroServiceCommands::ImportNewGamesId));
+    CHECK_FALSE(Has(game, RetroServiceCommands::HashGamesId));
+
+    const std::vector<std::string> image = ContextCommands(f, "Games/Games Config/Test Image");
+    CHECK(Has(image, "Retro.BrowseImage"));
+    CHECK_FALSE(Has(image, RetroServiceCommands::UpdateMetadataId));
+    const std::vector<std::string> folder = ContextCommands(f, "Games/Games Config/Share Folder");
+    CHECK_FALSE(Has(folder, "Retro.BrowseImage"));
+    for (const std::string_view id : AllIds)
+        CHECK_FALSE(Has(ContextCommands(f, "Games/Systems"), id));
+}
+
+TEST_CASE("Without a project the commands are disabled")
+{
+    UiFixture f(true, false);
+    RetroEditorExtensions& extensions = RetroEditorExtensions::Install(*f.editor);
+    for (const std::string_view id : AllIds)
+        CHECK_FALSE(f.editor->Application().Commands().Find(id)->IsEnabled());
+    CHECK_FALSE(f.editor->Application().Commands().Find("Retro.BrowseImage")->IsEnabled());
+    CHECK_FALSE(extensions.Services().Jobs().IsBusy());
+}
+
+TEST_CASE("The commands are enabled by the selection and disabled while a job runs")
+{
+    UiImportFixture f;
+    GDECommandRegistry& commands = f.ui.editor->Application().Commands();
+    RetroServiceCommands& services = f.extensions->Services();
+
+    f.ui.editor->Selection().Clear();
+    CHECK(commands.Find(RetroServiceCommands::ImportDataId)->IsEnabled());
+    CHECK(commands.Find(RetroServiceCommands::UpdateMetadataId)->IsEnabled());
+    CHECK(commands.Find(RetroServiceCommands::HashGamesId)->IsEnabled());
+    // The per-system commands need a system.
+    CHECK_FALSE(commands.Find(RetroServiceCommands::ImportNewGamesId)->IsEnabled());
+    CHECK_FALSE(commands.Find(RetroServiceCommands::PruneMissingGamesId)->IsEnabled());
+    f.ui.Select("Games/Systems/snes");
+    CHECK(commands.Find(RetroServiceCommands::ImportNewGamesId)->IsEnabled());
+    CHECK(commands.Find(RetroServiceCommands::PruneMissingGamesId)->IsEnabled());
+    CHECK(commands.Find("Retro.BrowseImage")->IsEnabled() == false);
+    f.ui.Select("Games/Games Config/Test Image");
+    CHECK(commands.Find("Retro.BrowseImage")->IsEnabled());
+
+    // A running job disables them all, and editing stays possible.
+    f.ui.Select("Games/Systems/snes");
+    services.ImportData();
+    REQUIRE(services.Jobs().IsBusy());
+    for (const std::string_view id : AllIds)
+        CHECK_FALSE(commands.Find(id)->IsEnabled());
+    // A second start is refused while one runs.
+    services.ImportData();
+    CHECK(services.Jobs().IsBusy());
+
+    REQUIRE(f.WaitForJobs());
+    CHECK_FALSE(services.Jobs().IsBusy());
+    for (const std::string_view id : {RetroServiceCommands::ImportDataId, RetroServiceCommands::UpdateMetadataId, RetroServiceCommands::HashGamesId,
+                                      RetroServiceCommands::ImportGameIdsId})
+        CHECK(commands.Find(id)->IsEnabled());
+}
+
+TEST_CASE("Import Data through the command creates the games, logs the summary and one undo restores the project")
+{
+    UiImportFixture f;
+    TestLogCapture log;
+    REQUIRE(f.ChildCount("Games/Systems/snes") == 0);
+    const std::size_t undoBefore = f.ui.editor->Stack().Position();
+
+    f.ui.editor->Selection().Clear();
+    f.extensions->Services().ImportData();
+    REQUIRE(f.extensions->Services().Jobs().IsBusy());
+    CHECK(f.extensions->Services().Jobs().Job()->Label().starts_with("Import Data"));
+    REQUIRE(f.WaitForJobs());
+
+    CHECK(f.ChildCount("Games/Systems/snes") == 2);
+    f.ui.Find("Games/Systems/snes/Folder Quest");
+    f.ui.Find("Games/Systems/snes/Other Game");
+    CHECK(f.ui.editor->Documents().IsModified());
+    CHECK(f.ui.editor->Stack().Position() == undoBefore + 1);
+    CHECK(log.Count(LogLevel::Info, "Import Data: added 2 game(s)") == 1);
+
+    f.ui.editor->Stack().Undo();
+    f.ui.Settle();
+    CHECK(f.ChildCount("Games/Systems/snes") == 0);
+    CHECK(f.ui.editor->Stack().Position() == undoBefore);
+    f.ui.editor->Stack().Redo();
+    CHECK(f.ChildCount("Games/Systems/snes") == 2);
+}
+
+TEST_CASE("A source that cannot be read is a warning in the log, not a failure")
+{
+    UiImportFixture f;
+    // The image source is marked as a ROM source but the file is not an image.
+    GDItem& image = dynamic_cast<GDItem&>(f.ui.Find("Games/Games Config/Test Image"));
+    REQUIRE(image.SetProperty("UseForRoms", Value::From(true)).has_value());
+    REQUIRE(image.SetProperty("Filename", Value::From(std::string("no/such/Image.img"))).has_value());
+    TestLogCapture log;
+    RunImport(f);
+    CHECK(f.ChildCount("Games/Systems/snes") == 2);
+    CHECK(log.Count(LogLevel::Warning, "problem:") + log.Count(LogLevel::Warning, "Test Image") >= 1);
+}
+
+TEST_CASE("A cancelled import leaves the project unchanged, however far it got")
+{
+    UiImportFixture f;
+    for (int pumps = 0; pumps < 6; pumps += 2)
+    {
+        f.ui.editor->Selection().Clear();
+        f.extensions->Services().ImportData();
+        REQUIRE(f.extensions->Services().Jobs().IsBusy());
+        f.Pump(pumps);
+        if (RetroRunnerJob* job = f.extensions->Services().Jobs().Job())
+            job->Cancel();
+        REQUIRE(f.WaitForJobs());
+        CHECK_FALSE(f.extensions->Services().Jobs().IsBusy());
+        const std::size_t games = f.ChildCount("Games/Systems/snes");
+        // Either the import was stopped in time (nothing changed) or it had finished (everything changed); never half.
+        CHECK((games == 0 || games == 2));
+        if (games == 0)
+            CHECK_FALSE(f.ui.editor->Documents().IsModified());
+        if (games == 2)
+        {
+            f.ui.editor->Stack().Undo();
+            f.ui.Settle();
+            CHECK(f.ChildCount("Games/Systems/snes") == 0);
+        }
+    }
+}
+
+TEST_CASE("Closing the project while a job runs is safe")
+{
+    for (int pumps = 0; pumps < 5; pumps += 2)
+    {
+        UiImportFixture f;
+        f.ui.editor->Selection().Clear();
+        f.extensions->Services().ImportData();
+        REQUIRE(f.extensions->Services().Jobs().IsBusy());
+        f.Pump(pumps);
+        f.CloseProject();
+        CHECK(f.ui.editor->Documents().Current() == nullptr);
+        CHECK_FALSE(f.extensions->Services().Jobs().IsBusy());
+        REQUIRE(f.WaitForJobs());
+        for (const std::string_view id : AllIds)
+            CHECK_FALSE(f.ui.editor->Application().Commands().Find(id)->IsEnabled());
+    }
+}
+
+TEST_CASE("Opening another project while a job runs cancels the job")
+{
+    UiImportFixture f;
+    f.ui.editor->Selection().Clear();
+    f.extensions->Services().ImportData();
+    REQUIRE(f.extensions->Services().Jobs().IsBusy());
+    f.Pump(2);
+    // The same project again: the current document is closed and replaced.
+    REQUIRE(f.ui.editor->Documents().Open(f.project.Root() / "Test.rmproj"));
+    f.ui.Settle();
+    CHECK_FALSE(f.extensions->Services().Jobs().IsBusy());
+    REQUIRE(f.WaitForJobs());
+    f.ui.document = f.ui.editor->Documents().Current();
+    REQUIRE(f.ui.document != nullptr);
+    // The new document is untouched by the abandoned job.
+    CHECK(f.ChildCount("Games/Systems/snes") == 0);
+    CHECK_FALSE(f.ui.editor->Documents().IsModified());
+}
+
+TEST_CASE("Compute Hashes through the command sets the hashes of the imported games")
+{
+    UiImportFixture f;
+    RunImport(f);
+    REQUIRE(f.ChildCount("Games/Systems/snes") == 2);
+    CHECK(f.ui.Text("Games/Systems/snes/Folder Quest", "Crc32").empty());
+    TestLogCapture log;
+    f.ui.Select("Games/Systems/snes");
+    f.extensions->Services().HashGames();
+    REQUIRE(f.extensions->Services().Jobs().IsBusy());
+    CHECK(f.extensions->Services().Jobs().Job()->Label().starts_with("Compute Hashes (snes)"));
+    REQUIRE(f.WaitForJobs());
+    CHECK_FALSE(f.ui.Text("Games/Systems/snes/Folder Quest", "Crc32").empty());
+    CHECK_FALSE(f.ui.Text("Games/Systems/snes/Folder Quest", "Sha1").empty());
+    CHECK(log.Count(LogLevel::Info, "Hash Games:") == 1);
+}
+
+TEST_CASE("Prune Missing Games asks first and excludes the games no list has")
+{
+    UiImportFixture f;
+    RunImport(f);
+    REQUIRE(f.ChildCount("Games/Systems/snes") == 2);
+    // The folder now lists one game only.
+    std::vector<TestListEntry> entries;
+    TestListEntry entry;
+    entry.path = "./Folder Quest.sfc";
+    entry.name = "Folder Quest";
+    entries.push_back(entry);
+    TestImportProject::WriteGameList(f.project.FilesRoot() / "share", "snes", entries);
+
+    RetroServiceCommands& services = f.extensions->Services();
+    f.ui.Select("Games/Systems/snes");
+    // No: nothing happens.
+    services.PruneMissingGames();
+    f.ui.Settle();
+    REQUIRE(services.PruneDialog() != nullptr);
+    CHECK_FALSE(services.Jobs().IsBusy());
+    CHECK_FALSE(f.ui.editor->Application().Commands().Find(RetroServiceCommands::PruneMissingGamesId)->IsEnabled());
+    services.PruneDialog()->Close(GDEDialogResult::Cancel);
+    f.ui.Settle();
+    CHECK(services.PruneDialog() == nullptr);
+    CHECK_FALSE(services.Jobs().IsBusy());
+    CHECK(f.ui.Text("Games/Systems/snes/Other Game", "IsIncluded") == "true");
+
+    // Yes: the job runs and one undo brings the game back.
+    const std::size_t undoBefore = f.ui.editor->Stack().Position();
+    services.PruneMissingGames();
+    f.ui.Settle();
+    REQUIRE(services.PruneDialog() != nullptr);
+    services.PruneDialog()->Close(GDEDialogResult::Yes);
+    f.ui.Settle();
+    REQUIRE(services.Jobs().IsBusy());
+    CHECK(services.Jobs().Job()->Label().starts_with("Prune Missing Games (snes)"));
+    REQUIRE(f.WaitForJobs());
+    CHECK(f.ui.Text("Games/Systems/snes/Other Game", "IsIncluded") == "false");
+    CHECK(f.ui.Text("Games/Systems/snes/Folder Quest", "IsIncluded") == "true");
+    CHECK(f.ChildCount("Games/Systems/snes") == 2);
+    CHECK(f.ui.editor->Stack().Position() == undoBefore + 1);
+    f.ui.editor->Stack().Undo();
+    CHECK(f.ui.Text("Games/Systems/snes/Other Game", "IsIncluded") == "true");
+}
+
+TEST_CASE("Import New Games and Update Metadata work on the selection")
+{
+    UiImportFixture f;
+    RunImport(f);
+    RetroServiceCommands& services = f.extensions->Services();
+    // Nothing new: a second run plans nothing and does not add an undo entry.
+    const std::size_t undoBefore = f.ui.editor->Stack().Position();
+    f.ui.Select("Games/Systems/snes");
+    services.ImportNewGames();
+    REQUIRE(services.Jobs().IsBusy());
+    CHECK(services.Jobs().Job()->Label().starts_with("Import New Games (snes)"));
+    REQUIRE(f.WaitForJobs());
+    CHECK(f.ui.editor->Stack().Position() == undoBefore);
+
+    f.ui.Select("Games/Systems/snes/Folder Quest");
+    services.UpdateMetadata();
+    REQUIRE(services.Jobs().IsBusy());
+    CHECK(services.Jobs().Job()->Label().starts_with("Update Metadata (1 game)"));
+    REQUIRE(f.WaitForJobs());
+
+    f.ui.Select("Games/Systems/snes");
+    services.UpdateMetadata();
+    CHECK(services.Jobs().Job()->Label().starts_with("Update Metadata (snes)"));
+    REQUIRE(f.WaitForJobs());
+    services.ImportGameIds();
+    CHECK(services.Jobs().Job()->Label().starts_with("Import Game IDs Only"));
+    REQUIRE(f.WaitForJobs());
+}

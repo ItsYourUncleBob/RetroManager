@@ -72,7 +72,7 @@ approval), this document.
 - [x] Step 2 - reading sources (debug and release `Tools\Build.ps1 -Test` pass)
 - [x] Step 3 - game lists, folder scan, hashing, ROM index (debug and release `Tools\Build.ps1 -Test` pass; design in `Docs/Design/Sources.md`)
 - [x] Step 4 - import services (debug and release `Tools\Build.ps1 -Test` pass; design in `Docs/Design/Import.md`)
-- [ ] Step 5 - image browser panel and commands
+- [x] Step 5 - image browser panel and commands (debug and release `Tools\Build.ps1 -Test` pass; headless check passes; panel and commands only exercised on the dummy video driver and in saved screenshots, not by a person)
 - [ ] Step 6 - documentation
 - [ ] Exit: `Tools\Build.ps1 -Preset Win64-Debug -Test` passes here and in the library; the user has imported from an image and a folder
 
@@ -193,3 +193,51 @@ Design and rules: `Docs/Design/Import.md`. Code: `App/Src/Import` (snapshot, rea
   (nothing applied, not dirty); save after the import 1.7 s; undo 2.8 s and redo 0.3 s (one library command, a single main-thread
   call); peak working set 2.1 GB after the first import (the generated 50,000-game model alone is ~0.9 GB loaded, 1.2 GB while building).
   Targets (first < 60 s, repeat < 15 s, no stall > 1 s in the import) are met; the undo stall of 2.8 s is the library removing 50,000 children.
+
+### Step 5 decisions (commands, jobs and the image browser, `App/Src/Views`, `App/Src/Browser`)
+
+- Menus. *Collection*: Import Data, Update Metadata, Import Game IDs Only, Compute Hashes, Browse Image... (after Add Systems and Hide
+  Excluded). Context menu of a system: Import New Games, Prune Missing Games, Update Metadata, Compute Hashes. Context menu of a game:
+  Update Metadata. Context menu of an image source: Browse Image.... No default shortcuts (the user binds them in the keymap).
+- Scope. Update Metadata: the selected games, else the selected systems, else everything. Compute Hashes: the selected systems (or the systems
+  of the selected games), else everything. The library's context-menu hook (`AddContextCommand`) offers a command for **one** selected item
+  only, so several selected games can be updated through the Collection menu command only, not through the context menu.
+- Prune Missing Games asks first (it excludes games: `IsIncluded` off, nothing is deleted, one undo brings them back). Import Data has no
+  confirmation: the old tool had none (its `confirmReplaceCurrentProject` call is `#if 0`).
+- Jobs: `RetroJobController` runs one import or hash job at a time. `ImportJob` / `HashGamesJob` wrap `ImportRunner` / `HashGamesRunner`
+  (`RetroRunnerJob`: label is the command, then "command: phase"; progress and cancel reach the status bar through the library's job
+  runner). `SummaryText()` goes to the log (Info; lines for problems, skipped and failed entries as Warning). All six service
+  commands and the browser's search/export jobs are disabled while an import or hash job runs. The command enabled state follows
+  `BusyChanged`. A cancel logs "the project was not changed" (the runners undo a half-applied transaction).
+- Document closed or replaced while a job runs: the controller abandons the job at `DocumentClosing` (document still valid), the runner's
+  destructor cancels its tasks and undoes a half apply. Tested for several loop positions.
+- **Missing library hook:** while the *apply* phase of an import runs (it works in slices on the main loop, holding one open command
+  transaction), a user edit or undo throws `std::logic_error` in the library (caught at the loop boundary and logged) instead of being
+  refused or deferred. The library has no way to make the editor read-only or to lock the command stack for the duration. Reading and
+  planning allow editing normally. Needed: something like `GDECommandStack::SetLocked(reason)` that Edit > Undo, the property panel and
+  tree drag/drop respect (their enabled state), or a pause/queue for edits.
+- Image browser: one closeable dock panel per image source (`Image: <name>`, id `ImageBrowser.<source id>`, opens as a tab next to
+  Properties; Browse Image again shows the existing one); removed when the project closes. Partition bar from the GPT (name, type, size; minimum
+  width; the share partition highlighted), an info line (file name, size, disk GUID, "primary header" or "backup header"), a lazy
+  tree (one "Loading..." row per unlisted folder, listing on a worker when expanded, folders first then names without regard to case,
+  size and modified columns), search, preview, Export File... and Export Directory.... An image that cannot be opened shows the error in the
+  panel (and logs it).
+- Search: the first search builds a `MemFileTree` on a worker (status-bar job with progress and cancel), later ones filter the in-memory
+  tree on the main thread (ASCII case-insensitive substring over names, at most 2000 hits shown, a row says how many more).
+- Preview: pictures by extension (png jpg jpeg bmp gif tga) through `GDImage::DecodeSource` on a worker, refused above 32 MiB or 16 M
+  pixels and reduced to fit 1024 px; text by extension (xml txt cfg conf ini json nfo m3u cue md log csv lst sh): the first 4 KB (a
+  NUL byte means binary, a cut character is dropped); everything else shows name, size, date, link target and link state. Results of a
+  superseded preview are dropped by a serial number.
+- Export: File writes `<name>.part` and renames when complete (removed on failure or cancel; an existing file is replaced only by a
+  complete copy). Directory creates `<chosen folder>/<directory name>`, recursively, empty folders too; a link to a file is exported as the
+  content it resolves to; links to folders, broken or looping links, special files and names that cannot be file names here (`\ : * ? "
+  < > |`, control characters, trailing space or dot, `.`/`..`) are skipped and listed; a list or read failure is a failure entry. Both run
+  on a worker with progress and cancel in the status bar and report counts in the log. The one refusal rule: the destination may not be inside the
+  root of a `RetroFolderSource` of the project (a message and the log say which source); the image's own folder is allowed (an image is
+  never written).
+- The lambda of `ImportReader.cpp` is a private static member now. Lambdas still in other files (comparators in `ImportPlanner.cpp`,
+  `ImportMediaResolver.cpp`, `FileSource.cpp`, `Ext4FileSystem.cpp`, `HashGamesRunner.cpp`) were left as they are (not asked).
+- Headless recording (`App/Tests/Expected/HeadlessEditor/*.txt`) is unchanged: menus and the panel are not part of the two recorded windows,
+  and no new recording was added (the panel settles only after worker threads, which is not deterministic in frames).
+- Screenshots: `[screenshot]` cases in `RetroScreenshotTests.cpp` run only when the environment variable `RETRO_SHOT_DIR` names a
+  folder (they write `browser.bmp` and `imported.bmp` there from made-up data in temporary folders); the command line cannot open a panel or run an import.

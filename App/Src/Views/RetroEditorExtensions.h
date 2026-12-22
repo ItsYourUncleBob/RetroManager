@@ -17,12 +17,17 @@ namespace RetroManager
 {
 
 class RetroAddSystemsDialog;
+class RetroImageBrowserHost;
+class RetroServiceCommands;
 
 // What RetroManager adds to the library's editor once it exists: the command "Retro.AddSystems" ("Add Systems..."), the checkable command
 // "Retro.HideExcluded", the two tree columns ("included" and "games", see RetroTreeColumns), the application
 // menu "Collection" that holds the commands (later stages add Import, Filter and Export there) and the entry of the same command in the project
 // tree's context menu of a RetroSystems item. The command lists the systems of the system table that the project does not have yet in
 // RetroAddSystemsDialog and, on OK, creates a RetroSystem for each ticked one in ONE undo step (RetroSystemAdder).
+//
+// The import and hash commands (RetroServiceCommands) and "Browse Image..." with the image browser panels (RetroImageBrowserHost) are
+// installed here too, and their entries are part of the "Collection" menu.
 //
 // Install must run right after GDEEditorApplication::Create: the program does it from RetroStartup::OnEditorCreated, which is the
 // launcher's onEditorCreated callback; the UI tests call it directly.
@@ -48,6 +53,10 @@ public:
     RetroEditorExtensions(const RetroEditorExtensions&) = delete;
     RetroEditorExtensions& operator=(const RetroEditorExtensions&) = delete;
 
+    // The commands that run the import and hash services as jobs, and the image browser's host.
+    RetroServiceCommands& Services() { return *m_services; }
+    RetroImageBrowserHost& Browser() { return *m_browser; }
+
     // Opens the Add Systems dialog (what the command does); nothing while it is open, no project is open or the table is empty.
     void AddSystems();
     // True while a project is open and the system table has systems.
@@ -72,6 +81,8 @@ private:
     GenericData::GDEEditorApplication& m_editor;
     RetroAddSystemsDialog* m_dialog = nullptr;
     GenericData::Connection m_closed;
+    std::unique_ptr<RetroServiceCommands> m_services;
+    std::unique_ptr<RetroImageBrowserHost> m_browser;
     static inline std::unique_ptr<RetroEditorExtensions> s_instance;
 };
 

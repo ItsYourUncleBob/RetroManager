@@ -4,7 +4,12 @@ namespace RetroManagerTests
 {
 
 TestImageFixture::TestImageFixture(const std::string& name, std::uint32_t blockSize, bool is64Bit)
-    : m_folder(name), m_imagePath(m_folder.Path() / "Test.img"), m_tree(TestShareTree::Everything(blockSize))
+    : TestImageFixture(name, blockSize, TestShareTree::Everything(blockSize), is64Bit)
+{
+}
+
+TestImageFixture::TestImageFixture(const std::string& name, std::uint32_t blockSize, TestShareTree tree, bool is64Bit)
+    : m_folder(name), m_imagePath(m_folder.Path() / "Test.img"), m_tree(std::move(tree))
 {
     TestExt4Options options;
     options.blockSize = blockSize;

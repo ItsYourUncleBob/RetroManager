@@ -47,7 +47,9 @@ file(GLOB_RECURSE RetroCoreSources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Import/*.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Import/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Hashing/*.h"
-    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Hashing/*.cpp")
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Hashing/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Browser/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Browser/*.cpp")
 add_library(RetroManagerCore STATIC ${RetroCoreSources})
 target_include_directories(RetroManagerCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/App/Src)
 target_link_libraries(RetroManagerCore PUBLIC GDSerialization GDFormats PRIVATE GDWarnings)
@@ -102,8 +104,16 @@ file(GLOB_RECURSE RetroUiTestSources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Tests/Ui/*.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Tests/Ui/*.cpp")
 add_executable(RetroManagerUiTests ${RetroUiTestSources}
+    App/Tests/Support/TestBytes.cpp
+    App/Tests/Support/TestDiskImage.cpp
+    App/Tests/Support/TestExt4Writer.cpp
     App/Tests/Support/TestFolder.cpp
-    App/Tests/Support/TestNewProject.cpp)
+    App/Tests/Support/TestImageFixture.cpp
+    App/Tests/Support/TestImportProject.cpp
+    App/Tests/Support/TestNewProject.cpp
+    App/Tests/Support/TestObjectCompare.cpp
+    App/Tests/Support/TestPng.cpp
+    App/Tests/Support/TestShareTree.cpp)
 target_include_directories(RetroManagerUiTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/App/Tests)
 target_compile_definitions(RetroManagerUiTests PRIVATE GD_ASSETS_ROOT="${GD_ASSETS_ROOT_DIR}"
     RETRO_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/App/Tests/Data"

@@ -38,6 +38,8 @@ public:
 
     // Everything, links included.
     void WriteTo(TestExt4Writer& writer) const;
+    // Adds the entries of another tree.
+    void Append(const TestShareTree& other);
     // Directories and files into a folder (created if needed); symbolic links are not written (they need privileges on Windows).
     // With `stripPrefix` ("/roms") only the entries below it are written, without it: the layout "<root>/<system>".
     void WriteToFolder(const std::filesystem::path& root, std::string_view stripPrefix = {}) const;
@@ -54,7 +56,6 @@ public:
     static TestShareTree Everything(std::uint32_t blockSize);
 
 private:
-    void Append(const TestShareTree& other);
 
     std::vector<TestShareEntry> m_entries;
 };

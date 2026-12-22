@@ -19,6 +19,8 @@ class TestImageFixture
 {
 public:
     TestImageFixture(const std::string& name, std::uint32_t blockSize, bool is64Bit = false);
+    // An image of a tree of the caller's own.
+    TestImageFixture(const std::string& name, std::uint32_t blockSize, TestShareTree tree, bool is64Bit = false);
 
     const std::filesystem::path& ImagePath() const { return m_imagePath; }
     const std::filesystem::path& FolderPath() const { return m_folder.Path(); }

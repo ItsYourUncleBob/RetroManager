@@ -44,6 +44,10 @@ public:
 
     // Reads the whole snapshot one list after the other on the calling thread (the synchronous core and tests).
     [[nodiscard]] static ImportReadData ReadAll(const ImportSnapshot& snapshot, const ImportSourceSet& sources, const std::atomic<bool>* cancel);
+
+private:
+    // Records a problem of one system of one source.
+    static void AddProblem(ImportListRead& read, const ImportSourceInfo& info, const ImportSystemSnapshot& system, std::string message);
 };
 
 } // namespace RetroManager

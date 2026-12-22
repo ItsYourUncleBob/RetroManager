@@ -11,6 +11,11 @@
 namespace RetroManager
 {
 
+void ImportReader::AddProblem(ImportListRead& read, const ImportSourceInfo& info, const ImportSystemSnapshot& system, std::string message)
+{
+    read.problems.push_back(ImportProblem{info.name, system.folderName, std::move(message)});
+}
+
 bool ImportReader::IsRead(const ImportSnapshot& snapshot, const ImportSourceInfo& source)
 {
     if (!source.useInImport)
@@ -51,14 +56,13 @@ ImportListRead ImportReader::ReadList(const ImportSnapshot& snapshot, const Impo
     const SystemFolderMap folders;
     const std::string directory = folders.DirectoryFor(*source, system.folderName);
     const std::string listPath = directory + "/gamelist.xml";
-    auto Problem = [&](std::string message) { read.problems.push_back(ImportProblem{info.name, system.folderName, std::move(message)}); };
 
     if (source->IsFile(listPath))
     {
         std::expected<GameListResult, GenericData::Error> list = GameListReader::Load(*source, listPath);
         if (!list)
         {
-            Problem(std::format("the game list cannot be read: {}", list.error().ToString()));
+            AddProblem(read, info, system, std::format("the game list cannot be read: {}", list.error().ToString()));
             return read;
         }
         read.found = true;
@@ -67,14 +71,14 @@ ImportListRead ImportReader::ReadList(const ImportSnapshot& snapshot, const Impo
         for (GameListEntry& entry : list->list.games)
             read.entries.push_back(ImportEntry{std::move(entry), false});
         for (const GameListProblem& problem : list->problems)
-            Problem(std::format("game list entry {} ({}): {}", problem.entryIndex + 1, problem.romPath, problem.message));
+            AddProblem(read, info, system, std::format("game list entry {} ({}): {}", problem.entryIndex + 1, problem.romPath, problem.message));
     }
     else if (SuppliesEntries(snapshot, info))
     {
         if (system.info.extensions.empty())
         {
             if (source->IsDirectory(directory))
-                Problem("the system is not in the system table (or has no ROM extensions), so its folder is not scanned");
+                AddProblem(read, info, system, "the system is not in the system table (or has no ROM extensions), so its folder is not scanned");
             return read;
         }
         RomScanOptions options;
@@ -82,7 +86,7 @@ ImportListRead ImportReader::ReadList(const ImportSnapshot& snapshot, const Impo
         std::expected<RomScanResult, GenericData::Error> scan = RomScanner::Scan(*source, system.info, folders, options, cancel);
         if (!scan)
         {
-            Problem(std::format("the folder cannot be scanned: {}", scan.error().ToString()));
+            AddProblem(read, info, system, std::format("the folder cannot be scanned: {}", scan.error().ToString()));
             return read;
         }
         read.found = scan->directoryExists;
@@ -97,7 +101,7 @@ ImportListRead ImportReader::ReadList(const ImportSnapshot& snapshot, const Impo
             read.entries.push_back(std::move(item));
         }
         for (const std::string& warning : scan->warnings)
-            Problem(warning);
+            AddProblem(read, info, system, warning);
     }
     else
         return read;

@@ -58,6 +58,13 @@ A project is a folder: one `<name>.rmproj` file (JSON) plus one file per system 
 `File > New` starts an empty project; `Collection > Add Systems...` adds systems from the built-in system table.
 `Collection > Hide Excluded` hides the systems and games that are not included (the project tree marks them with an
 X and shows the number of included games beside each system and Games).
+
+Importing: select the `Games Config` item and add sources (a folder with ROMs, game lists and media, or a disk image file
+of a Batocera share) in the project tree. Mark what each source supplies (ROMs, metadata, BIOS) in its properties, then
+`Collection > Import Data` (or `Import New Games`, `Prune Missing Games`, `Update Metadata` in the context menu of a system). Progress and
+Cancel are in the status bar; the summary is in the Output panel; one Undo takes the whole import back.
+`Collection > Compute Hashes` fills CRC-32, MD5 and SHA-1. `Collection > Browse Image...` (or right-click an image source) opens the
+image: partitions, files, search, preview, and Export File... / Export Directory... to a folder outside the project's folder sources.
 A small made-up project for trying things out is in `App/Tests/Data/SmallProject` (`Small.rmproj`; copy the folder
 first: saving writes into the folder that is open).
 

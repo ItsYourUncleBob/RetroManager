@@ -20,7 +20,9 @@
 #include "Data/Games/RetroTreeColumns.h"
 #include "Systems/RetroSystemAdder.h"
 #include "Systems/RetroSystemTableService.h"
+#include "Views/ImageBrowser/RetroImageBrowserHost.h"
 #include "Views/RetroAddSystemsDialog.h"
+#include "Views/RetroServiceCommands.h"
 
 namespace RetroManager
 {
@@ -45,6 +47,8 @@ RetroEditorExtensions::RetroEditorExtensions(GDEEditorApplication& editor) : m_e
         hide->SetDescription("Hide the systems and games that are not included");
     }
     hide->Bind(this, &RetroEditorExtensions::ToggleHideExcluded, nullptr, &RetroEditorExtensions::HidesExcluded);
+    m_services = std::make_unique<RetroServiceCommands>(editor);
+    m_browser = std::make_unique<RetroImageBrowserHost>(editor);
     editor.AddMenu(std::string(MenuName), "&Collection", this, "Help");
     if (GDEProjectTree* tree = editor.ProjectTree())
     {
@@ -156,6 +160,8 @@ void RetroEditorExtensions::BuildMenu(std::string_view menuName, GDEMenuModel& m
     (void)menuName;
     model.AddCommand(std::string(AddSystemsCommandId));
     model.AddCommand(std::string(HideExcludedCommandId));
+    m_services->BuildMenu(model);
+    m_browser->BuildMenu(model);
 }
 
 void RetroEditorExtensions::ExecuteCustomItem(std::string_view menuName, int tag)
