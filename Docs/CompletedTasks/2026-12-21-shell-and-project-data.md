@@ -14,7 +14,7 @@ saved, reopened identical, with undo / redo across all of it. No importing, scra
 
 ### Step 1 - Library support (in GenericDataEditor)
 
-Tracked in `../GenericDataEditor/Docs/Tasks/2026-12-21-application-support.md`: the library usable as a CMake
+Tracked in `../GenericDataEditor/Docs/CompletedTasks/2026-12-21-application-support.md`: the library usable as a CMake
 subdirectory, application asset folders, application-registered property widgets.
 
 ### Step 2 - Build and shell
@@ -116,7 +116,7 @@ The user ran the program with the small project and asked for these. The generic
   - measurement done (`RetroManagerPerf`, results in `Docs/Design/ProjectData.md`); headless recording done (`RetroManagerDrawListCheck`)
 - [x] Step 6 - documentation (`Docs/Design/ProjectData.md`, `CLAUDE.md`, `README.md`)
 - [x] Step 7 - follow-up from the user's first run (excluded mark, hide excluded, counts, real type names, `.rmproj`, Visual Studio)
-- [ ] Exit: `Tools\Build.ps1 -Preset Win64-Debug -Test` passes here and in the library; the user has built a
+- [x] Exit: `Tools\Build.ps1 -Preset Win64-Debug -Test` passes here and in the library; the user has built a
       project in the UI and agreed
 
 ## Notes / Open questions
@@ -296,3 +296,20 @@ The user ran the program with the small project and asked for these. The generic
   39 and all ROM extensions in `Systems.json` are unconfirmed; game names contain `/` and `:` (check item names and tree paths when importing,
   stage 3); automatic creation of `ScraperGame`s (stage 3).
 
+
+## Outcome
+
+Completed 2026-12-22. `RetroManager.exe` opens, and the whole project tree of plan section 5 can be created, edited, saved to a
+`.rmproj` project with one file per system, loaded, and undone and redone. The system table (67 systems) drives the system picker
+and Add Systems. The tree marks excluded systems and games, shows included-game counts, and can hide what is excluded. The UI shows
+real class names. The user ran the program with the small test project and accepted it.
+
+Final checks: `Tools\Build.ps1 -Preset Win64-Debug -Test` 4 of 4 entries here and 13 of 13 in the library; `Tools\HeadlessCheck.ps1`
+passed in both. Measured in Release with 50,000 games of which 5,000 are scraped: load 1.5 s, one-change save 0.09 s, peak memory
+547 MB (targets 10 s, 2 s, 2 GB).
+
+Carried forward: the systems after the first 39 and every extension list are unverified; game names containing `/` or `:` and
+duplicate names (import, stage 3 and 10); automatic creation of `ScraperGame` items (stage 3); code that writes `IsIncluded` directly
+on a loaded project must call `GamesData::InvalidateIncludedCounts()`; Pixelcade prefixes without a system; property labels show raw
+names; the Visual Studio view options noted in Step 7; machine paths in the planning documents to scrub before the repository goes
+public.
