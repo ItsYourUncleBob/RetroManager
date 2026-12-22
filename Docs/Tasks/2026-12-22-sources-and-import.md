@@ -73,7 +73,7 @@ approval), this document.
 - [x] Step 3 - game lists, folder scan, hashing, ROM index (debug and release `Tools\Build.ps1 -Test` pass; design in `Docs/Design/Sources.md`)
 - [x] Step 4 - import services (debug and release `Tools\Build.ps1 -Test` pass; design in `Docs/Design/Import.md`)
 - [x] Step 5 - image browser panel and commands (debug and release `Tools\Build.ps1 -Test` pass; headless check passes; panel and commands only exercised on the dummy video driver and in saved screenshots, not by a person)
-- [ ] Step 6 - documentation
+- [x] Step 6 - documentation (`Docs/Design/Sources.md`, `Import.md`, `ImageBrowser.md`, `README.md`)
 - [ ] Exit: `Tools\Build.ps1 -Preset Win64-Debug -Test` passes here and in the library; the user has imported from an image and a folder
 
 ## Notes / Open questions
@@ -178,7 +178,7 @@ Design and rules: `Docs/Design/Import.md`. Code: `App/Src/Import` (snapshot, rea
   ROM path without a list; an import excludes, never deletes; name key is ASCII lower case; the relink-by-base-name check is I/O
   between two planning passes (`ImportPlan.relinkQueries`).
 - Text metadata comes only from the claiming ROM source (old behaviour); the tooltip of `UseForMetaData` suggests text from metadata
-  sources as well. Not implemented; decide in step 5/6.
+  sources as well. Decided in step 6: the old behaviour stays and the tooltip now describes it.
 - A second identical import plans nothing, runs no command, pushes no undo entry and leaves the document not dirty.
 - Names with `/` and `:` (and `* ? " | < >`, leading/trailing spaces) and duplicate names import and survive save and load (tested); the
   library refused none.

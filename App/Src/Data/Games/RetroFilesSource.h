@@ -21,7 +21,7 @@ class RetroFilesSource : public GDItem
     GD_ATTR_TOOLTIP(UseForRoms, "Take ROM files from this source")
     GD_PROPERTY(bool, UseForMetaData, false)
     GD_ATTR_GROUP(UseForMetaData, "Usage")
-    GD_ATTR_TOOLTIP(UseForMetaData, "Take game metadata (names, descriptions, ratings) from this source")
+    GD_ATTR_TOOLTIP(UseForMetaData, "Take game media from this source on import (text metadata comes from the source of the ROM)")
     GD_PROPERTY(bool, UseForBios, false)
     GD_ATTR_GROUP(UseForBios, "Usage")
     GD_ATTR_TOOLTIP(UseForBios, "Take BIOS files from this source")

@@ -60,7 +60,7 @@ of later sources for a claimed game are ignored (`lowerPriorityEntries`).
 - Duplicate names and shared ids of one source import as separate games; the old code dropped them.
 - Entries with an empty ROM path are skipped; scanned entries are exempt from the description rule; dates are normalised on import.
 - A source that only supplies metadata (`UseForMetaData` without `UseForRoms`) supplies media, as in the old code; text metadata comes
-  from the claiming ROM source only. (The tooltip of `UseForMetaData` mentions text; this is not implemented.)
+  from the claiming ROM source only. The tooltip of `UseForMetaData` says so.
 - Pattern sources resolve media for all ROM paths, without a game list.
 - Import never removes a game; it excludes.
 - The name key is ASCII lower case, not Unicode.
