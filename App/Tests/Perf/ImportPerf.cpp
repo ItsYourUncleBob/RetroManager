@@ -18,6 +18,7 @@
 #include "GDDocument.h"
 #include "GDMainThreadQueue.h"
 #include "GDRegistry.h"
+#include "Import/ImportProgress.h"
 #include "GDSerializer.h"
 #include "GDWorkerPool.h"
 #include "Import/ImportRunner.h"
@@ -42,9 +43,18 @@ void Report(const std::string& name, double value, const char* unit)
     std::printf("%s: %.3f %s\n", name.c_str(), value, unit);
 }
 
-void ReportMemory(const char* when)
+constexpr double Megabyte = 1024.0 * 1024.0;
+
+// Memory at one point of the run: working set, private bytes, peak working set and (when `heap`) the bytes in use in the process heaps.
+// The difference between private bytes and live heap bytes is memory the allocator holds but has not handed out.
+void ReportMemory(const char* when, bool heap = true)
 {
-    Report(std::string("peak working set ") + when, static_cast<double>(PerfProcess::PeakWorkingSetBytes()) / (1024.0 * 1024.0), "MB");
+    std::string line = std::format("memory {}: working set {:.0f} MB, private {:.0f} MB, peak working set {:.0f} MB", when,
+                                   static_cast<double>(PerfProcess::WorkingSetBytes()) / Megabyte, static_cast<double>(PerfProcess::PrivateBytes()) / Megabyte,
+                                   static_cast<double>(PerfProcess::PeakWorkingSetBytes()) / Megabyte);
+    if (heap)
+        line += std::format(", heap in use {:.0f} MB", static_cast<double>(PerfProcess::HeapLiveBytes()) / Megabyte);
+    std::printf("%s\n", line.c_str());
 }
 
 template <class T>
@@ -87,15 +97,44 @@ struct Finished : SignalReceiver
     }
 };
 
-// Runs one import through the runner on this thread's queue; returns the longest single Drain (the main-thread stall).
+// Reports the memory when the runner moves to a new phase (the first Planning progress means the reading is done, the first Applying
+// progress means the plan is made) and when it has finished (the applier, and with it the plan, is gone; the runner and its read data are not).
+// `heap` also walks the heaps at each point, which takes time that belongs to no phase: use it for the memory, not for the times.
+struct PhaseMemory : SignalReceiver
+{
+    bool heap = false;
+    ImportProgress::Phase last = ImportProgress::Phase::Reading;
+    const char* prefix = "";
+
+    void OnProgress(const ImportProgress& progress)
+    {
+        if (progress.phase == last)
+            return;
+        last = progress.phase;
+        if (progress.phase == ImportProgress::Phase::Planning)
+            ReportMemory((std::string(prefix) + " after read").c_str(), heap);
+        else if (progress.phase == ImportProgress::Phase::Applying)
+            ReportMemory((std::string(prefix) + " after plan").c_str(), heap);
+        else if (progress.phase == ImportProgress::Phase::Done)
+            ReportMemory((std::string(prefix) + " after apply, runner alive").c_str(), heap);
+    }
+};
+
+// Runs one import through the runner on this thread's queue; returns the longest single Drain (the main-thread stall). Leaves the runner
+// destroyed on return; `memoryLabel` names the memory lines (empty: none).
 double RunImport(GDWorkerPool& pool, GDMainThreadQueue& queue, GDDocument& document, GDCommandStack& stack, const RetroSystemTable& table, ImportResult& result,
-                 double& wallSeconds)
+                 double& wallSeconds, const char* memoryLabel, bool heapInRun)
 {
     ImportRequest request;
     request.kind = ImportCommandKind::ImportData;
     ImportRunner runner(pool, queue, document, stack, request, table);
     Finished finished;
     runner.Finished.Connect(&finished, &Finished::OnFinished);
+    PhaseMemory memory;
+    memory.heap = heapInRun;
+    memory.prefix = memoryLabel;
+    if (memoryLabel[0] != '\0')
+        runner.ProgressChanged.Connect(&memory, &PhaseMemory::OnProgress);
     PerfTimer wall;
     runner.Start();
     double longest = 0.0;
@@ -116,7 +155,7 @@ double RunImport(GDWorkerPool& pool, GDMainThreadQueue& queue, GDDocument& docum
 
 } // namespace
 
-int ImportPhase(int games, int systems)
+int ImportPhase(int games, int systems, bool heapInRun)
 {
     const std::filesystem::path assets(RETRO_ASSETS_DIR);
     const std::expected<RetroSystemTable, Error> table = RetroSystemTable::Load(assets / "Data" / "Systems.json");
@@ -160,7 +199,7 @@ int ImportPhase(int games, int systems)
     GDCommandStack stack;
     ImportResult first;
     double wall = 0.0;
-    const double firstStall = RunImport(pool, queue, document, stack, *table, first, wall);
+    const double firstStall = RunImport(pool, queue, document, stack, *table, first, wall, "first import", heapInRun);
     Report("first import wall", wall, "s");
     Report("first import read", first.readSeconds, "s");
     Report("first import plan", first.planSeconds, "s");
@@ -168,7 +207,7 @@ int ImportPhase(int games, int systems)
     Report("first import longest main-thread stall", firstStall, "s");
     Report("first import created", static_cast<double>(first.applied.created), "games");
     Report("first import problems", static_cast<double>(first.problems.size()), "problems");
-    ReportMemory("after first import");
+    ReportMemory("after first import, runner destroyed");
 
     PerfTimer saveTimer;
     const std::expected<void, Error> saved = GDSerializer(GDDescription::Instance()).Save(document);
@@ -176,9 +215,10 @@ int ImportPhase(int games, int systems)
     if (!saved)
         std::fprintf(stderr, "save failed: %s\n", saved.error().ToString().c_str());
     stack.MarkSaved(document);
+    ReportMemory("after save");
 
     ImportResult repeat;
-    const double repeatStall = RunImport(pool, queue, document, stack, *table, repeat, wall);
+    const double repeatStall = RunImport(pool, queue, document, stack, *table, repeat, wall, "", false);
     Report("repeat import wall", wall, "s");
     Report("repeat import read", repeat.readSeconds, "s");
     Report("repeat import plan", repeat.planSeconds, "s");
@@ -190,10 +230,19 @@ int ImportPhase(int games, int systems)
     PerfTimer undo;
     stack.Undo();
     Report("undo", undo.Seconds(), "s");
+    ReportMemory("after undo");
     PerfTimer redo;
     stack.Redo();
     Report("redo", redo.Seconds(), "s");
-    ReportMemory("at the end");
+    ReportMemory("after redo");
+    PerfTimer undoAgain;
+    stack.Undo();
+    Report("undo again", undoAgain.Seconds(), "s");
+    stack.Redo();
+    PerfTimer clear;
+    stack.Clear();
+    Report("clear the command stack", clear.Seconds(), "s");
+    ReportMemory("after clearing the command stack");
     return 0;
 }
 

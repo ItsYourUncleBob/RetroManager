@@ -81,3 +81,18 @@ or value that changed meanwhile is skipped. `RetroGame` has the read-only proper
 ## Measurements (Release, Threadripper 3970X, 25 systems, 50,000 made-up games with an image each, folder source)
 
 See the task document, "Step 4 decisions".
+
+Memory and undo of the 50,000-game import (`RetroManagerSourcesPerf --phase import`, Release; `--heap-in-run 1` adds heap walks inside the first import):
+
+| | Before | After |
+|---|---|---|
+| First import (read / plan / apply, wall) | 0.25 / 0.42 / 1.50 s, 2.20 s | 0.25 / 0.43 / 0.52 s, 1.24 s |
+| Longest main-thread stall while applying | 0.12 s | 0.10 s (the slice budget) |
+| Peak working set of the import | 2.13 GB | 0.34 GB |
+| Heap in use after the import (runner gone) | 2.03 GB | 0.12 GB |
+| Undo / redo | 2.83 s / 0.30 s | 0.10 s / 0.18 s |
+| Clearing the command stack | 0.38 s | 0.004 s |
+
+The cost was in the library, not in the import: each `GDAddChildCommand` kept two snapshots of all its siblings' orders (about 1.8 GB over
+the import), and removing a game removed its site from the 50,000-entry list of the source it references by a linear search from the front
+(undo was quadratic). Both are fixed in `GenericDataEditor` (`GDAddChildCommand`, `GDReferenceIndex`).

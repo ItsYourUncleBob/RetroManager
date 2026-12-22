@@ -3,7 +3,8 @@
 //   RetroManagerSourcesPerf --phase gamelist [--games N]      read a generated gamelist.xml of N games (default 20000)
 //   RetroManagerSourcesPerf --phase throughput [--mb N]       hash N MB of generated files on the pool (default 384)
 //   RetroManagerSourcesPerf --phase batch [--files N]         scan and hash N small generated files, cold and with a warm index (default 5000)
-//   RetroManagerSourcesPerf --phase import [--games N] [--systems N]  Import Data of N generated games in N systems (default 50000 in 25), repeat, undo, save
+//   RetroManagerSourcesPerf --phase import [--games N] [--systems N] [--heap-in-run 1]  Import Data of N generated games in N systems (default 50000 in 25), repeat, undo, save;
+//                                                  memory after each phase (--heap-in-run walks the heaps inside the first import too: that run's times are not valid)
 // Output: plain lines "name: value unit". Generated files live in a temporary folder that is removed again.
 #include <cstdio>
 #include <cstdlib>
@@ -207,6 +208,7 @@ int main(int argc, char** argv)
     int megabytes = 384;
     int files = 5000;
     int systems = 25;
+    bool heapInRun = false;
     for (int i = 1; i + 1 < argc; i += 2)
     {
         if (std::strcmp(argv[i], "--phase") == 0)
@@ -219,6 +221,8 @@ int main(int argc, char** argv)
             files = std::atoi(argv[i + 1]);
         else if (std::strcmp(argv[i], "--systems") == 0)
             systems = std::atoi(argv[i + 1]);
+        else if (std::strcmp(argv[i], "--heap-in-run") == 0)
+            heapInRun = std::atoi(argv[i + 1]) != 0;
     }
     RetroDescriptionWidgets::Register();
     std::printf("cpu: %s\n", PerfProcess::CpuName().c_str());
@@ -231,13 +235,13 @@ int main(int argc, char** argv)
         if (phase == "batch")
             return BatchPhase(files);
         if (phase == "import")
-            return ImportPhase(games == 20000 ? 50000 : games, systems);
+            return ImportPhase(games == 20000 ? 50000 : games, systems, heapInRun);
     }
     catch (const std::exception& exception)
     {
         std::fprintf(stderr, "error: %s\n", exception.what());
         return 1;
     }
-    std::fprintf(stderr, "usage: RetroManagerSourcesPerf --phase gamelist|throughput|batch|import [--games N] [--mb N] [--files N] [--systems N]\n");
+    std::fprintf(stderr, "usage: RetroManagerSourcesPerf --phase gamelist|throughput|batch|import [--games N] [--mb N] [--files N] [--systems N] [--heap-in-run 1]\n");
     return 2;
 }

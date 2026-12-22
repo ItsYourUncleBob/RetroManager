@@ -27,6 +27,35 @@ unsigned long long PerfProcess::WorkingSetBytes()
     return counters.WorkingSetSize;
 }
 
+unsigned long long PerfProcess::PrivateBytes()
+{
+    PROCESS_MEMORY_COUNTERS_EX counters{};
+    counters.cb = sizeof(counters);
+    if (!GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&counters), sizeof(counters)))
+        return 0;
+    return counters.PrivateUsage;
+}
+
+unsigned long long PerfProcess::HeapLiveBytes()
+{
+    HANDLE heaps[256] = {};
+    const DWORD count = GetProcessHeaps(static_cast<DWORD>(sizeof(heaps) / sizeof(heaps[0])), heaps);
+    unsigned long long total = 0;
+    for (DWORD i = 0; i < count && i < sizeof(heaps) / sizeof(heaps[0]); ++i)
+    {
+        if (!HeapLock(heaps[i]))
+            continue;
+        PROCESS_HEAP_ENTRY entry{};
+        while (HeapWalk(heaps[i], &entry))
+        {
+            if ((entry.wFlags & PROCESS_HEAP_ENTRY_BUSY) != 0)
+                total += entry.cbData;
+        }
+        HeapUnlock(heaps[i]);
+    }
+    return total;
+}
+
 std::string PerfProcess::CpuName()
 {
     char name[256] = {};
