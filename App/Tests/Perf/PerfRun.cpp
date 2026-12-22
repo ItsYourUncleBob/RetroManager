@@ -217,6 +217,7 @@ std::expected<void, std::string> PerfRun::RunAll(const PerfOptions& options)
     size.systems = options.systems;
     size.gamesPerSystem = options.games;
     size.mediaPerGame = options.media;
+    size.scrapedGamesPerSystem = options.scrapedGames;
 
     PerfTimer timer;
     std::expected<LargeProject, Error> built = LargeProjectBuilder::Build(size, *table);

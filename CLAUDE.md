@@ -40,8 +40,14 @@ write an absolute path to either repository in a tracked file.
 
 | Path | Purpose | Version control |
 |---|---|---|
-| `App/Src/` | Application source code | git |
-| `App/Assets/` | Application assets (icons, fonts, themes and the like) | git |
+| `App/Src/Data/` | Project data classes (`Games/`, `Scraper/`, `Mix/`, `Destinations/`), enums | git |
+| `App/Src/Systems/` | System table and what works on it | git |
+| `App/Src/Views/` | User interface: property widgets, dialogs, editor extensions | git |
+| `App/Src/RetroManager/` | The program: `Main.cpp`, start-up | git |
+| `App/Assets/` | Application assets: `Icons/`, `Data/Systems.json` | git |
+| `App/Tests/` | doctest tests, `Support/` helpers, `Ui/` tests, `Perf/` measurement program, `Data/` made-up test projects, `Expected/` recorded UI output | git |
+| `Tools/` | `Build.ps1`, `HeadlessCheck.ps1` | git |
+| `Build/` | Build output per preset | **never versioned** |
 | `Docs/Design/` | Design documents | git |
 | `Docs/PlanningDocs/` | Planning documents | git |
 | `Docs/Tasks/` | Task documents for work not yet complete | git |
@@ -50,6 +56,59 @@ write an absolute path to either repository in a tracked file.
 | `.claude/` | Shared Claude Code settings and commands | git (except `settings.local.json`) |
 
 Empty folders hold a `.gitkeep` file so that git keeps them; delete it once the folder has real content.
+
+## Build and Test
+
+Windows x64, MSVC, CMake (3.28 or later) with Ninja, C++23. The library is compiled as part of this build from
+`../GenericDataEditor` (override: `-LibraryRoot`, or the CMake variable `GENERIC_DATA_EDITOR_ROOT`); its SDL
+sources are fetched once with `..\GenericDataEditor\Tools\FetchDependencies.ps1`.
+
+```
+Tools\Build.ps1 -Preset Win64-Debug -Test      # build and run all tests (also Win64-Release)
+Tools\HeadlessCheck.ps1                        # compare the recorded main window; -WriteExpected records it
+Build\Win64-Debug\Bin\RetroManager.exe [project folder]
+```
+
+- Targets: `RetroManagerCore` (static library, **no UI**: everything in `App/Src` except `Views/` and
+  `RetroManager/`), `RetroManagerUi` (`App/Src/Views`), `RetroManager` (the program), `RetroManagerTests`,
+  `RetroManagerUiTests` (a real editor on SDL's dummy video driver), `RetroManagerPerf` (measurement, not run by
+  ctest). Source lists are globs: a new file under these folders is picked up at the next build.
+- Logic that does not need a window (importing, matching, exporting, scraping, anything over the data) goes in
+  `RetroManagerCore` with doctest tests; `Views` holds only widgets, dialogs and the glue to the editor.
+- `App/Tests/Expected/` holds recorded UI text that is compared byte for byte. When a change alters it on
+  purpose, record it again with `Tools\HeadlessCheck.ps1 -WriteExpected` and check that the differences are
+  exactly the intended ones.
+- Files are stored byte for byte (`.gitattributes`: `* -text`). New files use LF; keep the line endings of a file
+  you edit.
+- After a change to the data classes, run the tests in Debug and build Release (`/W4 /WX` in both).
+
+## Code Conventions
+
+The C++ conventions are those of `../GenericDataEditor/CLAUDE.md` ("C++ conventions"): PascalCase file names, one
+class per file, PascalCase types and functions, `m_` / `s_` members, helpers as classes with static methods, no
+lambdas or `std::function` as callbacks (signals with member slots, or plain function pointers),
+`std::expected<T, Error>` for errors, `std::unique_ptr` ownership, UTF-8 `std::string`, model and UI on the main
+thread. In addition, for this repository:
+
+- Application code is in `namespace RetroManager`. Includes are relative to `App/Src`
+  (`#include "Data/Games/RetroGame.h"`).
+- **Data classes** are written with the library's `GD_*` macros (`Data/RetroDataBase.h` brings in the library
+  names the macros need). Every property has a group and a tooltip; every class has an icon and its allowed
+  children; a class without children is `GD_IS_LEAF`. The tests in `App/Tests/RetroClassTests.cpp` and
+  `RetroRoundTripTests.cpp` check this for every class: add a new class to their tables.
+- Changing data from code: on objects that are part of an open project, go through the document's commands or a
+  transaction (one undo step per user action). The typed setters the macros generate (`SetX`, `XMutable`) are for
+  building objects that are not in a project yet.
+- **Enums stored in the scrape cache** (`GameImageMediaType`, `SystemImageMediaType`, `MediaSource`,
+  `RegionEnum`) and the `CacheId` of a system in `Systems.json` are stored as integers in existing caches: only
+  ever append, never reorder or renumber. Tests pin the values.
+- A system is referred to by its system-table id (the roms folder name, such as `snes`), never by an index.
+- The project containers that always exist (`GamesData`, `GamesConfig`, `RetroSystems`, `ScraperData`,
+  `ScraperConfig`, `ScrapedData`, `MixData`, `MixMediaSources`, `Destinations`) are `GD_CLASS_FIXED`; code may
+  rely on finding them.
+- Test data is made up: fictional game names, placeholder paths such as `D:/Example/share`.
+
+Design documents: `Docs/Design/ProjectData.md` (data model, file layout, load and save measurements).
 
 ## Version Control
 

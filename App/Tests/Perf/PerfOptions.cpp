@@ -19,7 +19,7 @@ bool ReadInt(std::string_view text, int& out)
 
 std::string PerfOptions::Usage()
 {
-    return "usage: RetroManagerPerf [--systems N] [--games N] [--media N] [--keep] [--breakdown] [--assets <folder>]";
+    return "usage: RetroManagerPerf [--systems N] [--games N] [--media N] [--scraped-games N] [--keep] [--breakdown] [--assets <folder>]";
 }
 
 std::expected<PerfOptions, std::string> PerfOptions::Parse(int argc, char** argv)
@@ -50,6 +50,11 @@ std::expected<PerfOptions, std::string> PerfOptions::Parse(int argc, char** argv
         {
             if (!ReadInt(argv[++i], options.media))
                 return std::unexpected("--media needs a number");
+        }
+        else if (arg == "--scraped-games" && hasValue)
+        {
+            if (!ReadInt(argv[++i], options.scrapedGames))
+                return std::unexpected("--scraped-games needs a number");
         }
         else if (arg == "--assets" && hasValue)
             options.assets = argv[++i];

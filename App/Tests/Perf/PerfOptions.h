@@ -19,6 +19,8 @@ struct PerfOptions
     int systems = 40;
     int games = 1250;
     int media = 6;
+    // Games per system that get a ScraperGame with media; negative = all.
+    int scrapedGames = -1;
     // Keep the generated project folder instead of deleting it.
     bool keep = false;
     // Also time reading and parsing every file on one thread (diagnostic).

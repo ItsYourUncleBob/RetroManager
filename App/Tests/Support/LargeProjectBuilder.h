@@ -21,6 +21,8 @@ struct LargeProjectSize
     int gamesPerSystem = 1250;
     // Media records per scraped game; at most LargeProjectBuilder::MaxMediaPerGame.
     int mediaPerGame = 6;
+    // How many games of each system (the first ones) get a ScraperGame with its media records; negative = all of them.
+    int scrapedGamesPerSystem = -1;
 };
 
 // A generated project and the objects the callers look at.
@@ -47,7 +49,7 @@ public:
     static constexpr int MaxMediaPerGame = 12;
 
     // The systems are the first `size.systems` entries of `table`. Every RetroSystem gets `gamesPerSystem` RetroGames; the matching
-    // ScraperSystem gets one ScraperGame per RetroGame (its Game reference set) with `mediaPerGame` ScraperGameMedia each (ConfigRef
+    // ScraperSystem gets one ScraperGame per RetroGame, or only for the first `scrapedGamesPerSystem` of them (its Game reference set) with `mediaPerGame` ScraperGameMedia each (ConfigRef
     // set to one of the project's media slots). An impossible size is an Error. A failure while building (a programmer error) throws
     // std::logic_error.
     static std::expected<LargeProject, GenericData::Error> Build(const LargeProjectSize& size, const RetroManager::RetroSystemTable& table);

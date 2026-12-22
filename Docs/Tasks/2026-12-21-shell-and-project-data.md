@@ -83,7 +83,7 @@ commands, layout table incl. `App/Tests`, `Tools`, `Build`; conventions); `READM
 
 ## Status
 
-- [ ] Step 1 - library support (other repository)
+- [x] Step 1 - library support (other repository: application support, save and load cost, lazy change tracking)
 - [x] Step 2 - build and shell
 - [x] Step 3 - data classes (the class-level tests of Step 5's first bullet are in too)
 - [x] Step 4 - system table, picker, Add Systems
@@ -91,7 +91,7 @@ commands, layout table incl. `App/Tests`, `Tools`, `Build`; conventions); `READM
     into the program (Step 4c decisions)
 - [x] Step 5 - tests and measurement
   - measurement done (`RetroManagerPerf`, results in `Docs/Design/ProjectData.md`); headless recording done (`RetroManagerDrawListCheck`)
-- [ ] Step 6 - documentation
+- [x] Step 6 - documentation (`Docs/Design/ProjectData.md`, `CLAUDE.md`, `README.md`)
 - [ ] Exit: `Tools\Build.ps1 -Preset Win64-Debug -Test` passes here and in the library; the user has built a
       project in the UI and agreed
 
@@ -226,3 +226,18 @@ commands, layout table incl. `App/Tests`, `Tools`, `Build`; conventions); `READM
   that of `Games/Systems/snes` and `Games` does not.
 - `App/Tests/Expected/HeadlessEditor` was recorded again: the only differences in both files are the new menu-bar entry "Collection" and the shifted
   "Help" entry (text and mnemonic underline).
+
+### Later notes
+
+- **Pixelcade ids** are fixed data in `Systems.json` (user, 2026-12-21: they are a fixed list and should not be typed per system). The old
+  tools had no table, so the 28 ids were taken from the file-name prefixes of the user's Pixelcade marquee folder and the ids typed in the
+  old projects; `gba` has no marquee files there and is unconfirmed. An id can contain a hyphen (`sega_sg-1000`): match files by known
+  prefix. Prefixes in that folder with no system in the table yet: pinball tables, `nec_supergrafx`, `n64dd`, Tiger handhelds, Game & Watch.
+- **Project size** (user, 2026-12-21): a working project holds on the order of 50,000 imported games of which a few thousand are selected,
+  scraped and exported. The measurement's shape B is that size; the library was changed twice to meet it (`Docs/Design/ProjectData.md`).
+- **Old projects**: nine of the user's old project files were checked against the data classes (read only); every property has a home.
+  What the import of old projects must handle is in `Docs/PlanningDocs/SourceSurvey.md` 3.5.
+- **Carried to later stages**: a searchable dropdown in the library (the system picker is a field plus a dialog); the systems after the first
+  39 and all ROM extensions in `Systems.json` are unconfirmed; game names contain `/` and `:` (check item names and tree paths when importing,
+  stage 3); automatic creation of `ScraperGame`s (stage 3).
+

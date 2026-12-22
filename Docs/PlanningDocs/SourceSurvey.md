@@ -200,7 +200,7 @@ App = `Src\Apps\BatoceraManager`, Lib = `Src\ToolLibs\BatoceraUtilsLib` in Retro
 
 ### 3.1 Data model (`App\Model\BatoceraData.h`)
 
-Project file `.batoceraproj`: JSON from the old framework (`$type`, `objectName`, `Children`; booleans as
+Project file `.batoceraproj`: JSON from the old framework (`$type`, `GDEName`, `Children`; booleans as
 `"true"`/`"false"` strings; enums by name; references as the target's UniqueId).
 
 - **`BatoceraProject`**: `ProjectName`, `PixelcadeMarqueesSourcePath`, `UsesHighResMarquees` (true),
@@ -281,6 +281,41 @@ Export New Data compares by size only and prunes everything else under `roms`; e
 state; `SortName` is lost on export; ROM copy failures are ignored; cancel is checked only between systems;
 `Ext4Reader` group-descriptor offset is probably wrong for 1 KB blocks; two LaunchBox parsers and two fuzzy
 matchers exist; much logic sits in the window class.
+
+### 3.5 Old project files as found (2026-12-21)
+
+Nine `.batoceraproj` files of the user's (the largest 45 MB, 17,034 games; 77,254 games and 159 system objects
+in total, 38 distinct systems, all of them ids in `Systems.json`) were read, without changing them, to check the
+new data classes against real data. For the import of old projects (plan stage 10):
+
+- **Keys.** The item name is `GDEName` (there is no `objectName`). Every object also has housekeeping keys that
+  are ignored: `UniqueId`, `ChildOrderVal`, `CreatedBy`, `CreationDate`, `LastModifiedBy`, `LastModifiedDate`,
+  `CurrentFilename`. File order is child order. Defaults are omitted in older files (`UseInImport` = true,
+  `MetaDataMode` = include, `MaxGamesToKeep` = 0).
+- **Ids and references.** `UniqueId` is written as hex (`0x...`) in most files and as decimal in two; reference
+  values are always decimal. Parsed both ways, every one of about 480,000 references resolves to a source in the
+  same file.
+- **Every old property has a home** in the new classes or is dropped on purpose by the plan. One property not in
+  the survey: `TargetRomsPath` on the project (two small old files), not carried.
+- **Game names.** The gamelist name is the `Name` property; `GDEName` is a tree label made unique (33 games
+  differ, such as multi-part tape games). The importer sets the item name from `Name`. The same `Name` occurs
+  twice in a system about 15 times, which `RetroGame` allows; such games share a scrape-cache key. Names contain
+  `:` (10,174), `/` (280), `?`, `*`, `"` and `|`, and six have leading or trailing spaces: item names must
+  accept these, and nothing may build a file name or a tree path from a game name without escaping.
+- **Systems.** Three files hold a second `c64` system object nested inside another system (a leftover); the
+  importer flattens and merges. Systems and `BatoceraPlatform` objects are not one to one: systems are created
+  from the system objects only.
+- **BIOS source.** The new `UseForBios` has no old counterpart; set it from `UseForShare` (the share donor)
+  before that flag is dropped.
+- **Values to normalise.** `ReleaseDate`: 73% `yyyyMMddThhmmss`, 26% `dd/MM/yyyy`, a few year-only or `199?`.
+  11,846 image paths lack the leading `./`. `LastPlayed` is always `yyyyMMddThhmmss`; `RomPath` always starts
+  with `./`. `CustomMediaPaths` only ever holds the key `controlpanel`. `Rating` is 0..1; all counters fit 32
+  bits; the longest description is about 19,500 characters.
+- **Paths.** Sources are absolute Windows paths on other drives; the importer must not require them to exist.
+  Two share entries per project are old scraper output folders (not used for import or ROMs), which in the new
+  model are closer to scraper or destination settings than to sources: decide at import.
+- **Sizes.** 3% to 30% of a project's games are included. The largest system is `mame` with 2,929 games.
+  Several of the files are copies of one lineage and share most of their games.
 
 ## 4. RetroScraper
 

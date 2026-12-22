@@ -214,17 +214,18 @@ std::expected<LargeProject, Error> LargeProjectBuilder::Build(const LargeProject
             const std::string name = GameName(s, g);
             auto* game = maker.Make<RetroGame>(*retroSystem, name);
             FillGame(*game, name, info.id, s, g, *source);
+            ++result.gameCount;
+            if (result.firstGame == nullptr)
+                result.firstGame = game;
+            if (size.scrapedGamesPerSystem >= 0 && g >= size.scrapedGamesPerSystem)
+                continue;
             auto* scraperGame = maker.Make<ScraperGame>(*scraperSystem, name);
             scraperGame->SetGameRef(ObjectRef{game->Id(), nullptr});
             scraperGame->SetScreenScraperGameId(std::format("{}", 100000 + s * 7919 + g));
             scraperGame->SetCacheName(name);
-            ++result.gameCount;
             ++result.scraperGameCount;
-            if (result.firstGame == nullptr)
-            {
-                result.firstGame = game;
+            if (result.firstScraperGame == nullptr)
                 result.firstScraperGame = scraperGame;
-            }
 
             for (int m = 0; m < size.mediaPerGame; ++m)
             {
