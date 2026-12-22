@@ -99,6 +99,10 @@ The user ran the program with the small project and asked for these. The generic
    and Save dialogs list only `.rmproj` files.
 6. **Visual Studio.** No solution file: File > Open > Folder on the repository root (the folder with `CMakeLists.txt`, not `App\Src`)
    with the `Win64-Debug` preset. The library comes in through the CMake build, so IntelliSense covers both; `README.md` says how.
+   The user tried it: IntelliSense crosses into the library, and the library's files are reached through Solution Explorer's CMake
+   Targets view, which they find acceptable for now but less intuitive than the folder view. To revisit if it proves too awkward:
+   `source_group(TREE ...)` so the Targets view shows folders, or a generated solution (Visual Studio generator into
+   `Build\VisualStudio`; it configured with both repos' targets in an earlier trial, a build from it was not completed).
 
 ## Status
 
