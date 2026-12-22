@@ -68,7 +68,7 @@ approval), this document.
 
 ## Status
 
-- [ ] Step 1 - library support (other repository)
+- [x] Step 1 - library support (other repository; task `2026-12-22-workers-images-xml.md` there, all steps verified)
 - [x] Step 2 - reading sources (debug and release `Tools\Build.ps1 -Test` pass)
 - [x] Step 3 - game lists, folder scan, hashing, ROM index (debug and release `Tools\Build.ps1 -Test` pass; design in `Docs/Design/Sources.md`)
 - [x] Step 4 - import services (debug and release `Tools\Build.ps1 -Test` pass; design in `Docs/Design/Import.md`)
@@ -78,14 +78,15 @@ approval), this document.
 
 ## Notes / Open questions
 
-Asked of the user on 2026-12-22 (answers to be recorded here):
+Asked of the user on 2026-12-22, with the answers given the same day:
 
-1. How the folders of a plain ROM source are named: by system id (`snes`), or by other names that need a mapping.
-2. Whether writing `.retromanager/RomIndex.json` into a source folder is acceptable in normal use, or the index should always sit beside
-   the project.
-3. Whether a disk image or share folder is available on the development machine for the user's own manual trial at the end of the stage
-   (tests never read a real collection).
-4. Whether WebP images occur in the sources' media and need decoding in this stage.
+1. How the folders of a plain ROM source are named. Answer: by the short system id (`snes`). No mapping is needed.
+2. Whether writing `.retromanager/RomIndex.json` into a source folder is acceptable in normal use. Answer: yes.
+3. Whether a disk image and a share folder are available on the development machine for the user's own manual trial at the end of the
+   stage (tests never read a real collection). Answer: yes to both.
+4. Whether WebP images need decoding in this stage. Answer: no WebP.
+
+None of the answers changed code: each matches what was already built.
 
 ### Step 2 decisions (reading sources, `App/Src/Sources`)
 
