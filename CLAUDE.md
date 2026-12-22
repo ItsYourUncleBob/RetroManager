@@ -69,6 +69,8 @@ Tools\HeadlessCheck.ps1                        # compare the recorded main windo
 Build\Win64-Debug\Bin\RetroManager.exe [project folder]
 ```
 
+- Visual Studio: open this folder with *File > Open > Folder*, choose `Win64-Debug`, start `RetroManager.exe`; the
+  library's files are in the CMake Targets view.
 - Targets: `RetroManagerCore` (static library, **no UI**: everything in `App/Src` except `Views/` and
   `RetroManager/`), `RetroManagerUi` (`App/Src/Views`), `RetroManager` (the program), `RetroManagerTests`,
   `RetroManagerUiTests` (a real editor on SDL's dummy video driver), `RetroManagerPerf` (measurement, not run by
@@ -90,6 +92,8 @@ lambdas or `std::function` as callbacks (signals with member slots, or plain fun
 `std::expected<T, Error>` for errors, `std::unique_ptr` ownership, UTF-8 `std::string`, model and UI on the main
 thread. In addition, for this repository:
 
+- The UI always shows the real class name wherever it names a type. There are no class display names; do not add
+  one.
 - Application code is in `namespace RetroManager`. Includes are relative to `App/Src`
   (`#include "Data/Games/RetroGame.h"`).
 - **Data classes** are written with the library's `GD_*` macros (`Data/RetroDataBase.h` brings in the library
