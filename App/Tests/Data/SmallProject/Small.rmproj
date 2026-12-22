@@ -107,7 +107,7 @@
             "DefaultSource": "Any",
             "ScreenScraperCacheRefreshDays": 7,
             "PixelcadeMarqueesPath": "D:/Example/Pixelcade",
-            "RegionPriority": [ "Europe", "World" ],
+            "RegionPriority": [ "NorthAmerica", "Europe", "World" ],
             "$children": [
               {
                 "$type": "ScraperSystemConfig",
@@ -316,7 +316,7 @@
                 "$name": "Marquee Mix",
                 "$order": "0x0000000000200000",
                 "Comments": "",
-                "CanvasPixelSize": [ 1080, 360 ],
+                "CanvasPixelSize": [ 1920, 360 ],
                 "$children": [
                   {
                     "$type": "MixLayer",

@@ -11,7 +11,6 @@ class ScraperConfig : public GDItem
 {
     GD_CLASS(ScraperConfig, GDItem)
     GD_CLASS_FIXED
-    GD_CLASS_DISPLAY_NAME("Scraper Config")
     GD_CLASS_ICON("settings")
     GD_ALLOWED_CHILDREN(ScraperSystemConfig)
 
@@ -32,6 +31,8 @@ class ScraperConfig : public GDItem
 public:
     ScraperConfig();
     ~ScraperConfig() override;
+    // The item is named "Scraper Config" (not the class name) in a new project.
+    void OnCreated() override;
 };
 
 } // namespace RetroManager

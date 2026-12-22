@@ -10,13 +10,14 @@ class RetroSystems : public GDItem
 {
     GD_CLASS(RetroSystems, GDItem)
     GD_CLASS_FIXED
-    GD_CLASS_DISPLAY_NAME("Systems")
     GD_CLASS_ICON("folder")
     GD_ALLOWED_CHILDREN(RetroSystem)
 
 public:
     RetroSystems();
     ~RetroSystems() override;
+    // The item is named "Systems" (not the class name) in a new project.
+    void OnCreated() override;
 };
 
 } // namespace RetroManager

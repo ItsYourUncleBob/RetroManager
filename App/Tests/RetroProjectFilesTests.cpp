@@ -51,14 +51,14 @@ TEST_CASE("A project with two systems writes the main file and one file per syst
     TestProjectBuilder built(TestProjectMode::Small);
     built.Save(folder.Path(), "Small");
 
-    CHECK(fs::exists(folder.Path() / "Small.gddata.json"));
+    CHECK(fs::exists(folder.Path() / "Small.rmproj"));
     CHECK(fs::exists(folder.Path() / "Systems" / "snes.retrosystem.json"));
     CHECK(fs::exists(folder.Path() / "Systems" / "nes.retrosystem.json"));
     CHECK(fs::exists(folder.Path() / "Scraped" / "snes.scrapersystem.json"));
     CHECK(fs::exists(folder.Path() / "Scraped" / "nes.scrapersystem.json"));
 
     // The games live in the system files, not in the main file.
-    const std::string mainFile = ReadAll(folder.Path() / "Small.gddata.json");
+    const std::string mainFile = ReadAll(folder.Path() / "Small.rmproj");
     CHECK(mainFile.find("Example Quest") == std::string::npos);
     CHECK(mainFile.find("\"RetroSystem\"") == std::string::npos);
     CHECK(ReadAll(folder.Path() / "Systems" / "snes.retrosystem.json").find("Example Quest") != std::string::npos);

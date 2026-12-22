@@ -10,13 +10,14 @@ class MixData : public GDItem
 {
     GD_CLASS(MixData, GDItem)
     GD_CLASS_FIXED
-    GD_CLASS_DISPLAY_NAME("Mixes")
     GD_CLASS_ICON("palette")
     GD_ALLOWED_CHILDREN(MixImage, ScraperStaticImageConfig, MixMediaSources)
 
 public:
     MixData();
     ~MixData() override;
+    // The item is named "Mixes" (not the class name) in a new project.
+    void OnCreated() override;
 };
 
 } // namespace RetroManager

@@ -11,7 +11,6 @@ namespace RetroManager
 class ImageResize : public ImageOperation
 {
     GD_CLASS(ImageResize, ImageOperation)
-    GD_CLASS_DISPLAY_NAME("Image Resize")
     GD_CLASS_ICON("crop_square")
     GD_IS_LEAF
 

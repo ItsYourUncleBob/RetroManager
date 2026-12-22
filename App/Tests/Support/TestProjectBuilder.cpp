@@ -182,12 +182,14 @@ TestProjectBuilder::TestProjectBuilder(TestProjectMode mode)
         TestValues::SetText(*p.quest, "ImagePath", "./media/images/example-quest.png");
         TestValues::SetDictionary(*p.quest, "MetadataOrigins", {{"Description", "User"}, {"Developer", "Scraped"}});
         TestValues::SetDictionary(*p.quest, "CustomMediaPaths", {{"controlpanel", "./media/controlpanel/example-quest.png"}});
-        TestValues::SetBool(*p.racer, "IsIncluded", true);
+        // Not included: the sample shows an excluded game next to included ones.
+        TestValues::SetBool(*p.racer, "IsIncluded", false);
         TestValues::SetText(*p.racer, "RomPath", "./sample-racer.zip");
+        TestValues::SetBool(*p.puzzle, "IsIncluded", true);
         TestValues::SetText(*p.puzzle, "RomPath", "./demo-puzzle.zip");
         TestValues::SetBool(*p.puzzle, "MakeKidGame", true);
         TestValues::SetStrings(*systemConfig, "SpecificSystems", {"snes", "nes"});
-        TestValues::SetEnums(*scraperConfig, "RegionPriority", {"Europe", "World"});
+        TestValues::SetEnums(*scraperConfig, "RegionPriority", {"NorthAmerica", "Europe", "World"});
         TestValues::SetText(*scraperConfig, "PixelcadeMarqueesPath", "D:/Example/Pixelcade");
         TestValues::SetEnum(*p.boxSlot, "MediaType", "BoxFront");
         TestValues::SetText(*p.boxSlot, "OutputTag", "image");
@@ -201,7 +203,7 @@ TestProjectBuilder::TestProjectBuilder(TestProjectMode mode)
         TestValues::SetText(*scrapedPuzzle, "CacheName", "Demo Puzzle");
         TestValues::SetText(*questMedia, "StorageLocation", "Example Quest/BoxFront.png");
         TestValues::SetEnum(*questMedia, "Source", "ScreenScraper");
-        TestValues::SetVector2(*p.mix, "CanvasPixelSize", 1080.0f, 360.0f);
+        TestValues::SetVector2(*p.mix, "CanvasPixelSize", 1920.0f, 360.0f);
         TestValues::SetEnum(*p.backgroundLayer, "Kind", "SolidColor");
         TestValues::SetColor(*p.backgroundLayer, "FillColor", 20, 20, 60);
         TestValues::SetVector2(*p.logoLayer->Transform(), "Anchor", 0.5f, 0.5f);
@@ -246,7 +248,7 @@ TestProjectBuilder::TestProjectBuilder(TestProjectMode mode)
 void TestProjectBuilder::Save(const std::filesystem::path& folder, const std::string& name)
 {
     std::filesystem::create_directories(folder);
-    m_document->SetPath(folder / (name + ".gddata.json"));
+    m_document->SetPath(folder / (name + ".rmproj"));
     const std::expected<void, Error> saved = GDSerializer(GDDescription::Instance()).Save(*m_document);
     if (!saved)
         FAIL("save failed: " << saved.error().ToString());

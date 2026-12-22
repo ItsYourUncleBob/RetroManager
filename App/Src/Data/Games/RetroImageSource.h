@@ -9,7 +9,6 @@ namespace RetroManager
 class RetroImageSource : public RetroFilesSource
 {
     GD_CLASS(RetroImageSource, RetroFilesSource)
-    GD_CLASS_DISPLAY_NAME("Image Source")
     GD_CLASS_ICON("file_open")
 
     GD_PROPERTY(std::string, Filename, "")

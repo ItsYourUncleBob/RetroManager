@@ -9,7 +9,6 @@ namespace RetroManager
 class MixDisplay : public GDComponent
 {
     GD_CLASS(MixDisplay, GDComponent)
-    GD_CLASS_DISPLAY_NAME("Display")
 
     GD_PROPERTY(bool, Visible, true)
     GD_ATTR_GROUP(Visible, "Display")

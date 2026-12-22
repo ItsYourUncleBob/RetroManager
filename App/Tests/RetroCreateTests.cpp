@@ -53,7 +53,7 @@ GDItem* ChildOfClass(const GDItem& item, const std::string& className)
     return nullptr;
 }
 
-// Checks the whole fixed structure of a project, every container exactly once, with its display name as item name.
+// Checks the whole fixed structure of a project, every container exactly once, with its fixed item name (the class says it in OnCreated(); it is not the class name for these nine).
 void CheckFixedStructure(const GDItem& project)
 {
     CHECK(ChildClasses(project) == std::vector<std::string>{"GamesData", "ScraperData", "Destinations"});
@@ -63,10 +63,13 @@ void CheckFixedStructure(const GDItem& project)
     const GDItem* scraper = ChildOfClass(project, "ScraperData");
     REQUIRE(games != nullptr);
     REQUIRE(scraper != nullptr);
+    CHECK(ChildNames(*games) == std::vector<std::string>{"Games Config", "Systems"});
     CHECK(ChildClasses(*games) == std::vector<std::string>{"GamesConfig", "RetroSystems"});
+    CHECK(ChildNames(*scraper) == std::vector<std::string>{"Scraper Config", "Scraped Data", "Mixes"});
     CHECK(ChildClasses(*scraper) == std::vector<std::string>{"ScraperConfig", "ScrapedData", "MixData"});
     const GDItem* mix = ChildOfClass(*scraper, "MixData");
     REQUIRE(mix != nullptr);
+    CHECK(ChildNames(*mix) == std::vector<std::string>{"Mix Media Sources"});
     CHECK(ChildClasses(*mix) == std::vector<std::string>{"MixMediaSources"});
     CHECK(ChildOfClass(project, "Destinations")->Children().empty());
     CHECK(ChildOfClass(*games, "RetroSystems")->Children().empty());
@@ -75,7 +78,7 @@ void CheckFixedStructure(const GDItem& project)
 // A project file that has none of the fixed containers (written by hand: an old or hand-edited file).
 void WriteMinimalProject(const std::filesystem::path& folder)
 {
-    std::ofstream out(folder / "Bare.gddata.json", std::ios::binary);
+    std::ofstream out(folder / "Bare.rmproj", std::ios::binary);
     out << "{\n"
            "  \"$format\": \"GD.Data\",\n"
            "  \"$formatVersion\": 1,\n"
@@ -108,7 +111,7 @@ TEST_CASE("A new project is saved and loaded with its containers")
     {
         GDDocument document("New");
         REQUIRE(document.SetRoot(TestNewProject::Create(document)).has_value());
-        document.SetPath(folder.Path() / "New.gddata.json");
+        document.SetPath(folder.Path() / "New.rmproj");
         REQUIRE(GDSerializer(GDDescription::Instance()).Save(document).has_value());
     }
     GDDocument loaded("Loaded");

@@ -9,7 +9,6 @@ namespace RetroManager
 class ScraperGameConfig : public GDItem
 {
     GD_CLASS(ScraperGameConfig, GDItem)
-    GD_CLASS_DISPLAY_NAME("Game Config")
     GD_CLASS_ICON("filter_list")
     GD_ALLOWED_CHILDREN(ScraperGameMediaConfig, ScraperGameMixConfig)
 

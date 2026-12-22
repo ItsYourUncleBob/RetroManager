@@ -11,7 +11,6 @@ namespace RetroManager
 class ImageClip : public ImageOperation
 {
     GD_CLASS(ImageClip, ImageOperation)
-    GD_CLASS_DISPLAY_NAME("Image Clip")
     GD_CLASS_ICON("crop_square")
     GD_IS_LEAF
 

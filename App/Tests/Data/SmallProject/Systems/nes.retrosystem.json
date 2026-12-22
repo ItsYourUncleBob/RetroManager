@@ -21,7 +21,7 @@
         "$name": "Demo Puzzle",
         "$order": "0x0000000000100000",
         "Comments": "",
-        "IsIncluded": false,
+        "IsIncluded": true,
         "MakeFavorite": false,
         "MakeKidGame": true,
         "OurRanking": -1,

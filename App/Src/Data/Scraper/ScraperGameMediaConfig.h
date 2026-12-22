@@ -10,7 +10,6 @@ namespace RetroManager
 class ScraperGameMediaConfig : public GameMediaSourceConfig
 {
     GD_CLASS(ScraperGameMediaConfig, GameMediaSourceConfig)
-    GD_CLASS_DISPLAY_NAME("Game Media Config")
     GD_CLASS_ICON("crop_square")
     GD_ALLOWED_CHILDREN(ScraperGameMediaFallback, ScraperSystemMediaFallback, StaticFileFallback)
 

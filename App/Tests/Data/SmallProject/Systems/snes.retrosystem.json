@@ -100,7 +100,7 @@
         "$name": "Sample Racer",
         "$order": "0x0000000000200000",
         "Comments": "",
-        "IsIncluded": true,
+        "IsIncluded": false,
         "MakeFavorite": false,
         "MakeKidGame": false,
         "OurRanking": -1,

@@ -10,7 +10,6 @@ namespace RetroManager
 class RetroFolderSource : public RetroFilesSource
 {
     GD_CLASS(RetroFolderSource, RetroFilesSource)
-    GD_CLASS_DISPLAY_NAME("Folder Source")
     GD_CLASS_ICON("folder_open")
 
     GD_PROPERTY(std::string, FolderPath, "")

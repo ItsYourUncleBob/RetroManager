@@ -9,7 +9,6 @@ namespace RetroManager
 class ScraperSystemMediaFallback : public SystemMediaSourceConfig
 {
     GD_CLASS(ScraperSystemMediaFallback, SystemMediaSourceConfig)
-    GD_CLASS_DISPLAY_NAME("System Media Fallback")
     GD_CLASS_ICON("crop_square")
     GD_IS_LEAF
 

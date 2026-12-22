@@ -60,61 +60,91 @@ clip-
 clip-
 clip+ 7.00 122.00 311.00 357.00
 box 7.00 122.00 311.00 357.00 fill #5f5f5fff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
-box 7.00 107.00 302.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
+box 7.00 107.00 410.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
 icon "tree.expanded" 53.00 111.00 16.00 16.00 tint #ebebebff
 icon "inventory_2" 71.00 111.00 16.00 16.00 tint #ebebebff
-text "Scraped Data" role ui size 13.00 at 91.00 111.00 color #ebebebff wrap 0.00 max 214.00 elide right align left
+clip+ 7.00 122.00 191.00 9.00
+text "Scraped Data" role ui size 13.00 at 91.00 111.00 color #ebebebff wrap 0.00 max 85.00 elide right align left
+clip-
 icon "tree.expanded" 73.00 135.00 16.00 16.00 tint #ebebebff
 icon "system" 91.00 135.00 16.00 16.00 tint #ebebebff
-text "snes" role ui size 13.00 at 111.00 135.00 color #ebebebff wrap 0.00 max 194.00 elide right align left
-box 7.00 155.00 302.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
+clip+ 7.00 131.00 191.00 24.00
+text "snes" role ui size 13.00 at 111.00 135.00 color #ebebebff wrap 0.00 max 31.00 elide right align left
+clip-
+box 7.00 155.00 410.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
 icon "tree.expanded" 93.00 159.00 16.00 16.00 tint #ebebebff
 icon "description" 111.00 159.00 16.00 16.00 tint #ebebebff
-text "Example Quest" role ui size 13.00 at 131.00 159.00 color #ebebebff wrap 0.00 max 174.00 elide right align left
+clip+ 7.00 155.00 191.00 24.00
+text "Example Quest" role ui size 13.00 at 131.00 159.00 color #ebebebff wrap 0.00 max 94.00 elide right align left
+clip-
 icon "crop_square" 131.00 183.00 16.00 16.00 tint #ebebebff
-text "Box Front" role ui size 13.00 at 151.00 183.00 color #ebebebff wrap 0.00 max 154.00 elide right align left
-box 7.00 203.00 302.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
+clip+ 7.00 179.00 191.00 24.00
+text "Box Front" role ui size 13.00 at 151.00 183.00 color #ebebebff wrap 0.00 max 60.00 elide right align left
+clip-
+box 7.00 203.00 410.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
 icon "description" 111.00 207.00 16.00 16.00 tint #ebebebff
-text "Sample Racer" role ui size 13.00 at 131.00 207.00 color #ebebebff wrap 0.00 max 174.00 elide right align left
+clip+ 7.00 203.00 191.00 24.00
+text "Sample Racer" role ui size 13.00 at 131.00 207.00 color #ebebebff wrap 0.00 max 86.00 elide right align left
+clip-
 icon "crop_square" 111.00 231.00 16.00 16.00 tint #ebebebff
-text "System Logo" role ui size 13.00 at 131.00 231.00 color #ebebebff wrap 0.00 max 174.00 elide right align left
-box 7.00 251.00 302.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
+clip+ 7.00 227.00 191.00 24.00
+text "System Logo" role ui size 13.00 at 131.00 231.00 color #ebebebff wrap 0.00 max 82.00 elide right align left
+clip-
+box 7.00 251.00 410.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
 icon "tree.expanded" 73.00 255.00 16.00 16.00 tint #ebebebff
 icon "system" 91.00 255.00 16.00 16.00 tint #ebebebff
-text "nes" role ui size 13.00 at 111.00 255.00 color #ebebebff wrap 0.00 max 194.00 elide right align left
+clip+ 7.00 251.00 191.00 24.00
+text "nes" role ui size 13.00 at 111.00 255.00 color #ebebebff wrap 0.00 max 24.00 elide right align left
+clip-
 icon "description" 111.00 279.00 16.00 16.00 tint #ebebebff
-text "Demo Puzzle" role ui size 13.00 at 131.00 279.00 color #ebebebff wrap 0.00 max 174.00 elide right align left
-box 7.00 299.00 302.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
+clip+ 7.00 275.00 191.00 24.00
+text "Demo Puzzle" role ui size 13.00 at 131.00 279.00 color #ebebebff wrap 0.00 max 82.00 elide right align left
+clip-
+box 7.00 299.00 410.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
 icon "tree.expanded" 53.00 303.00 16.00 16.00 tint #ebebebff
 icon "palette" 71.00 303.00 16.00 16.00 tint #ebebebff
-text "Mixes" role ui size 13.00 at 91.00 303.00 color #ebebebff wrap 0.00 max 214.00 elide right align left
+clip+ 7.00 299.00 191.00 24.00
+text "Mixes" role ui size 13.00 at 91.00 303.00 color #ebebebff wrap 0.00 max 38.00 elide right align left
+clip-
 icon "tree.expanded" 73.00 327.00 16.00 16.00 tint #ebebebff
 icon "layers" 91.00 327.00 16.00 16.00 tint #ebebebff
-text "Mix Media Sources" role ui size 13.00 at 111.00 327.00 color #ebebebff wrap 0.00 max 194.00 elide right align left
-box 7.00 347.00 302.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
+clip+ 7.00 323.00 191.00 24.00
+text "Mix Media Sources" role ui size 13.00 at 111.00 327.00 color #ebebebff wrap 0.00 max 119.00 elide right align left
+clip-
+box 7.00 347.00 410.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
 icon "tree.expanded" 93.00 351.00 16.00 16.00 tint #ebebebff
 icon "crop_square" 111.00 351.00 16.00 16.00 tint #ebebebff
-text "Clear Logo Source" role ui size 13.00 at 131.00 351.00 color #ebebebff wrap 0.00 max 174.00 elide right align left
+clip+ 7.00 347.00 191.00 24.00
+text "Clear Logo Source" role ui size 13.00 at 131.00 351.00 color #ebebebff wrap 0.00 max 116.00 elide right align left
+clip-
 icon "crop_square" 131.00 375.00 16.00 16.00 tint #ebebebff
-text "Wheel Fallback" role ui size 13.00 at 151.00 375.00 color #ebebebff wrap 0.00 max 154.00 elide right align left
-box 7.00 395.00 302.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
+clip+ 7.00 371.00 191.00 24.00
+text "Wheel Fallback" role ui size 13.00 at 151.00 375.00 color #ebebebff wrap 0.00 max 95.00 elide right align left
+clip-
+box 7.00 395.00 410.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
 icon "crop_square" 111.00 399.00 16.00 16.00 tint #ebebebff
-text "System Logo Source" role ui size 13.00 at 131.00 399.00 color #ebebebff wrap 0.00 max 174.00 elide right align left
+clip+ 7.00 395.00 191.00 24.00
+text "System Logo Source" role ui size 13.00 at 131.00 399.00 color #ebebebff wrap 0.00 max 129.00 elide right align left
+clip-
 icon "tree.expanded" 73.00 423.00 16.00 16.00 tint #ebebebff
 icon "mix_image" 91.00 423.00 16.00 16.00 tint #ebebebff
-text "Marquee Mix" role ui size 13.00 at 111.00 423.00 color #ebebebff wrap 0.00 max 194.00 elide right align left
-box 7.00 443.00 302.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
-box 7.00 443.00 302.00 24.00 fill #828194ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
+clip+ 7.00 419.00 191.00 24.00
+text "Marquee Mix" role ui size 13.00 at 111.00 423.00 color #ebebebff wrap 0.00 max 82.00 elide right align left
+clip-
+box 7.00 443.00 410.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
+box 7.00 443.00 410.00 24.00 fill #828194ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
 icon "tree.expanded" 93.00 447.00 16.00 16.00 tint #ebebebff
 icon "layers" 111.00 447.00 16.00 16.00 tint #ebebebff
-text "Logo" role ui size 13.00 at 131.00 447.00 color #ebebebff wrap 0.00 max 174.00 elide right align left
+clip+ 7.00 443.00 191.00 24.00
+text "Logo" role ui size 13.00 at 131.00 447.00 color #ebebebff wrap 0.00 max 33.00 elide right align left
+clip-
 clip+ 306.00 122.00 12.00 345.00
 box 306.00 122.00 12.00 345.00 fill #4b4b4bff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
 box 308.00 295.35 8.00 97.24 fill #797979ff border #00000000 bw 0.00 r 4.00 4.00 4.00 4.00
 clip-
 clip+ 7.00 467.00 299.00 12.00
 box 7.00 467.00 299.00 12.00 fill #4b4b4bff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
-box 7.00 469.00 296.03 8.00 fill #797979ff border #00000000 bw 0.00 r 4.00 4.00 4.00 4.00
+box 7.00 469.00 218.05 8.00 fill #797979ff border #00000000 bw 0.00 r 4.00 4.00 4.00 4.00
 clip-
 box 306.00 467.00 12.00 12.00 fill #4b4b4bff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
 clip-
@@ -195,7 +225,7 @@ clip+ 326.00 86.00 949.00 430.00
 clip+ 326.00 86.00 949.00 430.00
 clip+ 326.00 86.00 949.00 40.00
 clip+ 334.00 90.00 933.00 16.00
-text "Mix Layer" role uiBold size 13.00 at 334.00 90.00 color #ebebebff wrap 0.00 max 933.00 elide right align left
+text "MixLayer" role uiBold size 13.00 at 334.00 90.00 color #ebebebff wrap 0.00 max 933.00 elide right align left
 clip-
 clip+ 334.00 106.00 933.00 16.00
 text "Scraper/Mixes/Marquee Mix/Logo" role ui size 13.00 at 334.00 106.00 color #b6b6b6ff wrap 0.00 max 933.00 elide middle align left
@@ -594,10 +624,10 @@ clip-
 clip+ 0.00 772.00 1280.00 28.00
 box 0.00 772.00 1280.00 28.00 fill #535353ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
 box 0.00 772.00 1280.00 1.00 fill #8b8b8bff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
-clip+ 8.00 774.00 984.00 24.00
+clip+ 8.00 774.00 988.00 24.00
 clip-
-clip+ 996.00 774.00 276.00 24.00
-text "Scraper/Mixes/Marquee Mix/Logo  Mix Layer" role ui size 13.00 at 996.00 778.00 color #b6b6b6ff wrap 0.00 max 276.00 elide right align left
+clip+ 1000.00 774.00 272.00 24.00
+text "Scraper/Mixes/Marquee Mix/Logo  MixLayer" role ui size 13.00 at 1000.00 778.00 color #b6b6b6ff wrap 0.00 max 272.00 elide right align left
 clip-
 clip-
 clip-

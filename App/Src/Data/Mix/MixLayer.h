@@ -16,7 +16,6 @@ namespace RetroManager
 class MixLayer : public GDItem
 {
     GD_CLASS(MixLayer, GDItem)
-    GD_CLASS_DISPLAY_NAME("Mix Layer")
     GD_CLASS_ICON("layers")
     GD_REQUIRED_COMPONENT(MixTransform, Transform)
     GD_REQUIRED_COMPONENT(MixDisplay, Display)

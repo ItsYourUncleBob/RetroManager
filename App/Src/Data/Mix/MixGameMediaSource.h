@@ -10,7 +10,6 @@ namespace RetroManager
 class MixGameMediaSource : public GameMediaSourceConfig
 {
     GD_CLASS(MixGameMediaSource, GameMediaSourceConfig)
-    GD_CLASS_DISPLAY_NAME("Mix Game Media Source")
     GD_CLASS_ICON("crop_square")
     GD_ALLOWED_CHILDREN(ScraperGameMediaFallback, ScraperSystemMediaFallback, StaticFileFallback)
 

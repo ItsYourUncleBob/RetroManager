@@ -47,7 +47,41 @@ RetroProject                         ProjectName, ScrapeCacheRoot
 
 **Fixed** containers (`GD_CLASS_FIXED`) always exist exactly once: they are created with a new project, added
 when a loaded file lacks them, and cannot be deleted, renamed, cut, copied or moved. Code may rely on finding
-them.
+them. A fixed container's item name is the one its class gives it in `OnCreated()` (`Games`, `Games Config`,
+`Systems`, `Scraper`, `Scraper Config`, `Scraped Data`, `Mixes`, `Mix Media Sources`, `Destinations`); the library
+numbers it when a sibling has the name, and a loaded file keeps the names it has.
+
+### Tree display
+
+**Type names.** The user interface always shows the real class name (`RetroSystem`, `RetroGame`, `GamesData`,
+`MixImage` ...) wherever it names a type: the property header, the Add Child menu, the status bar. There are no
+display names for types (the earlier tools had them and they were confusing); the library has no such markup. An
+item's *name* is a different thing and is shown as is.
+
+**Columns.** The project tree has two columns at the right end of every row, declared in
+`Views/RetroEditorExtensions` and answered by the data classes under the ids of `Data/Games/RetroTreeColumns.h`:
+
+| Id | Content | Width | Tool tip |
+|---|---|---|---|
+| `included` | an X (icon `close`, colour `@Error`) on an item that is not effectively included; blank otherwise | 24, centred | Not included |
+| `games` | the number of included games: on an included `RetroSystem` its own games with `IsIncluded` true; on `GamesData` the total over the included systems; blank elsewhere | 56, right-aligned | Included games |
+
+**Excluded** means not *effectively included*: a system is effectively included when its `IsIncluded` is true; a game
+when its own `IsIncluded` is true **and** its system is effectively included (every game of an excluded system is
+excluded). An excluded item shows the X, its row text is dimmed (`IsDimmedInTree`) and it is inactive
+(`IsActiveInTree` false). An excluded system shows no count.
+
+**Hide Excluded.** The checkable command `Retro.HideExcluded` in the Collection menu turns the tree's inactive filter
+on: excluded items and everything below them disappear (an excluded system with all its games, an excluded game).
+The state is kept in the user settings (section `RetroManager`, `hideExcluded`) and applied when the editor starts.
+
+**Counts.** `TreeCell` is called while painting, so the counts must be cheap. A system counts its direct children on
+each call (a pass over its own games). The total on `GamesData` is cached in `RetroIncludedGamesCache`, which forgets it
+on every change the document announces: `PropertyChanged` of an `IsIncluded` of a game or system (command, undo, redo,
+`SetProperty`), `ObjectAdded` / `ObjectRemoving` of a game, system or `RetroSystems` (add, remove, move to another
+system, undo and redo of those, load). Code that writes `IsIncluded` through the typed setter on an item that is already
+in a project bypasses every notification of the library (no repaint, no dirty flag) and is not allowed; it must call
+`GamesData::InvalidateIncludedCounts()`. Outside a document nothing is cached.
 
 ### Games side
 
@@ -100,7 +134,7 @@ A project is a folder:
 
 ```
 MyCollection/
-  MyCollection.gddata.json                 RetroProject, configuration, mixes, destinations
+  MyCollection.rmproj                      RetroProject, configuration, mixes, destinations
   Systems/<system>.retrosystem.json        one per RetroSystem, its games inline
   Scraped/<system>.scrapersystem.json      one per ScraperSystem, its games and media inline
 ```
@@ -108,6 +142,10 @@ MyCollection/
 The format is the library's (`../GenericDataEditor/Docs/Design/DataFileFormats.md`): JSON, one record per
 object with its type, id, name and properties; references are ids and are resolved across files. A save
 rewrites only the files that hold a change, and removes the file of a deleted system.
+
+The project file ends in **`.rmproj`** (`GD_PROJECT_EXTENSION(".rmproj")` on `RetroProject`; the library's default
+is `.gddata.json`). It is still JSON. The Open and Save dialogs list only `.rmproj` files, and a folder is opened
+by the `.rmproj` it holds. The own files of systems keep their `.retrosystem.json` / `.scrapersystem.json` names.
 
 ## The system table
 

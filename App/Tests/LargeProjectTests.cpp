@@ -40,7 +40,7 @@ TEST_CASE("The large project generator builds, saves and loads a small project")
     CHECK(built->firstGame->Description().size() == 400);
 
     const TestFolder folder("LargeProject");
-    built->document->SetPath(folder.Path() / "Large.gddata.json");
+    built->document->SetPath(folder.Path() / "Large.rmproj");
     REQUIRE(GDSerializer(GDDescription::Instance()).Save(*built->document).has_value());
     CHECK(std::filesystem::exists(folder.Path() / "Systems" / (table->Systems()[0].id + ".retrosystem.json")));
     CHECK(std::filesystem::exists(folder.Path() / "Scraped" / (table->Systems()[1].id + ".scrapersystem.json")));

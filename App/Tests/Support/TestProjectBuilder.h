@@ -53,7 +53,7 @@ public:
     GenericData::GDDocument& Document() { return *m_document; }
     const Parts& Items() const { return m_parts; }
 
-    // Saves the document as <folder>/<name>.gddata.json (and the own files beside it); fails the current test on an error.
+    // Saves the document as <folder>/<name>.rmproj (and the own files beside it); fails the current test on an error.
     void Save(const std::filesystem::path& folder, const std::string& name);
 
 private:

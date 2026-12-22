@@ -9,7 +9,6 @@ namespace RetroManager
 class StaticFileFallback : public MediaFallback
 {
     GD_CLASS(StaticFileFallback, MediaFallback)
-    GD_CLASS_DISPLAY_NAME("Static File Fallback")
     GD_CLASS_ICON("crop_square")
     GD_IS_LEAF
 

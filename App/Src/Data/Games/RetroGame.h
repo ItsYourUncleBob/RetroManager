@@ -2,6 +2,7 @@
 
 #include "Data/RetroDataBase.h"
 #include "Data/RetroEnums.h"
+#include "GDTreeCell.h"
 #include "Data/Games/RetroFilesSource.h"
 
 namespace RetroManager
@@ -16,7 +17,6 @@ namespace RetroManager
 class RetroGame : public GDItem
 {
     GD_CLASS(RetroGame, GDItem)
-    GD_CLASS_DISPLAY_NAME("Game")
     GD_CLASS_ICON("game")
     GD_NAME_UNIQUE(false)
     GD_IS_LEAF
@@ -280,6 +280,18 @@ class RetroGame : public GDItem
 public:
     RetroGame();
     ~RetroGame() override;
+
+    // A game is effectively included when its own IsIncluded is true and the system it is in is included (a game that is not below a
+    // system counts as in an included one).
+    bool IsEffectivelyIncluded() const;
+
+    // The "included" cell of an item that is not effectively included: the X icon in the error colour.
+    static ::GenericData::GDTreeCell ExcludedCell();
+
+    // Tree decoration (RetroTreeColumns): an X in the "included" column, a dimmed row and "inactive" when not effectively included.
+    ::GenericData::GDTreeCell TreeCell(std::string_view columnId) const override;
+    bool IsDimmedInTree() const override;
+    bool IsActiveInTree() const override;
 };
 
 } // namespace RetroManager

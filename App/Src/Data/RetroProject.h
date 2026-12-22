@@ -11,8 +11,8 @@ namespace RetroManager
 class RetroProject : public GDProject
 {
     GD_CLASS(RetroProject, GDProject)
-    GD_CLASS_DISPLAY_NAME("Retro Project")
     GD_CLASS_ICON("inventory_2")
+    GD_PROJECT_EXTENSION(".rmproj")
     GD_ALLOWED_CHILDREN(GamesData, ScraperData, Destinations)
 
     GD_PROPERTY(std::string, ProjectName, "")

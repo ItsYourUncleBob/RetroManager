@@ -61,58 +61,91 @@ clip-
 clip+ 7.00 122.00 311.00 357.00
 box 7.00 122.00 311.00 357.00 fill #5f5f5fff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
 icon "swap_vert" 111.00 126.00 16.00 16.00 tint #ebebebff
-text "controlpanel" role ui size 13.00 at 131.00 126.00 color #ebebebff wrap 0.00 max 174.00 elide right align left
-box 7.00 146.00 302.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
+clip+ 7.00 122.00 191.00 24.00
+text "controlpanel" role ui size 13.00 at 131.00 126.00 color #ebebebff wrap 0.00 max 78.00 elide right align left
+clip-
+box 7.00 146.00 410.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
 icon "tree.expanded" 53.00 150.00 16.00 16.00 tint #ebebebff
 icon "folder" 71.00 150.00 16.00 16.00 tint #ebebebff
-text "Systems" role ui size 13.00 at 91.00 150.00 color #ebebebff wrap 0.00 max 214.00 elide right align left
+clip+ 7.00 146.00 191.00 24.00
+text "Systems" role ui size 13.00 at 91.00 150.00 color #ebebebff wrap 0.00 max 54.00 elide right align left
+clip-
 icon "tree.expanded" 73.00 174.00 16.00 16.00 tint #ebebebff
 icon "system" 91.00 174.00 16.00 16.00 tint #ebebebff
-text "snes" role ui size 13.00 at 111.00 174.00 color #ebebebff wrap 0.00 max 194.00 elide right align left
-box 7.00 194.00 302.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
-box 7.00 194.00 302.00 24.00 fill #828194ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
+text "1" role ui size 13.00 at 277.00 174.00 color #ebebebff wrap 0.00 max 5.00 elide right align left
+clip+ 7.00 170.00 191.00 24.00
+text "snes" role ui size 13.00 at 111.00 174.00 color #ebebebff wrap 0.00 max 31.00 elide right align left
+clip-
+box 7.00 194.00 410.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
+box 7.00 194.00 410.00 24.00 fill #828194ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
 icon "game" 111.00 198.00 16.00 16.00 tint #ebebebff
-text "Example Quest" role ui size 13.00 at 131.00 198.00 color #ebebebff wrap 0.00 max 174.00 elide right align left
-icon "game" 111.00 222.00 16.00 16.00 tint #ebebebff
-text "Sample Racer" role ui size 13.00 at 131.00 222.00 color #ebebebff wrap 0.00 max 174.00 elide right align left
-box 7.00 242.00 302.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
+clip+ 7.00 194.00 191.00 24.00
+text "Example Quest" role ui size 13.00 at 131.00 198.00 color #ebebebff wrap 0.00 max 94.00 elide right align left
+clip-
+icon "game" 111.00 222.00 16.00 16.00 tint #b6b6b6ff
+icon "close" 206.00 222.00 16.00 16.00 tint #f05a5aff
+clip+ 7.00 218.00 191.00 24.00
+text "Sample Racer" role ui size 13.00 at 131.00 222.00 color #b6b6b6ff wrap 0.00 max 86.00 elide right align left
+clip-
+box 7.00 242.00 410.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
 icon "tree.expanded" 73.00 246.00 16.00 16.00 tint #ebebebff
 icon "system" 91.00 246.00 16.00 16.00 tint #ebebebff
-text "nes" role ui size 13.00 at 111.00 246.00 color #ebebebff wrap 0.00 max 194.00 elide right align left
+text "1" role ui size 13.00 at 277.00 246.00 color #ebebebff wrap 0.00 max 5.00 elide right align left
+clip+ 7.00 242.00 191.00 24.00
+text "nes" role ui size 13.00 at 111.00 246.00 color #ebebebff wrap 0.00 max 24.00 elide right align left
+clip-
 icon "game" 111.00 270.00 16.00 16.00 tint #ebebebff
-text "Demo Puzzle" role ui size 13.00 at 131.00 270.00 color #ebebebff wrap 0.00 max 174.00 elide right align left
-box 7.00 290.00 302.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
+clip+ 7.00 266.00 191.00 24.00
+text "Demo Puzzle" role ui size 13.00 at 131.00 270.00 color #ebebebff wrap 0.00 max 82.00 elide right align left
+clip-
+box 7.00 290.00 410.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
 icon "tree.expanded" 33.00 294.00 16.00 16.00 tint #ebebebff
 icon "search" 51.00 294.00 16.00 16.00 tint #ebebebff
-text "Scraper" role ui size 13.00 at 71.00 294.00 color #ebebebff wrap 0.00 max 234.00 elide right align left
+clip+ 7.00 290.00 191.00 24.00
+text "Scraper" role ui size 13.00 at 71.00 294.00 color #ebebebff wrap 0.00 max 50.00 elide right align left
+clip-
 icon "tree.expanded" 53.00 318.00 16.00 16.00 tint #ebebebff
 icon "settings" 71.00 318.00 16.00 16.00 tint #ebebebff
-text "Scraper Config" role ui size 13.00 at 91.00 318.00 color #ebebebff wrap 0.00 max 214.00 elide right align left
-box 7.00 338.00 302.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
+clip+ 7.00 314.00 191.00 24.00
+text "Scraper Config" role ui size 13.00 at 91.00 318.00 color #ebebebff wrap 0.00 max 94.00 elide right align left
+clip-
+box 7.00 338.00 410.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
 icon "tree.expanded" 73.00 342.00 16.00 16.00 tint #ebebebff
 icon "filter_list" 91.00 342.00 16.00 16.00 tint #ebebebff
-text "All Systems" role ui size 13.00 at 111.00 342.00 color #ebebebff wrap 0.00 max 194.00 elide right align left
+clip+ 7.00 338.00 191.00 24.00
+text "All Systems" role ui size 13.00 at 111.00 342.00 color #ebebebff wrap 0.00 max 73.00 elide right align left
+clip-
 icon "tree.expanded" 93.00 366.00 16.00 16.00 tint #ebebebff
 icon "filter_list" 111.00 366.00 16.00 16.00 tint #ebebebff
-text "Games" role ui size 13.00 at 131.00 366.00 color #ebebebff wrap 0.00 max 174.00 elide right align left
-box 7.00 386.00 302.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
+clip+ 7.00 362.00 191.00 24.00
+text "Games" role ui size 13.00 at 131.00 366.00 color #ebebebff wrap 0.00 max 44.00 elide right align left
+clip-
+box 7.00 386.00 410.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
 icon "tree.expanded" 113.00 390.00 16.00 16.00 tint #ebebebff
 icon "crop_square" 131.00 390.00 16.00 16.00 tint #ebebebff
-text "Box Front" role ui size 13.00 at 151.00 390.00 color #ebebebff wrap 0.00 max 154.00 elide right align left
+clip+ 7.00 386.00 191.00 24.00
+text "Box Front" role ui size 13.00 at 151.00 390.00 color #ebebebff wrap 0.00 max 60.00 elide right align left
+clip-
 icon "crop_square" 151.00 414.00 16.00 16.00 tint #ebebebff
-text "Box Back Fallback" role ui size 13.00 at 171.00 414.00 color #ebebebff wrap 0.00 max 134.00 elide right align left
-box 7.00 434.00 302.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
+clip+ 7.00 410.00 191.00 24.00
+text "Box Back Fallback" role ui size 13.00 at 171.00 414.00 color #ebebebff wrap 0.00 max 113.00 elide right align left
+clip-
+box 7.00 434.00 410.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
 icon "crop_square" 151.00 438.00 16.00 16.00 tint #ebebebff
-text "System Logo Fallback" role ui size 13.00 at 171.00 438.00 color #ebebebff wrap 0.00 max 134.00 elide right align left
+clip+ 7.00 434.00 191.00 24.00
+text "System Logo Fallback" role ui size 13.00 at 171.00 438.00 color #ebebebff wrap 0.00 max 136.00 elide right align left
+clip-
 icon "crop_square" 151.00 462.00 16.00 16.00 tint #ebebebff
-text "Placeholder" role ui size 13.00 at 171.00 462.00 color #ebebebff wrap 0.00 max 134.00 elide right align left
+clip+ 7.00 458.00 191.00 21.00
+text "Placeholder" role ui size 13.00 at 171.00 462.00 color #ebebebff wrap 0.00 max 74.00 elide right align left
+clip-
 clip+ 306.00 122.00 12.00 345.00
 box 306.00 122.00 12.00 345.00 fill #4b4b4bff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
 box 308.00 162.59 8.00 97.24 fill #797979ff border #00000000 bw 0.00 r 4.00 4.00 4.00 4.00
 clip-
 clip+ 7.00 467.00 299.00 12.00
 box 7.00 467.00 299.00 12.00 fill #4b4b4bff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
-box 7.00 469.00 296.03 8.00 fill #797979ff border #00000000 bw 0.00 r 4.00 4.00 4.00 4.00
+box 7.00 469.00 218.05 8.00 fill #797979ff border #00000000 bw 0.00 r 4.00 4.00 4.00 4.00
 clip-
 box 306.00 467.00 12.00 12.00 fill #4b4b4bff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
 clip-
@@ -193,7 +226,7 @@ clip+ 326.00 86.00 949.00 430.00
 clip+ 326.00 86.00 949.00 430.00
 clip+ 326.00 86.00 949.00 40.00
 clip+ 334.00 90.00 933.00 16.00
-text "Game" role uiBold size 13.00 at 334.00 90.00 color #ebebebff wrap 0.00 max 933.00 elide right align left
+text "RetroGame" role uiBold size 13.00 at 334.00 90.00 color #ebebebff wrap 0.00 max 933.00 elide right align left
 clip-
 clip+ 334.00 106.00 933.00 16.00
 text "Games/Systems/snes/Example Quest" role ui size 13.00 at 334.00 106.00 color #b6b6b6ff wrap 0.00 max 933.00 elide middle align left
@@ -461,10 +494,10 @@ clip-
 clip+ 0.00 772.00 1280.00 28.00
 box 0.00 772.00 1280.00 28.00 fill #535353ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
 box 0.00 772.00 1280.00 1.00 fill #8b8b8bff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
-clip+ 8.00 774.00 987.00 24.00
+clip+ 8.00 774.00 954.00 24.00
 clip-
-clip+ 999.00 774.00 273.00 24.00
-text "Games/Systems/snes/Example Quest  Game" role ui size 13.00 at 999.00 778.00 color #b6b6b6ff wrap 0.00 max 273.00 elide right align left
+clip+ 966.00 774.00 306.00 24.00
+text "Games/Systems/snes/Example Quest  RetroGame" role ui size 13.00 at 966.00 778.00 color #b6b6b6ff wrap 0.00 max 306.00 elide right align left
 clip-
 clip-
 clip-

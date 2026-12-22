@@ -11,7 +11,6 @@ namespace RetroManager
 class ImageTransform : public ImageOperation
 {
     GD_CLASS(ImageTransform, ImageOperation)
-    GD_CLASS_DISPLAY_NAME("Image Transform")
     GD_CLASS_ICON("crop_square")
     GD_IS_LEAF
 

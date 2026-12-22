@@ -12,7 +12,6 @@ namespace RetroManager
 class MixTransform : public GDComponent
 {
     GD_CLASS(MixTransform, GDComponent)
-    GD_CLASS_DISPLAY_NAME("Transform")
 
     GD_PROPERTY(Vector2, Pos, Vector2())
     GD_ATTR_GROUP(Pos, "Placement")

@@ -61,7 +61,7 @@ TEST_CASE("RetroProject is registered with the application")
 TEST_CASE("RetroProject is saved and loaded with its two properties")
 {
     const ScratchFolder scratch;
-    const fs::path file = scratch.Path() / "Test.gddata.json";
+    const fs::path file = scratch.Path() / "Test.rmproj";
 
     {
         GDDocument built("Test");

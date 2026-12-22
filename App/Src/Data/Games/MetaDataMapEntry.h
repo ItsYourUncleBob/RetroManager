@@ -10,7 +10,6 @@ namespace RetroManager
 class MetaDataMapEntry : public GDItem
 {
     GD_CLASS(MetaDataMapEntry, GDItem)
-    GD_CLASS_DISPLAY_NAME("Metadata Map Entry")
     GD_CLASS_ICON("swap_vert")
     GD_IS_LEAF
 

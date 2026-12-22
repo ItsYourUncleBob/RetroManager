@@ -6,4 +6,9 @@ namespace RetroManager
 MixMediaSources::MixMediaSources() = default;
 MixMediaSources::~MixMediaSources() = default;
 
+void MixMediaSources::OnCreated()
+{
+    SetName("Mix Media Sources");
+}
+
 } // namespace RetroManager

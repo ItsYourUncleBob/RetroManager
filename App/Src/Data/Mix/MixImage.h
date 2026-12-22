@@ -10,7 +10,6 @@ namespace RetroManager
 class MixImage : public MixCanvas
 {
     GD_CLASS(MixImage, MixCanvas)
-    GD_CLASS_DISPLAY_NAME("Mix Image")
     GD_CLASS_ICON("mix_image")
     GD_ALLOWED_CHILDREN(MixLayer, MixImageFallback)
 

@@ -13,7 +13,11 @@
 #include "GDItem.h"
 #include "Log.h"
 #include "Menus/GDEMenuModel.h"
+#include "JsonValue.h"
+#include "Models/GDETreeModel.h"
+#include "Application/GDEUserSettings.h"
 #include "Tree/GDEProjectTree.h"
+#include "Data/Games/RetroTreeColumns.h"
 #include "Systems/RetroSystemAdder.h"
 #include "Systems/RetroSystemTableService.h"
 #include "Views/RetroAddSystemsDialog.h"
@@ -33,10 +37,36 @@ RetroEditorExtensions::RetroEditorExtensions(GDEEditorApplication& editor) : m_e
         command->SetDescription("Add systems of the system table to the project");
     }
     command->Bind(this, &RetroEditorExtensions::AddSystems, &RetroEditorExtensions::CanAddSystems);
+    GDECommand* hide = commands.Find(HideExcludedCommandId);
+    if (hide == nullptr)
+    {
+        hide = commands.Register(std::string(HideExcludedCommandId), "Hide Excluded");
+        hide->SetCheckable(true);
+        hide->SetDescription("Hide the systems and games that are not included");
+    }
+    hide->Bind(this, &RetroEditorExtensions::ToggleHideExcluded, nullptr, &RetroEditorExtensions::HidesExcluded);
     editor.AddMenu(std::string(MenuName), "&Collection", this, "Help");
     if (GDEProjectTree* tree = editor.ProjectTree())
     {
         tree->AddContextCommand(std::string(AddSystemsCommandId), std::string(SystemsClassName));
+
+        // Two cells at the right end of the rows; the data classes answer for them by id (RetroTreeColumns).
+        GDETreeColumn included;
+        included.id = std::string(RetroTreeColumns::Included);
+        included.width = 24.0f;
+        included.alignment = GDEAlignment::HCenter;
+        included.toolTip = "Not included";
+        tree->AddColumn(included);
+        GDETreeColumn games;
+        games.id = std::string(RetroTreeColumns::Games);
+        games.width = 56.0f;
+        games.alignment = GDEAlignment::Right;
+        games.toolTip = "Included games";
+        tree->AddColumn(games);
+
+        const JsonValue* stored = editor.Settings().FindSection(SettingsSection);
+        const JsonValue* hidden = stored != nullptr ? stored->Find("hideExcluded") : nullptr;
+        tree->SetHideInactive(hidden != nullptr && hidden->IsBool() && hidden->AsBool());
     }
 }
 
@@ -44,6 +74,8 @@ RetroEditorExtensions::~RetroEditorExtensions() = default;
 
 RetroEditorExtensions& RetroEditorExtensions::Install(GDEEditorApplication& editor)
 {
+    if (s_instance != nullptr && &s_instance->m_editor == &editor)
+        return *s_instance;
     s_instance.reset();
     s_instance.reset(new RetroEditorExtensions(editor));
     return *s_instance;
@@ -96,10 +128,34 @@ void RetroEditorExtensions::OnDialogClosed(GDEDialogResult result)
     m_editor.ShowStatusMessage(text);
 }
 
+bool RetroEditorExtensions::HidesExcluded() const
+{
+    const GDEProjectTree* tree = m_editor.ProjectTree();
+    return tree != nullptr && tree->HidesInactive();
+}
+
+void RetroEditorExtensions::ToggleHideExcluded()
+{
+    SetHideExcluded(!HidesExcluded());
+}
+
+void RetroEditorExtensions::SetHideExcluded(bool hide)
+{
+    GDEProjectTree* tree = m_editor.ProjectTree();
+    if (tree == nullptr)
+        return;
+    tree->SetHideInactive(hide);
+    m_editor.Settings().SetSection(std::string(SettingsSection), JsonValue::Object({{"hideExcluded", JsonValue::Bool(hide)}}));
+    const std::expected<void, Error> saved = m_editor.Settings().Save();
+    if (!saved)
+        Log::Error() << saved.error();
+}
+
 void RetroEditorExtensions::BuildMenu(std::string_view menuName, GDEMenuModel& model)
 {
     (void)menuName;
     model.AddCommand(std::string(AddSystemsCommandId));
+    model.AddCommand(std::string(HideExcludedCommandId));
 }
 
 void RetroEditorExtensions::ExecuteCustomItem(std::string_view menuName, int tag)

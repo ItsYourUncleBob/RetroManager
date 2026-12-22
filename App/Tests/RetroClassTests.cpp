@@ -193,10 +193,6 @@ TEST_CASE("Every RetroManager class is accounted for, has an icon and every prop
         CHECK_MESSAGE(isKnown, "class not covered by the tests: " << cls->Name());
         if (cls->IsAbstract())
             continue;
-        const std::string& className = cls->Name();
-        const bool camelCase = std::any_of(className.begin() + 1, className.end(), [](char c) { return c >= 'A' && c <= 'Z'; });
-        const bool hasDisplayName = cls->DisplayName() != className || !camelCase;
-        CHECK_MESSAGE(hasDisplayName, cls->Name() << " has no display name");
         if (cls->Kind() != DDClassKind::Component)
         {
             CHECK_MESSAGE(!cls->Icon().empty(), cls->Name() << " has no icon");

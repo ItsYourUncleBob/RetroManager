@@ -5,6 +5,11 @@
 
 #include "Perf/PerfOptions.h"
 
+namespace GenericData
+{
+class GDDocument;
+} // namespace GenericData
+
 namespace RetroManagerPerf
 {
 
@@ -20,6 +25,8 @@ public:
 
     // Loads the project in options.folder, changes one property of one game, saves, undoes it.
     static std::expected<void, std::string> RunLoadAndChange(const PerfOptions& options);
+    // The cost of one tree cell (GDItem::TreeCell) on Games and on a system, cold, warm and after an edit.
+    static void ReportTreeCells(GenericData::GDDocument& document);
 };
 
 } // namespace RetroManagerPerf

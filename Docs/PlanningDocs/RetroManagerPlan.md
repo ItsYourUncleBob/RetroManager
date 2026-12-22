@@ -276,7 +276,7 @@ A project is a folder (the GenericData loader loads a folder tree):
 
 ```
 MyCollection/
-  MyCollection.gddata.json                    RetroProject, configs, mixes, destinations
+  MyCollection.rmproj                         RetroProject, configs, mixes, destinations
   Systems/<system>.retrosystem.json           one per RetroSystem, games inline       (GD_OWN_FILE)
   Scraped/<system>.scrapersystem.json         one per ScraperSystem, games and media inline (GD_OWN_FILE)
 ```
@@ -315,7 +315,7 @@ media:
   matches listed for review. A match is recorded as a local-file media record (cache source `Local`, as the old
   cache has no Pixelcade value).
 - **The generated marquee is a mix.** A `MixImage` whose canvas is the marquee display size (the user's
-  displays are 1080x360; BatoceraManager's code wrote 1920x360; the canvas size is per mix, so both work) with
+  displays are 1920x360, which is also what BatoceraManager's code wrote; the canvas size is set per mix) with
   one layer showing the Pixelcade or scraped marquee, and a `MixImageFallback` that composites the logo over
   fanart, screenshot or a colour when no marquee exists. A `ScraperGameMixConfig` with `OutputTag = marquee`
   publishes it.
@@ -670,7 +670,7 @@ All questions are answered; nothing is open.
 | 14 | ROM folders without `gamelist.xml` | New sources have none; identify by hash; writing an index (or a gamelist) into the source to avoid rehashing is acceptable. Destinations always have gamelists |
 | 15 | Scrape text metadata | Yes; also scrape videos and manuals, since `.img` sources will be used less |
 | 16 | Videos and manuals | Scrape them too |
-| 17 | BatoceraManager features | Keep as proposed, drop image creation and etching. Pixelcade marquees and composited marquees move wholly to the scraper / scraper configuration side. Marquee displays are 1080x360 |
+| 17 | BatoceraManager features | Keep as proposed, drop image creation and etching. Pixelcade marquees and composited marquees move wholly to the scraper / scraper configuration side. Marquee displays are 1920x360 (first given as 1080x360, corrected by the user) |
 | 18 | Top-game lists | In `D:\RetroManager\TopGameLists` (37 lists, agent-generated, provenance uncertain); not for the repository |
 | 19 | Knulli / Recalbox | No device to check. Same `roms` and `gamelist.xml` organisation as Batocera / RetroBat; BatoceraManager output has worked on them unmodified |
 | 20 | Systems as a data file | Yes. Later, low priority and last: custom systems (e.g. the RetroConsole fictional console) with local files standing in for scraped images so they can use mixes |

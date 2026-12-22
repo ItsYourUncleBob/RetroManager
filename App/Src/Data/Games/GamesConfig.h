@@ -10,13 +10,14 @@ class GamesConfig : public GDItem
 {
     GD_CLASS(GamesConfig, GDItem)
     GD_CLASS_FIXED
-    GD_CLASS_DISPLAY_NAME("Games Config")
     GD_CLASS_ICON("settings")
     GD_ALLOWED_CHILDREN(RetroImageSource, RetroFolderSource)
 
 public:
     GamesConfig();
     ~GamesConfig() override;
+    // The item is named "Games Config" (not the class name) in a new project.
+    void OnCreated() override;
 };
 
 } // namespace RetroManager

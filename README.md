@@ -38,16 +38,28 @@ Tools\Build.ps1 -Preset Win64-Debug -Test    # build and run the tests
 
 The library is compiled as part of this build. If it is somewhere else, pass `-LibraryRoot <folder>`.
 
+## Visual Studio
+
+Use *File > Open > Folder* on the repository root, the folder that holds `CMakeLists.txt` and `CMakePresets.json` (not
+`App\Src`). Choose the `Windows x64 Debug` configuration (`Win64-Debug`) and wait until CMake generation finishes. Then
+pick `RetroManager.exe` as the startup item.
+
+GenericDataEditor must be next to this repository. Its code is part of the build, so IntelliSense covers it too. Its files
+are listed in the *CMake Targets* view of Solution Explorer, not in the folder view. The library can be opened on its own
+the same way from its own root.
+
 ## Run
 
 ```
 Build\Win64-Debug\Bin\RetroManager.exe [project folder]
 ```
 
-A project is a folder: one `<name>.gddata.json` file plus one file per system under `Systems/` and `Scraped/`.
+A project is a folder: one `<name>.rmproj` file (JSON) plus one file per system under `Systems/` and `Scraped/`.
 `File > New` starts an empty project; `Collection > Add Systems...` adds systems from the built-in system table.
-A small made-up project for trying things out is in `App/Tests/Data/SmallProject` (copy it first: saving writes
-into the folder that is open).
+`Collection > Hide Excluded` hides the systems and games that are not included (the project tree marks them with an
+X and shows the number of included games beside each system and Games).
+A small made-up project for trying things out is in `App/Tests/Data/SmallProject` (`Small.rmproj`; copy the folder
+first: saving writes into the folder that is open).
 
 ## Layout
 

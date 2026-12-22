@@ -18,8 +18,9 @@ namespace RetroManager
 
 class RetroAddSystemsDialog;
 
-// What RetroManager adds to the library's editor once it exists: the command "Retro.AddSystems" ("Add Systems..."), the application
-// menu "Collection" that holds it (later stages add Import, Filter and Export there) and the entry of the same command in the project
+// What RetroManager adds to the library's editor once it exists: the command "Retro.AddSystems" ("Add Systems..."), the checkable command
+// "Retro.HideExcluded", the two tree columns ("included" and "games", see RetroTreeColumns), the application
+// menu "Collection" that holds the commands (later stages add Import, Filter and Export there) and the entry of the same command in the project
 // tree's context menu of a RetroSystems item. The command lists the systems of the system table that the project does not have yet in
 // RetroAddSystemsDialog and, on OK, creates a RetroSystem for each ticked one in ONE undo step (RetroSystemAdder).
 //
@@ -29,12 +30,16 @@ class RetroEditorExtensions : public GenericData::SignalReceiver, public Generic
 {
 public:
     static constexpr std::string_view AddSystemsCommandId = "Retro.AddSystems";
+    static constexpr std::string_view HideExcludedCommandId = "Retro.HideExcluded";
+    // The section of the user settings that holds the toggle.
+    static constexpr std::string_view SettingsSection = "RetroManager";
     static constexpr std::string_view MenuName = "Collection";
     // The class whose project-tree context menu offers the command.
     static constexpr std::string_view SystemsClassName = "RetroSystems";
 
-    // Registers the command, the menu and the context-menu entry for `editor`, which must outlive the extensions. The extensions are kept until the next
-    // Install or Uninstall; the editor must be destroyed first.
+    // Registers the commands, the menu, the context-menu entry and the project tree's columns for `editor`, which must outlive the extensions.
+    // The extensions are kept until Uninstall (call it before the editor is destroyed). Installing again for the same editor changes nothing
+    // and returns the extensions that are there; for another editor they are replaced.
     static RetroEditorExtensions& Install(GenericData::GDEEditorApplication& editor);
     // Releases the extensions (tests, before the editor goes away).
     static void Uninstall();
@@ -50,13 +55,19 @@ public:
     // The open dialog, or null.
     RetroAddSystemsDialog* Dialog() const { return m_dialog; }
 
-    // The "Collection" menu: the command.
+    // The checkable command "Retro.HideExcluded" ("Hide Excluded"): the project tree hides the items that are not effectively included (a
+    // system that is not included with its games, a game that is not included) while it is on. Remembered in the user settings.
+    void ToggleHideExcluded();
+    bool HidesExcluded() const;
+
+    // The "Collection" menu: the commands.
     void BuildMenu(std::string_view menuName, GenericData::GDEMenuModel& model) override;
     void ExecuteCustomItem(std::string_view menuName, int tag) override;
 
 private:
     explicit RetroEditorExtensions(GenericData::GDEEditorApplication& editor);
     void OnDialogClosed(GenericData::GDEDialogResult result);
+    void SetHideExcluded(bool hide);
 
     GenericData::GDEEditorApplication& m_editor;
     RetroAddSystemsDialog* m_dialog = nullptr;

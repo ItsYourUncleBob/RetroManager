@@ -10,7 +10,6 @@ namespace RetroManager
 class ScraperGame : public GDItem
 {
     GD_CLASS(ScraperGame, GDItem)
-    GD_CLASS_DISPLAY_NAME("Scraper Game")
     GD_CLASS_ICON("description")
     GD_ALLOWED_CHILDREN(ScraperGameMedia)
 

@@ -12,7 +12,10 @@
 #include <thread>
 #include <vector>
 
+#include "Data/Games/GamesData.h"
 #include "Data/Games/RetroGame.h"
+#include "Data/Games/RetroSystem.h"
+#include "Data/Games/RetroTreeColumns.h"
 #include "FileUtil.h"
 #include "GDCommandStack.h"
 #include "GDDescription.h"
@@ -232,7 +235,7 @@ std::expected<void, std::string> PerfRun::RunAll(const PerfOptions& options)
     std::error_code ec;
     fs::remove_all(folder, ec);
     fs::create_directories(folder);
-    built->document->SetPath(folder / "Large.gddata.json");
+    built->document->SetPath(folder / "Large.rmproj");
 
     const GDSerializer serializer(GDDescription::Instance());
     timer.Restart();
@@ -268,6 +271,51 @@ std::expected<void, std::string> PerfRun::RunAll(const PerfOptions& options)
     return {};
 }
 
+// What painting a tree row costs: one GDItem::TreeCell call of the "games" column on GamesData (the total over every game, cached) and on
+// the first RetroSystem (counts its own games), cold (the first call after the load) and warm (the next), and the call after a game's
+// IsIncluded was changed through the command layer (the cache is rebuilt).
+void PerfRun::ReportTreeCells(GDDocument& document)
+{
+    GamesData* games = nullptr;
+    RetroSystem* system = nullptr;
+    for (GDObject* object : document.Root()->Subtree())
+    {
+        if (games == nullptr)
+            games = dynamic_cast<GamesData*>(object);
+        if (system == nullptr)
+            system = dynamic_cast<RetroSystem*>(object);
+        if (games != nullptr && system != nullptr)
+            break;
+    }
+    if (games == nullptr || system == nullptr || system->Children().empty())
+        return;
+    PerfReport::Line("tree_cell_system_games", static_cast<long long>(system->Children().size()), "games");
+    const auto measure = [&](const char* name, const GDItem& item)
+    {
+        PerfTimer timer;
+        const GDTreeCell cell = item.TreeCell(RetroTreeColumns::Games);
+        PerfReport::Line(name, timer.Seconds() * 1.0e6, "us", 1);
+        return cell.text;
+    };
+    const std::string total = measure("tree_cell_games_cold", *games);
+    measure("tree_cell_games_warm", *games);
+    measure("tree_cell_system_cold", *system);
+    measure("tree_cell_system_warm", *system);
+    PerfReport::Line("tree_cell_games_total", total);
+
+    GDCommandStack stack;
+    const auto* firstGame = static_cast<RetroGame*>(system->Children().front().get());
+    std::expected<std::unique_ptr<GDSetPropertyCommand>, Error> command =
+        GDSetPropertyCommand::Create(*system->Children().front(), "IsIncluded", Value::From(!firstGame->IsIncluded()));
+    if (command)
+    {
+        stack.Execute(std::move(*command));
+        measure("tree_cell_games_after_change", *games);
+        measure("tree_cell_games_warm_again", *games);
+        stack.Undo();
+    }
+}
+
 std::expected<void, std::string> PerfRun::RunLoadAndChange(const PerfOptions& options)
 {
     const fs::path folder = options.folder;
@@ -285,6 +333,8 @@ std::expected<void, std::string> PerfRun::RunLoadAndChange(const PerfOptions& op
     PerfReport::Line("load_objects", static_cast<long long>(document.Objects().Count()), "objects");
     PerfReport::Line("peak_memory_load", static_cast<double>(PerfProcess::PeakWorkingSetBytes()) / MegaBytes, "MB", 1);
     PerfReport::Line("memory_after_load", static_cast<double>(PerfProcess::WorkingSetBytes()) / MegaBytes, "MB", 1);
+
+    ReportTreeCells(document);
 
     // Find the first game of the first system.
     RetroGame* game = nullptr;

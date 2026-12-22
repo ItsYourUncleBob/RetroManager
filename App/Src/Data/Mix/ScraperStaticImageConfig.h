@@ -10,7 +10,6 @@ namespace RetroManager
 class ScraperStaticImageConfig : public ScraperMediaConfig
 {
     GD_CLASS(ScraperStaticImageConfig, ScraperMediaConfig)
-    GD_CLASS_DISPLAY_NAME("Static Image")
     GD_CLASS_ICON("crop_square")
     GD_IS_LEAF
 

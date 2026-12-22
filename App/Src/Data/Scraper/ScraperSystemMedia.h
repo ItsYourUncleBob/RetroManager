@@ -9,7 +9,6 @@ namespace RetroManager
 class ScraperSystemMedia : public ScraperMedia
 {
     GD_CLASS(ScraperSystemMedia, ScraperMedia)
-    GD_CLASS_DISPLAY_NAME("System Media")
     GD_CLASS_ICON("crop_square")
     GD_IS_LEAF
 

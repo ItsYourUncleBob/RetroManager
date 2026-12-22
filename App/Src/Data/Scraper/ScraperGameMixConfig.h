@@ -10,7 +10,6 @@ namespace RetroManager
 class ScraperGameMixConfig : public GDItem
 {
     GD_CLASS(ScraperGameMixConfig, GDItem)
-    GD_CLASS_DISPLAY_NAME("Game Mix Config")
     GD_CLASS_ICON("layers")
     GD_IS_LEAF
 
