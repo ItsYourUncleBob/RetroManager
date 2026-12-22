@@ -71,7 +71,7 @@ approval), this document.
 - [ ] Step 1 - library support (other repository)
 - [x] Step 2 - reading sources (debug and release `Tools\Build.ps1 -Test` pass)
 - [x] Step 3 - game lists, folder scan, hashing, ROM index (debug and release `Tools\Build.ps1 -Test` pass; design in `Docs/Design/Sources.md`)
-- [ ] Step 4 - import services
+- [x] Step 4 - import services (debug and release `Tools\Build.ps1 -Test` pass; design in `Docs/Design/Import.md`)
 - [ ] Step 5 - image browser panel and commands
 - [ ] Step 6 - documentation
 - [ ] Exit: `Tools\Build.ps1 -Preset Win64-Debug -Test` passes here and in the library; the user has imported from an image and a folder
@@ -159,3 +159,37 @@ Design: `Docs/Design/Sources.md`. Folders: `App/Src/GameLists` (reader), `App/Sr
   in such characters would share a file: use ids made of letters, digits, `-` and `_`.
 - Measured (Release): 20,000-game list 0.35 s, peak 162 MB; hashing 989 MB/s on 31 threads (131 MB/s on one); 5,000 small files 1.16 s cold
   and 0.003 s with the index.
+
+### Step 4 decisions (import services, hash service)
+
+Design and rules: `Docs/Design/Import.md`. Code: `App/Src/Import` (snapshot, read, plan, apply, runner, service), `App/Src/Hashing/HashGames*`.
+
+- Phases: snapshot on the main thread (`ImportSnapshotBuilder`), reading on `GDWorkerPool` workers (`ImportReader`: game list or
+  `RomScanner`, media as I/O), a pure `ImportPlanner::Plan` (creates, updates old to new, excludes, reasons), then `ImportApplier` on the
+  main thread in ONE `GDTransaction` in slices of 100 ms (one undo step; an applier that is destroyed before Commit undoes itself).
+  `ImportService::Run` is the synchronous core, `ImportRunner` the async one (progress signal, `Cancel`, result with `SummaryText()`).
+- Wanted systems are the `RetroSystem`s of the project (all, or those of the request); an import never creates systems.
+- Matching and skipping as the old code: ROM path, ScreenScraper id, game id, Cheevos hash (not all zeros), name key; first source wins;
+  no description, `ar_sprg.zip`, no ROM path: skipped. Only non-empty fields overwrite; play state only on creation.
+- Deliberate differences: fields whose `MetadataOrigins` is User or Scraped are never overwritten; a second entry of the same source
+  that shares only an id or name with a claimed game becomes a new game (duplicate names import; the old code dropped them); scanned
+  entries are exempt from the description rule; empty ROM path skipped; dates normalised; pattern sources resolve media for every known
+  ROM path without a list; an import excludes, never deletes; name key is ASCII lower case; the relink-by-base-name check is I/O
+  between two planning passes (`ImportPlan.relinkQueries`).
+- Text metadata comes only from the claiming ROM source (old behaviour); the tooltip of `UseForMetaData` suggests text from metadata
+  sources as well. Not implemented; decide in step 5/6.
+- A second identical import plans nothing, runs no command, pushes no undo entry and leaves the document not dirty.
+- Names with `/` and `:` (and `* ? " | < >`, leading/trailing spaces) and duplicate names import and survive save and load (tested); the
+  library refused none.
+- Hash service: `HashGamesService::Run` / `HashGamesRunner` ("hash games that have no hashes", system or project, `mayWriteIntoSource`
+  default true, `RomIndex` at the `RomIndexLocation` choice, one transaction "Hash Games"). New read-only property `RetroGame.Sha1`
+  (sample project files, `ProjectData.md` and `App/Tests/Expected/HeadlessEditor/MainWindow.txt` updated: the property sheet is one row taller).
+- `ScraperSystem` / `ScraperGame` creation is NOT done here: it is left to stage 6.
+- Fix found while measuring: checking that a media file exists with one `Stat` per file cost 16 s for 50,000 games; the resolver now
+  answers from the cached directory listing (a `Stat` only when a name differs in case): 0.25 s.
+- Measured (Release, Threadripper 3970X, `RetroManagerSourcesPerf --phase import`: 25 systems, 50,000 games, each with description,
+  metadata, an image that exists and a video that does not, folder source, files just written):
+  first import 2.2 s wall (read 0.25 s, plan 0.42 s, apply 1.5 s in slices; longest main-thread stall 0.125 s); repeat import 0.33 s
+  (nothing applied, not dirty); save after the import 1.7 s; undo 2.8 s and redo 0.3 s (one library command, a single main-thread
+  call); peak working set 2.1 GB after the first import (the generated 50,000-game model alone is ~0.9 GB loaded, 1.2 GB while building).
+  Targets (first < 60 s, repeat < 15 s, no stall > 1 s in the import) are met; the undo stall of 2.8 s is the library removing 50,000 children.

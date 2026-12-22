@@ -1,0 +1,241 @@
+#include "Import/ImportReader.h"
+
+#include <format>
+#include <set>
+
+#include "GameLists/GameListReader.h"
+#include "Import/ImportMediaResolver.h"
+#include "Import/RomScanner.h"
+#include "Import/SystemFolderMap.h"
+
+namespace RetroManager
+{
+
+bool ImportReader::IsRead(const ImportSnapshot& snapshot, const ImportSourceInfo& source)
+{
+    if (!source.useInImport)
+        return false;
+    switch (snapshot.kind)
+    {
+    case ImportCommandKind::ImportData:
+    case ImportCommandKind::ImportNewGames:
+        return source.useForRoms || source.useForMetaData;
+    case ImportCommandKind::PruneMissingGames: return source.useForRoms;
+    case ImportCommandKind::UpdateMetadata: return source.useForMetaData;
+    case ImportCommandKind::ImportGameIds: return source.useForRoms || source.useForMetaData;
+    }
+    return false;
+}
+
+bool ImportReader::SuppliesEntries(const ImportSnapshot& snapshot, const ImportSourceInfo& source)
+{
+    if (!source.SuppliesGames())
+        return false;
+    return snapshot.kind == ImportCommandKind::ImportData || snapshot.kind == ImportCommandKind::ImportNewGames || snapshot.kind == ImportCommandKind::PruneMissingGames;
+}
+
+ImportListRead ImportReader::ReadList(const ImportSnapshot& snapshot, const ImportSourceSet& sources, std::size_t systemIndex, std::size_t sourceIndex,
+                                      const std::unordered_set<std::string>* wantedRomPaths, const std::atomic<bool>* cancel)
+{
+    ImportListRead read;
+    const ImportSourceInfo& info = sources.Info(sourceIndex);
+    if (!IsRead(snapshot, info))
+        return read;
+    read.attempted = true;
+    const std::shared_ptr<const FileSource> source = sources.Get(sourceIndex);
+    if (!source)
+        return read;
+    read.opened = true;
+
+    const ImportSystemSnapshot& system = snapshot.systems[systemIndex];
+    const SystemFolderMap folders;
+    const std::string directory = folders.DirectoryFor(*source, system.folderName);
+    const std::string listPath = directory + "/gamelist.xml";
+    auto Problem = [&](std::string message) { read.problems.push_back(ImportProblem{info.name, system.folderName, std::move(message)}); };
+
+    if (source->IsFile(listPath))
+    {
+        std::expected<GameListResult, GenericData::Error> list = GameListReader::Load(*source, listPath);
+        if (!list)
+        {
+            Problem(std::format("the game list cannot be read: {}", list.error().ToString()));
+            return read;
+        }
+        read.found = true;
+        read.hasGameList = true;
+        read.entries.reserve(list->list.games.size());
+        for (GameListEntry& entry : list->list.games)
+            read.entries.push_back(ImportEntry{std::move(entry), false});
+        for (const GameListProblem& problem : list->problems)
+            Problem(std::format("game list entry {} ({}): {}", problem.entryIndex + 1, problem.romPath, problem.message));
+    }
+    else if (SuppliesEntries(snapshot, info))
+    {
+        if (system.info.extensions.empty())
+        {
+            if (source->IsDirectory(directory))
+                Problem("the system is not in the system table (or has no ROM extensions), so its folder is not scanned");
+            return read;
+        }
+        RomScanOptions options;
+        options.scanWhenGameListExists = false;
+        std::expected<RomScanResult, GenericData::Error> scan = RomScanner::Scan(*source, system.info, folders, options, cancel);
+        if (!scan)
+        {
+            Problem(std::format("the folder cannot be scanned: {}", scan.error().ToString()));
+            return read;
+        }
+        read.found = scan->directoryExists;
+        read.scanned = true;
+        read.entries.reserve(scan->roms.size());
+        for (const RomCandidate& rom : scan->roms)
+        {
+            ImportEntry item;
+            item.fromScan = true;
+            item.entry.romPath = "./" + rom.relativePath;
+            item.entry.name = rom.defaultName;
+            read.entries.push_back(std::move(item));
+        }
+        for (const std::string& warning : scan->warnings)
+            Problem(warning);
+    }
+    else
+        return read;
+
+    // Media of a metadata source that has no search pattern: the paths its entries record.
+    if (info.SuppliesMetaData() && info.mediaSearchPattern.empty() && read.hasGameList)
+    {
+        ImportMediaResolver resolver(*source, info, system.folderName);
+        std::size_t counter = 0;
+        for (const ImportEntry& item : read.entries)
+        {
+            if (cancel != nullptr && (++counter % 256) == 0 && cancel->load())
+                break;
+            if (wantedRomPaths != nullptr && !wantedRomPaths->contains(item.entry.romPath))
+                continue;
+            if (read.media.contains(item.entry.romPath))
+                continue;
+            std::vector<ImportMediaFile> files = resolver.FromGameList(item.entry);
+            if (!files.empty())
+                read.media.emplace(item.entry.romPath, std::move(files));
+        }
+    }
+    return read;
+}
+
+void ImportReader::ResolvePattern(const ImportSnapshot& snapshot, const ImportSourceSet& sources, std::size_t systemIndex, std::size_t sourceIndex,
+                                  const std::vector<std::string>& romPaths, ImportListRead& into, const std::atomic<bool>* cancel)
+{
+    const ImportSourceInfo& info = sources.Info(sourceIndex);
+    if (!info.SuppliesMetaData() || info.mediaSearchPattern.empty())
+        return;
+    const std::shared_ptr<const FileSource> source = sources.Get(sourceIndex);
+    if (!source)
+        return;
+    into.attempted = true;
+    into.opened = true;
+    ImportMediaResolver resolver(*source, info, snapshot.systems[systemIndex].folderName);
+    std::size_t counter = 0;
+    for (const std::string& romPath : romPaths)
+    {
+        if (cancel != nullptr && (++counter % 256) == 0 && cancel->load())
+            break;
+        std::vector<ImportMediaFile> files = resolver.FromPattern(romPath);
+        if (!files.empty())
+            into.media[romPath] = std::move(files);
+    }
+}
+
+std::vector<std::string> ImportReader::PatternRomPaths(const ImportSnapshot& snapshot, const ImportReadData& data, std::size_t systemIndex)
+{
+    std::set<std::string> paths;
+    for (const ImportGameSnapshot& game : snapshot.systems[systemIndex].games)
+    {
+        if (!game.values.romPath.empty())
+            paths.insert(game.values.romPath);
+    }
+    for (const ImportListRead& list : data.lists[systemIndex])
+    {
+        for (const ImportEntry& item : list.entries)
+        {
+            if (!item.entry.romPath.empty())
+                paths.insert(item.entry.romPath);
+        }
+    }
+    return std::vector<std::string>(paths.begin(), paths.end());
+}
+
+std::vector<ImportRelinkAnswer> ImportReader::FindRelinks(const ImportSnapshot& snapshot, const ImportSourceSet& sources, std::size_t systemIndex,
+                                                          const std::vector<ImportRelinkQuery>& queries, const std::atomic<bool>* cancel)
+{
+    std::vector<ImportRelinkAnswer> answers;
+    const std::string& folder = snapshot.systems[systemIndex].folderName;
+    for (const ImportRelinkQuery& query : queries)
+    {
+        if (cancel != nullptr && cancel->load())
+            break;
+        for (std::size_t s = 0; s < sources.Count(); ++s)
+        {
+            if (!sources.Info(s).SuppliesGames())
+                continue;
+            const std::shared_ptr<const FileSource> source = sources.Get(s);
+            if (!source)
+                continue;
+            const std::string found = source->FindFileByBaseName(folder, query.romPath);
+            if (found.empty())
+                continue;
+            const bool hadDotSlash = query.romPath.starts_with("./");
+            const std::string relative = hadDotSlash ? query.romPath.substr(2) : query.romPath;
+            const std::size_t lastSlash = relative.rfind('/');
+            const std::string directory = lastSlash == std::string::npos ? std::string() : relative.substr(0, lastSlash);
+            const std::size_t foundSlash = found.rfind('/');
+            const std::string newFile = foundSlash == std::string::npos ? found : found.substr(foundSlash + 1);
+            std::string newRelative = directory.empty() ? newFile : directory + "/" + newFile;
+            if (hadDotSlash)
+                newRelative = "./" + newRelative;
+            answers.push_back(ImportRelinkAnswer{query.gameId, s, std::move(newRelative)});
+            break;
+        }
+    }
+    return answers;
+}
+
+ImportReadData ImportReader::ReadAll(const ImportSnapshot& snapshot, const ImportSourceSet& sources, const std::atomic<bool>* cancel)
+{
+    ImportReadData data;
+    data.lists.resize(snapshot.systems.size());
+    // For selected games only their ROM paths need media.
+    std::vector<std::unordered_set<std::string>> wanted(snapshot.systems.size());
+    if (snapshot.onlySelectedGames)
+    {
+        for (std::size_t s = 0; s < snapshot.systems.size(); ++s)
+        {
+            for (const ImportGameSnapshot& game : snapshot.systems[s].games)
+                wanted[s].insert(game.values.romPath);
+        }
+    }
+    for (std::size_t s = 0; s < snapshot.systems.size(); ++s)
+    {
+        data.lists[s].resize(sources.Count());
+        for (std::size_t r = 0; r < sources.Count(); ++r)
+        {
+            if (cancel != nullptr && cancel->load())
+                return data;
+            data.lists[s][r] = ReadList(snapshot, sources, s, r, snapshot.onlySelectedGames ? &wanted[s] : nullptr, cancel);
+        }
+    }
+    for (std::size_t s = 0; s < snapshot.systems.size(); ++s)
+    {
+        const std::vector<std::string> paths = PatternRomPaths(snapshot, data, s);
+        for (std::size_t r = 0; r < sources.Count(); ++r)
+        {
+            if (cancel != nullptr && cancel->load())
+                return data;
+            ResolvePattern(snapshot, sources, s, r, paths, data.lists[s][r], cancel);
+        }
+    }
+    data.problems = sources.Problems();
+    return data;
+}
+
+} // namespace RetroManager

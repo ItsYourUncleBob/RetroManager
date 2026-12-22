@@ -101,3 +101,7 @@ files had just been written, so reads came from the operating system's cache:
 | Scan 5,000 small files | 0.015 s |
 | Batch over 5,000 small files (a fifth are zips), no index, 31 threads | 1.16 s |
 | The same with the saved index (1.0 MB file, loaded in 0.03 s) | 0.003 s, nothing opened |
+
+## Import
+
+The import commands built on these readers (snapshot, read, plan, apply in one transaction), their rules and the hash service are in `Import.md`.

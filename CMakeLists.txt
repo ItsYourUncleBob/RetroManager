@@ -139,15 +139,18 @@ if(WIN32)
 endif()
 
 # RetroManagerSourcesPerf: measures the game list reader, ROM hashing and the ROM index with generated data (Docs/Design/Sources.md). Not run by ctest:
-# Build\<Preset>\Bin\RetroManagerSourcesPerf.exe --phase gamelist|throughput|batch.
+# Build\<Preset>\Bin\RetroManagerSourcesPerf.exe --phase gamelist|throughput|batch|import.
 add_executable(RetroManagerSourcesPerf
     App/Tests/Perf/SourcesPerfMain.cpp
+    App/Tests/Perf/ImportPerf.cpp
     App/Tests/Perf/PerfProcess.cpp
     App/Tests/Support/TestBytes.cpp
     App/Tests/Support/TestFolder.cpp
     App/Tests/Support/TestMainThread.cpp
+    App/Tests/Support/TestNewProject.cpp
     App/Tests/Support/TestZipWriter.cpp)
 target_include_directories(RetroManagerSourcesPerf PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/App/Tests)
+target_compile_definitions(RetroManagerSourcesPerf PRIVATE RETRO_ASSETS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/App/Assets")
 target_link_libraries(RetroManagerSourcesPerf PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,RetroManagerCore>" GDSerialization GDWarnings)
 if(WIN32)
     target_link_libraries(RetroManagerSourcesPerf PRIVATE psapi advapi32)

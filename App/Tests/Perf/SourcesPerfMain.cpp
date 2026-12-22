@@ -3,6 +3,7 @@
 //   RetroManagerSourcesPerf --phase gamelist [--games N]      read a generated gamelist.xml of N games (default 20000)
 //   RetroManagerSourcesPerf --phase throughput [--mb N]       hash N MB of generated files on the pool (default 384)
 //   RetroManagerSourcesPerf --phase batch [--files N]         scan and hash N small generated files, cold and with a warm index (default 5000)
+//   RetroManagerSourcesPerf --phase import [--games N] [--systems N]  Import Data of N generated games in N systems (default 50000 in 25), repeat, undo, save
 // Output: plain lines "name: value unit". Generated files live in a temporary folder that is removed again.
 #include <cstdio>
 #include <cstdlib>
@@ -20,6 +21,8 @@
 #include "Hashing/RomHashRequests.h"
 #include "Hashing/RomIndex.h"
 #include "Import/RomScanner.h"
+#include "Data/RetroDescriptionWidgets.h"
+#include "Perf/ImportPerf.h"
 #include "Perf/PerfProcess.h"
 #include "Perf/PerfTimer.h"
 #include "Sources/ShareFolder.h"
@@ -203,6 +206,7 @@ int main(int argc, char** argv)
     int games = 20000;
     int megabytes = 384;
     int files = 5000;
+    int systems = 25;
     for (int i = 1; i + 1 < argc; i += 2)
     {
         if (std::strcmp(argv[i], "--phase") == 0)
@@ -213,7 +217,10 @@ int main(int argc, char** argv)
             megabytes = std::atoi(argv[i + 1]);
         else if (std::strcmp(argv[i], "--files") == 0)
             files = std::atoi(argv[i + 1]);
+        else if (std::strcmp(argv[i], "--systems") == 0)
+            systems = std::atoi(argv[i + 1]);
     }
+    RetroDescriptionWidgets::Register();
     std::printf("cpu: %s\n", PerfProcess::CpuName().c_str());
     try
     {
@@ -223,12 +230,14 @@ int main(int argc, char** argv)
             return ThroughputPhase(megabytes);
         if (phase == "batch")
             return BatchPhase(files);
+        if (phase == "import")
+            return ImportPhase(games == 20000 ? 50000 : games, systems);
     }
     catch (const std::exception& exception)
     {
         std::fprintf(stderr, "error: %s\n", exception.what());
         return 1;
     }
-    std::fprintf(stderr, "usage: RetroManagerSourcesPerf --phase gamelist|throughput|batch [--games N] [--mb N] [--files N]\n");
+    std::fprintf(stderr, "usage: RetroManagerSourcesPerf --phase gamelist|throughput|batch|import [--games N] [--mb N] [--files N] [--systems N]\n");
     return 2;
 }

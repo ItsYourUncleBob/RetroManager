@@ -91,7 +91,7 @@ in a project bypasses every notification of the library (no repaint, no dirty fl
 - **`RetroGame`**: the item's own name is the game name (the gamelist `<name>`); two games of a system may share
   a name. Groups of properties: selection (`IsIncluded`, `MakeFavorite`, `MakeKidGame`, `OurRanking`,
   `RomPath`), text metadata (description, rating, dates, people, genre, players, region ...), hashes (`Crc32`,
-  `Md5`, RetroAchievements values), device state (`IsFavorite`, `IsHidden`, `IsKidGame`, `PlayCount`,
+  `Md5`, `Sha1`, RetroAchievements values), device state (`IsFavorite`, `IsHidden`, `IsKidGame`, `PlayCount`,
   `LastPlayed`, `GameTime`), media paths (15 fixed ones plus `CustomMediaPaths`, tag to path), and 16 references
   `SourceFor...` to the source each file came from.
 - `MetadataOrigins` (read-only dictionary, field name to `Source` / `Scraped` / `User`) records where a text
