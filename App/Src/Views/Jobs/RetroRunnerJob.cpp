@@ -24,7 +24,7 @@ GDEJobStep RetroRunnerJob::Step(std::chrono::milliseconds budget)
 
 std::string RetroRunnerJob::Label() const
 {
-    return m_phase.empty() ? m_command : m_command + ": " + m_phase;
+    return m_phase.empty() ? m_command : m_phase;
 }
 
 float RetroRunnerJob::Progress() const

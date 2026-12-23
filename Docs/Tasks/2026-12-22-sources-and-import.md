@@ -66,6 +66,12 @@ Port from Qt types to `std`, reading only:
 `Docs/Design` (sources and image reading; import rules; the ROM index), `README.md`, `CLAUDE.md` if conventions change (by the user's
 approval), this document.
 
+### Step 7 - modal progress dialog for import and hash
+
+The library's `GDEProgressDialog` (task `2026-12-22-workers-images-xml.md` there, Step 5) replaces the status-bar-only progress of the
+import and hash commands: title = the command, status = the phase, Cancel button, all input blocked. The image browser's exports use it
+too; the search index stays a status-bar job. Tests, a `progress.png` screenshot and the docs (`ImageBrowser.md`, `README.md`) follow.
+
 ## Status
 
 - [x] Step 1 - library support (other repository; task `2026-12-22-workers-images-xml.md` there, all steps verified)
@@ -74,6 +80,7 @@ approval), this document.
 - [x] Step 4 - import services (debug and release `Tools\Build.ps1 -Test` pass; design in `Docs/Design/Import.md`)
 - [x] Step 5 - image browser panel and commands (debug and release `Tools\Build.ps1 -Test` pass; headless check passes; panel and commands only exercised on the dummy video driver and in saved screenshots, not by a person)
 - [x] Step 6 - documentation (`Docs/Design/Sources.md`, `Import.md`, `ImageBrowser.md`, `README.md`)
+- [x] Step 7 - modal progress dialog for import and hash (library `GDEProgressDialog`; `RetroJobController`, exports; tests; docs; Debug and Release `Tools\Build.ps1 -Test`, headless check)
 - [ ] Exit: `Tools\Build.ps1 -Preset Win64-Debug -Test` passes here and in the library; the user has imported from an image and a folder
 
 ## Notes / Open questions
@@ -242,3 +249,24 @@ Design and rules: `Docs/Design/Import.md`. Code: `App/Src/Import` (snapshot, rea
   and no new recording was added (the panel settles only after worker threads, which is not deterministic in frames).
 - Screenshots: `[screenshot]` cases in `RetroScreenshotTests.cpp` run only when the environment variable `RETRO_SHOT_DIR` names a
   folder (they write `browser.bmp` and `imported.bmp` there from made-up data in temporary folders); the command line cannot open a panel or run an import.
+
+### Step 7 decisions (modal progress dialog)
+
+The user's decision: "I generally use a modal dialog that shows progress and blocks all input in a case like that. I expect we will
+have many long running tasks where we want to lock any input, not just make things read only. Scraping, exporting to device, etc. A
+modal dialog with a progress bar and in many cases a cancel button is the solution I would choose"
+
+- This **replaces the "missing library hook" note of Step 5** (the editor cannot be made read-only for the apply phase): there is no
+  need for a locked command stack when no input reaches the window. The "an edit or undo during the apply phase throws and is
+  logged" limit is gone; a test presses Undo, Redo, Save and Close shortcuts and the window's close request at several points of an
+  import and checks that nothing happens and nothing is logged as an error.
+- Import Data, Import New Games, Prune Missing Games (after its confirmation), Update Metadata, Import Game IDs Only and Compute Hashes
+  run under the dialog (`RetroJobController::Adopt`, title = the command including its scope such as "Import New Games (snes)"). The job's
+  label is now the phase alone ("Reading snes in Share Folder"; the command until the first phase), because the title names the command.
+- Kept: the Output summary, one undo step per import, cancel leaves the project unchanged, one job at a time, the Prune confirmation.
+- The `DocumentClosing` safety in the controller stays: with the dialog open the menus, shortcuts and the window's close button are
+  blocked, but code can still close or replace the document (the tests do), and then the job must not outlive it.
+- Image browser: **export file and export directory use the dialog** (long, user-started, write files). **The search index does not**: it
+  starts by itself when the user types in the search field, so a modal dialog would swallow keystrokes in the middle of typing; it
+  only reads the image and nothing in the project changes, and the tree shows a message while it runs. Folder listing and previews are
+  short and stay as they were.

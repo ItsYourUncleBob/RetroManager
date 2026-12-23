@@ -16,6 +16,11 @@
 #include "Views/Jobs/RetroRunnerJob.h"
 #include "Views/RetroServiceCommands.h"
 #include "Dialogs/GDEMessageDialog.h"
+#include "Dialogs/GDEProgressDialog.h"
+#include "Foundation/GDEInput.h"
+#include "Widgets/GDEButton.h"
+#include "Widgets/GDELabel.h"
+#include "Widgets/GDEProgressBar.h"
 
 using namespace GenericData;
 using namespace RetroManager;
@@ -62,6 +67,18 @@ void RunImport(UiImportFixture& f)
     f.extensions->Services().ImportData();
     REQUIRE(f.extensions->Services().Jobs().IsBusy());
     REQUIRE(f.WaitForJobs());
+}
+
+// Queues a chord for the main window (delivered by the next turn of the loop).
+void QueueChord(UiImportFixture& f, GDEKey key, GDEModifiers modifiers)
+{
+    GDEKeyEvent down;
+    down.key = key;
+    down.modifiers = modifiers;
+    f.ui.editor->Application().InjectEvent(f.ui.editor->MainWindow(), down);
+    GDEKeyEvent up = down;
+    up.type = GDEEventType::KeyUp;
+    f.ui.editor->Application().InjectEvent(f.ui.editor->MainWindow(), up);
 }
 
 } // namespace
@@ -200,6 +217,94 @@ TEST_CASE("Import Data through the command creates the games, logs the summary a
     CHECK(f.ChildCount("Games/Systems/snes") == 2);
 }
 
+TEST_CASE("An import runs under a modal progress dialog titled with the command, with a Cancel button")
+{
+    UiImportFixture f;
+    f.ui.editor->Selection().Clear();
+    RetroJobController& jobs = f.extensions->Services().Jobs();
+    CHECK(jobs.Dialog() == nullptr);
+    f.extensions->Services().ImportData();
+    REQUIRE(jobs.IsBusy());
+    GDEProgressDialog* dialog = jobs.Dialog();
+    REQUIRE(dialog != nullptr);
+    CHECK(dialog->Title() == "Import Data");
+    CHECK(dialog->IsModal());
+    CHECK(f.ui.editor->MainWindow().ModalChild() == dialog);
+    CHECK(dialog->IsCancellable());
+    CHECK(dialog->StatusLabel()->Text() == "Import Data"); // until the first phase is reported
+    REQUIRE(f.WaitForJobs());
+    CHECK(jobs.Dialog() == nullptr);
+    CHECK_FALSE(f.ui.editor->MainWindow().HasModalChild());
+    CHECK(f.ChildCount("Games/Systems/snes") == 2);
+
+    // Compute Hashes and a command with a selection use the same dialog.
+    f.ui.Select("Games/Systems/snes");
+    f.extensions->Services().HashGames();
+    REQUIRE(jobs.Dialog() != nullptr);
+    CHECK(jobs.Dialog()->Title() == "Compute Hashes (snes)");
+    REQUIRE(f.WaitForJobs());
+    CHECK(jobs.Dialog() == nullptr);
+}
+
+TEST_CASE("The dialog's Cancel button cancels an import and the project stays unchanged")
+{
+    UiImportFixture f;
+    f.ui.editor->Selection().Clear();
+    TestLogCapture log;
+    RetroJobController& jobs = f.extensions->Services().Jobs();
+    f.extensions->Services().ImportData();
+    REQUIRE(jobs.Dialog() != nullptr);
+    jobs.Dialog()->CancelButton()->Click(); // before the first turn: nothing was read yet
+    CHECK(jobs.Dialog()->IsCancelling());
+    REQUIRE(f.WaitForJobs());
+    CHECK_FALSE(jobs.IsBusy());
+    CHECK(f.ChildCount("Games/Systems/snes") == 0);
+    CHECK_FALSE(f.ui.editor->Documents().IsModified());
+    CHECK(log.Count(LogLevel::Info, "cancelled; the project was not changed") == 1);
+    CHECK_FALSE(f.ui.editor->MainWindow().HasModalChild());
+}
+
+TEST_CASE("Undo, Redo, Save and Close do nothing while an import runs, and nothing is logged as an error")
+{
+    // Every stage of the import, including the apply, gets the shortcuts once; none of them may act or fail.
+    bool pressedWhileRunning = false;
+    for (int pumps = 0; pumps < 30; pumps += 2)
+    {
+        UiImportFixture f;
+        TestLogCapture log;
+        f.ui.editor->Selection().Clear();
+        const std::size_t undoBefore = f.ui.editor->Stack().Position();
+        f.extensions->Services().ImportData();
+        f.Pump(pumps);
+        if (f.extensions->Services().Jobs().IsBusy())
+        {
+            // Queued while the job runs and delivered by one turn: Undo, Redo, Save and a key that is not bound, then the window's close button.
+            pressedWhileRunning = true;
+            QueueChord(f, GDEKey {'z'}, GDEModifiers::Ctrl);
+            QueueChord(f, GDEKey {'y'}, GDEModifiers::Ctrl);
+            QueueChord(f, GDEKey {'s'}, GDEModifiers::Ctrl);
+            QueueChord(f, GDEKey {'z'}, GDEModifiers::Ctrl | GDEModifiers::Shift);
+            f.ui.editor->MainWindow().RequestClose();
+            f.ui.editor->Application().ProcessPending();
+        }
+        REQUIRE(f.WaitForJobs());
+        CHECK(f.ui.editor->Documents().PromptDialog() == nullptr); // no save prompt: the close request was ignored
+        CHECK(f.ui.editor->Documents().Current() != nullptr);
+        CHECK(f.ChildCount("Games/Systems/snes") == 2);
+        CHECK(f.ui.editor->Stack().Position() == undoBefore + 1);
+        CHECK(f.ui.editor->Documents().IsModified()); // not saved
+        CHECK(log.Count(LogLevel::Error, "") == 0);
+        CHECK(log.Count(LogLevel::Warning, "") == 0);
+        // The same shortcut works as soon as the dialog is gone.
+        QueueChord(f, GDEKey {'z'}, GDEModifiers::Ctrl);
+        f.ui.editor->Application().ProcessPending();
+        f.ui.Settle();
+        CHECK(f.ui.editor->Stack().Position() == undoBefore);
+        CHECK(f.ChildCount("Games/Systems/snes") == 0);
+    }
+    CHECK(pressedWhileRunning);
+}
+
 TEST_CASE("A source that cannot be read is a warning in the log, not a failure")
 {
     UiImportFixture f;
@@ -329,7 +434,9 @@ TEST_CASE("Prune Missing Games asks first and excludes the games no list has")
     services.PruneDialog()->Close(GDEDialogResult::Yes);
     f.ui.Settle();
     REQUIRE(services.Jobs().IsBusy());
-    CHECK(services.Jobs().Job()->Label().starts_with("Prune Missing Games (snes)"));
+    CHECK(services.Jobs().Job()->Command() == "Prune Missing Games (snes)"); // the label is the phase by now
+    REQUIRE(services.Jobs().Dialog() != nullptr);
+    CHECK(services.Jobs().Dialog()->Title() == "Prune Missing Games (snes)");
     REQUIRE(f.WaitForJobs());
     CHECK(f.ui.Text("Games/Systems/snes/Other Game", "IsIncluded") == "false");
     CHECK(f.ui.Text("Games/Systems/snes/Folder Quest", "IsIncluded") == "true");

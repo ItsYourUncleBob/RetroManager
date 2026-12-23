@@ -7,6 +7,7 @@
 #include "Application/GDEEditorApplication.h"
 #include "Application/GDEEditorStatusBar.h"
 #include "Application/GDEJobRunner.h"
+#include "Application/GDEWindow.h"
 #include "Browser/BrowserFormat.h"
 #include "Browser/BrowserIndexTask.h"
 #include "Browser/BrowserListTask.h"
@@ -17,6 +18,7 @@
 #include "Browser/ExportTask.h"
 #include "Browser/PreviewClassifier.h"
 #include "Dialogs/GDEFileDialog.h"
+#include "Dialogs/GDEProgressDialog.h"
 #include "Dialogs/GDEMessageDialog.h"
 #include "GDWorkerPool.h"
 #include "Layout/GDEBoxLayout.h"
@@ -143,10 +145,20 @@ void RetroImageBrowserPanel::Submit(std::unique_ptr<GDWorkerTask> task)
     m_editor.Application().Workers().Submit(std::move(task), &m_tasks);
 }
 
-void RetroImageBrowserPanel::StartProgressJob(const std::string& label, const std::shared_ptr<BrowserTaskState>& state)
+void RetroImageBrowserPanel::StartProgressJob(const std::string& label, const std::shared_ptr<BrowserTaskState>& state, const std::string& dialogTitle)
 {
     m_states.push_back(state);
-    m_editor.Application().Jobs().Start(std::make_unique<RetroProgressJob>(label, state));
+    auto job = std::make_unique<RetroProgressJob>(label, state);
+    if (dialogTitle.empty())
+    {
+        m_editor.Application().Jobs().Start(std::move(job));
+        return;
+    }
+    // A long task the user started: the progress dialog locks the window until it is over (Cancel stops it).
+    GDEProgressDialogOptions options;
+    options.title = dialogTitle;
+    options.cancellable = true;
+    GDEProgressDialog::Run(m_editor.MainWindow(), m_editor.Application().Jobs(), std::move(job), options);
 }
 
 // --- answers of the workers ----------------------------------------------------------------------------------
@@ -382,7 +394,7 @@ bool RetroImageBrowserPanel::StartFileExport(const std::string& sharePath, const
     if (Refuse(destination))
         return false;
     auto state = std::make_shared<BrowserTaskState>();
-    StartProgressJob("Exporting " + name, state);
+    StartProgressJob("Exporting " + name, state, "Export File");
     Submit(ExportTask::ForFile(m_image, sharePath, destination, state));
     return true;
 }
@@ -393,7 +405,7 @@ bool RetroImageBrowserPanel::StartDirectoryExport(const std::string& sharePath, 
     if (Refuse(destinationFolder))
         return false;
     auto state = std::make_shared<BrowserTaskState>();
-    StartProgressJob("Exporting folder " + name, state);
+    StartProgressJob("Exporting folder " + name, state, "Export Folder");
     Submit(ExportTask::ForDirectory(m_image, sharePath, destinationFolder, name, state));
     return true;
 }

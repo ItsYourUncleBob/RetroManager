@@ -10,7 +10,9 @@
 
 #include "Data/Games/RetroImageSource.h"
 #include "Commands/GDECommandRegistry.h"
+#include "Application/GDEEditorApplication.h"
 #include "Dialogs/GDEFileDialog.h"
+#include "Dialogs/GDEProgressDialog.h"
 #include "GDImage.h"
 #include "Sources/SharePath.h"
 #include "Support/TestLogCapture.h"
@@ -288,6 +290,30 @@ TEST_CASE("A picture is decoded on a worker and shown, a text file shows its sta
     REQUIRE(f.WaitForPanel(panel));
 }
 
+TEST_CASE("Export Directory runs under the modal dialog and Cancel stops it; the search index stays non-modal")
+{
+    UiImportFixture f;
+    RetroImageBrowserPanel& panel = OpenBrowser(f);
+    TestFolder out("UiExportModal");
+    Select(f, panel, Reveal(f, panel, "/roms/big"));
+    REQUIRE(panel.ExportDirectoryTo(out.Path()));
+    REQUIRE(f.ui.editor->MainWindow().HasModalChild());
+    CHECK(f.ui.editor->MainWindow().ModalChild()->Title() == "Export Folder");
+    auto* dialog = dynamic_cast<GDEProgressDialog*>(f.ui.editor->MainWindow().ModalChild());
+    REQUIRE(dialog != nullptr);
+    REQUIRE(dialog->CancelButton() != nullptr);
+    dialog->CancelButton()->Click();
+    REQUIRE(f.WaitForPanel(panel));
+    CHECK_FALSE(f.ui.editor->MainWindow().HasModalChild());
+    // Either it was stopped in time or it had finished; the panel reports which, and nothing is left half written.
+    CHECK((panel.LastExport().cancelled || panel.LastExport().Succeeded()));
+
+    // Typing in the search field starts the index by itself: that must not lock the window under the user's typing.
+    panel.Search()->SetText("a");
+    CHECK_FALSE(f.ui.editor->MainWindow().HasModalChild());
+    REQUIRE(f.WaitForPanel(panel));
+}
+
 TEST_CASE("Export File writes a byte-identical file and no temporary file is left")
 {
     UiImportFixture f;
@@ -298,7 +324,11 @@ TEST_CASE("Export File writes a byte-identical file and no temporary file is lef
     Select(f, panel, rom);
     const std::filesystem::path target = out.Path() / "Exported.nes";
     REQUIRE(panel.ExportFileTo(target));
+    // The export runs under the modal progress dialog, which locks the main window until it is over.
+    CHECK(f.ui.editor->MainWindow().HasModalChild());
+    CHECK(f.ui.editor->MainWindow().ModalChild()->Title() == "Export File");
     REQUIRE(f.WaitForPanel(panel));
+    CHECK_FALSE(f.ui.editor->MainWindow().HasModalChild());
     REQUIRE(panel.LastExport().Succeeded());
     const TestShareEntry* original = f.image.Tree().Find("/roms/nes/Sample Game.nes");
     REQUIRE(original != nullptr);

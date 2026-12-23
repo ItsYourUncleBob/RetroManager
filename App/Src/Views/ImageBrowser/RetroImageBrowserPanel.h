@@ -42,6 +42,9 @@ class RetroPartitionBar;
 // A folder that has not been listed shows a "Loading..." row. An image that cannot be opened is shown as an error instead of the tree.
 // The image is only read; exports never write into a folder source of the project (see ExportDestination).
 //
+// Exports run under the modal progress dialog (the user started them and the window should not change under them); listing, previews and
+// the search index (which starts by itself when the user types) only show in the status bar and leave the window usable.
+//
 // The tasks belong to the panel's task group, so closing the panel cancels them and drops their answers.
 class RetroImageBrowserPanel : public GenericData::GDEWidget
 {
@@ -118,7 +121,8 @@ private:
     bool Refuse(const std::filesystem::path& destination);
     void Refused(const std::string& reason);
     void Submit(std::unique_ptr<GenericData::GDWorkerTask> task);
-    void StartProgressJob(const std::string& label, const std::shared_ptr<BrowserTaskState>& state);
+    // Starts the job that shows a task's progress: under a modal progress dialog with that title, or (an empty title) only in the status bar.
+    void StartProgressJob(const std::string& label, const std::shared_ptr<BrowserTaskState>& state, const std::string& dialogTitle = {});
 
     GenericData::GDEEditorApplication& m_editor;
     RetroImageBrowserOptions m_options;

@@ -3,6 +3,8 @@
 #include "Application/GDEEditorApplication.h"
 #include "Application/GDEApplication.h"
 #include "Application/GDEJobRunner.h"
+#include "Application/GDEWindow.h"
+#include "Dialogs/GDEProgressDialog.h"
 #include "Documents/GDEDocumentManager.h"
 #include "GDDocument.h"
 #include "Log.h"
@@ -56,8 +58,8 @@ bool RetroJobController::StartImport(ImportRequest request, std::string command)
     GDDocument* document = nullptr;
     if (!CanStart(document))
         return false;
-    Adopt(m_editor.Application().Jobs().Start(
-        std::make_unique<ImportJob>(m_editor.Application(), *document, m_editor.Stack(), std::move(request), RetroSystemTableService::Table(), std::move(command))));
+    Adopt(std::make_unique<ImportJob>(m_editor.Application(), *document, m_editor.Stack(), std::move(request), RetroSystemTableService::Table(),
+                                      std::move(command)));
     return true;
 }
 
@@ -66,15 +68,26 @@ bool RetroJobController::StartHash(HashGamesRequest request, std::string command
     GDDocument* document = nullptr;
     if (!CanStart(document))
         return false;
-    Adopt(m_editor.Application().Jobs().Start(
-        std::make_unique<HashGamesJob>(m_editor.Application(), *document, m_editor.Stack(), std::move(request), RetroSystemTableService::Table(), std::move(command))));
+    Adopt(std::make_unique<HashGamesJob>(m_editor.Application(), *document, m_editor.Stack(), std::move(request), RetroSystemTableService::Table(),
+                                         std::move(command)));
     return true;
 }
 
-void RetroJobController::Adopt(GDEJob* job)
+void RetroJobController::Adopt(std::unique_ptr<RetroRunnerJob> job)
 {
-    m_job = static_cast<RetroRunnerJob*>(job);
+    m_job = job.get();
+    GDEProgressDialogOptions options;
+    options.title = job->Command();
+    options.cancellable = true;
+    m_dialog = GDEProgressDialog::Run(m_editor.MainWindow(), m_editor.Application().Jobs(), std::move(job), options);
+    m_dialog->Closed.Connect(this, &RetroJobController::OnDialogClosed);
     BusyChanged.Emit();
+}
+
+void RetroJobController::OnDialogClosed(GDEDialogResult result)
+{
+    (void)result;
+    m_dialog = nullptr;
 }
 
 void RetroJobController::OnJobFinished(GDEJob* job, bool cancelled)

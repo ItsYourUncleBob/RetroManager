@@ -1,8 +1,10 @@
 #pragma once
 
+#include <memory>
 #include <string>
 
 #include "Application/GDEJob.h"
+#include "Dialogs/GDEDialog.h"
 #include "Hashing/HashGamesTypes.h"
 #include "Import/ImportRequest.h"
 #include "Signals.h"
@@ -11,6 +13,7 @@ namespace GenericData
 {
 class GDDocument;
 class GDEEditorApplication;
+class GDEProgressDialog;
 } // namespace GenericData
 
 namespace RetroManager
@@ -18,13 +21,14 @@ namespace RetroManager
 
 class RetroRunnerJob;
 
-// Starts the import and hash commands as jobs and keeps the rule that only one of them runs at a time (they all change the project in
-// one transaction at their end, and the command stack is held while that happens). The commands ask IsBusy() for their enabled state, so
-// they are disabled while a job runs; editing the project stays possible (the job works on a snapshot and checks everything again when it
-// applies its changes).
+// Starts the import and hash commands as jobs under a modal progress dialog (GDEProgressDialog: the command as its title, the phase as its
+// status, a Cancel button) and keeps the rule that only one of them runs at a time (they all change the project in one transaction at
+// their end, and the command stack is held while that happens). The dialog blocks all input to the main window, so the project cannot be
+// edited, undone, saved or closed while a job runs, and the commands are disabled (IsBusy) anyway.
 //
 // When the current document is about to close (or be replaced) the running job is cancelled and its service dropped at once, so nothing
-// holds the document or the command stack afterwards.
+// holds the document or the command stack afterwards. With the dialog open this can only be done in code (the menus, the shortcuts and the
+// window's close button are blocked), but the safety stays: the document manager's API can still be called by code.
 class RetroJobController : public GenericData::SignalReceiver
 {
 public:
@@ -37,6 +41,8 @@ public:
     bool IsBusy() const { return m_job != nullptr; }
     // The running job, or null.
     RetroRunnerJob* Job() const { return m_job; }
+    // The progress dialog of the running job, or null.
+    GenericData::GDEProgressDialog* Dialog() const { return m_dialog; }
 
     // Starts the command on the current document; false (with a logged reason) when a job runs, no project is open or the system table is
     // missing. `command` is the label of the job ("Import Data").
@@ -48,12 +54,15 @@ public:
 
 private:
     bool CanStart(GenericData::GDDocument*& document) const;
-    void Adopt(GenericData::GDEJob* job);
+    // Starts the job under the progress dialog.
+    void Adopt(std::unique_ptr<RetroRunnerJob> job);
     void OnJobFinished(GenericData::GDEJob* job, bool cancelled);
+    void OnDialogClosed(GenericData::GDEDialogResult result);
     void OnDocumentClosing(GenericData::GDDocument& document);
 
     GenericData::GDEEditorApplication& m_editor;
     RetroRunnerJob* m_job = nullptr;
+    GenericData::GDEProgressDialog* m_dialog = nullptr;
 };
 
 } // namespace RetroManager

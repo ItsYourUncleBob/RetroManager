@@ -7,6 +7,9 @@
 #include <filesystem>
 
 #include "Application/GDEWindow.h"
+#include "Dialogs/GDEProgressDialog.h"
+#include "Widgets/GDELabel.h"
+#include "Widgets/GDEProgressBar.h"
 #include "Data/Games/RetroImageSource.h"
 #include "UiImportFixture.h"
 #include "Views/ImageBrowser/RetroImageBrowserHost.h"
@@ -18,7 +21,7 @@ using namespace RetroManager;
 using namespace RetroManagerTests;
 
 // Screenshots for a visual check by a person. The cases do nothing unless RETRO_SHOT_DIR names a folder; they then write
-// browser.bmp and imported.bmp there (made-up project, miniature image, temporary folders only).
+// browser.bmp, imported.bmp and progress.bmp there (made-up project, miniature image, temporary folders only).
 namespace
 {
 
@@ -85,4 +88,22 @@ TEST_CASE("[screenshot] the project after an import" * doctest::skip(ShotFolder(
     f.ui.Select("Games/Systems/snes/Folder Quest");
     Frames(f);
     REQUIRE(f.ui.editor->MainWindow().SaveScreenshot(ShotFolder() / "imported.bmp").has_value());
+}
+
+TEST_CASE("[screenshot] the progress dialog of an import" * doctest::skip(ShotFolder().empty()))
+{
+    UiImportFixture f;
+    f.ui.editor->MainWindow().SetLogicalSize({1500.0f, 900.0f});
+    f.ui.editor->Selection().Clear();
+    f.extensions->Services().ImportData();
+    GDEProgressDialog* dialog = f.extensions->Services().Jobs().Dialog();
+    REQUIRE(dialog != nullptr);
+    // The real dialog of a real import, held at a fixed point: the import has not had its first turn yet, so the dialog's widgets are set to
+    // what a phase in the middle of the run shows, and the bar is a determinate one (an indeterminate band would depend on the time).
+    dialog->Bar()->SetAnimated(false);
+    dialog->Bar()->SetProgress(0.4f);
+    dialog->StatusLabel()->SetText("Reading snes in Share Folder");
+    dialog->LayoutNow();
+    REQUIRE(dialog->SaveScreenshot(ShotFolder() / "progress.bmp").has_value());
+    REQUIRE(f.WaitForJobs());
 }

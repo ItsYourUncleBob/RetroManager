@@ -8,8 +8,8 @@
 namespace RetroManager
 {
 
-// The common part of the jobs that show an asynchronous service (ImportRunner, HashGamesRunner) in the status bar: the label (the command
-// and what it is doing), the progress, cancel, and the end of the job when the service has finished. The service does its own work on
+// The common part of the jobs that show an asynchronous service (ImportRunner, HashGamesRunner) under the progress dialog: the label (what
+// the command is doing), the progress, cancel, and the end of the job when the service has finished. The service does its own work on
 // the worker pool and the main thread queue; the job only starts it, follows it and ends with it.
 //
 // Main thread only. The derived class owns the runner and creates it in StartRunner (so the project is snapshotted when the job really
@@ -22,7 +22,8 @@ public:
 
     // The first call starts the service; Waiting until it has finished, then Done.
     GenericData::GDEJobStep Step(std::chrono::milliseconds budget) override;
-    // "Import Data" while it starts, then "Import Data: Reading snes in Share Folder".
+    // The command ("Import Data") while it starts, then the phase ("Reading snes in Share Folder"): the dialog shows the command as its
+    // title and this as its status.
     std::string Label() const override;
     // Done / total of the current phase; below 0 when unknown.
     float Progress() const override;
