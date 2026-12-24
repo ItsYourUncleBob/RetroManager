@@ -60,6 +60,11 @@ the error in the panel and in the log.
   content it points at. Links to folders, broken links, special files and names that Windows cannot hold are skipped and listed.
 - The destination of an export may not lie inside the root of a folder source of the project. An image is never written.
 
+## Use on real data
+
+The user browsed a real 256 GB Batocera image on 2026-12-24; the panel responded in under a second. Export from a real image has not
+been reported yet.
+
 ## Tests
 
 `App/Tests/BrowserTests.cpp` (core), `App/Tests/Ui/RetroServiceCommandsTests.cpp`, `App/Tests/Ui/RetroImageBrowserTests.cpp`. All data

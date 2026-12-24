@@ -83,6 +83,13 @@ too; the search index stays a status-bar job. Tests, a `progress.png` screenshot
 - [x] Step 7 - modal progress dialog for import and hash (library `GDEProgressDialog`; `RetroJobController`, exports; tests; docs; Debug and Release `Tools\Build.ps1 -Test`, headless check)
 - [ ] Exit: `Tools\Build.ps1 -Preset Win64-Debug -Test` passes here and in the library; the user has imported from an image and a folder
 
+## User trial
+
+- 2026-12-24: the user browsed a real 256 GB Batocera image in the image browser and it responded in under a second ("significantly
+  faster than what we had in the old version"). This is the first time the GPT and ext4 readers read an image that our own test
+  writer did not make; until then that was unverified (see "Test image validation" below).
+- Not yet reported by the user: import from the image and from a folder, Export File and Export Directory, Compute Hashes.
+
 ## Notes / Open questions
 
 Asked of the user on 2026-12-22, with the answers given the same day:
