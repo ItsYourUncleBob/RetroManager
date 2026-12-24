@@ -472,6 +472,8 @@ TEST_CASE("The apply step skips what changed after the snapshot instead of faili
     TestListEntry vanishingEntry = Entry("Vanishing.sfc", "Vanishing");
     vanishingEntry.developer = "y";
     TestImportProject::WriteGameList(project.FilesRoot() / "share", "snes", {quest, Entry("Fresh.sfc", "Fresh Game"), vanishingEntry});
+    // The folder is scanned beside its list, so Other.sfc has to be gone too.
+    std::filesystem::remove(project.FilesRoot() / "share" / "roms" / "snes" / "Other.sfc");
 
     ImportRequest request = project.Request(ImportCommandKind::ImportData);
     ImportSnapshot snapshot = *ImportSnapshotBuilder::Build(project.Document(), request, project.Table());

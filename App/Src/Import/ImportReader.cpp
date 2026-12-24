@@ -5,6 +5,7 @@
 
 #include "GameLists/GameListReader.h"
 #include "Import/ImportMediaResolver.h"
+#include "Import/ImportScanMerge.h"
 #include "Import/RomScanner.h"
 #include "Import/SystemFolderMap.h"
 
@@ -57,7 +58,8 @@ ImportListRead ImportReader::ReadList(const ImportSnapshot& snapshot, const Impo
     const std::string directory = folders.DirectoryFor(*source, system.folderName);
     const std::string listPath = directory + "/gamelist.xml";
 
-    if (source->IsFile(listPath))
+    const bool hasList = source->IsFile(listPath);
+    if (hasList)
     {
         std::expected<GameListResult, GenericData::Error> list = GameListReader::Load(*source, listPath);
         if (!list)
@@ -73,37 +75,42 @@ ImportListRead ImportReader::ReadList(const ImportSnapshot& snapshot, const Impo
         for (const GameListProblem& problem : list->problems)
             AddProblem(read, info, system, std::format("game list entry {} ({}): {}", problem.entryIndex + 1, problem.romPath, problem.message));
     }
-    else if (SuppliesEntries(snapshot, info))
+    // A source that supplies ROMs is scanned whether or not it has a list: a list (a stock one names a single game) says what it knows,
+    // and every other ROM file of the folder is a game too. A source read for metadata only is never scanned.
+    if (SuppliesEntries(snapshot, info))
     {
         if (system.info.extensions.empty())
         {
-            if (source->IsDirectory(directory))
+            if (!hasList && source->IsDirectory(directory))
                 AddProblem(read, info, system, "the system is not in the system table (or has no ROM extensions), so its folder is not scanned");
-            return read;
+            if (!hasList)
+                return read;
         }
-        RomScanOptions options;
-        options.scanWhenGameListExists = false;
-        std::expected<RomScanResult, GenericData::Error> scan = RomScanner::Scan(*source, system.info, folders, options, cancel);
-        if (!scan)
+        else
         {
-            AddProblem(read, info, system, std::format("the folder cannot be scanned: {}", scan.error().ToString()));
-            return read;
+            RomScanOptions options;
+            options.scanWhenGameListExists = true;
+            std::expected<RomScanResult, GenericData::Error> scan = RomScanner::Scan(*source, system.info, folders, options, cancel);
+            if (!scan)
+            {
+                // With a list the entries are still good; without one there is nothing to import.
+                AddProblem(read, info, system, std::format("the folder cannot be scanned: {}", scan.error().ToString()));
+                if (!hasList)
+                    return read;
+            }
+            else
+            {
+                read.found = read.found || scan->directoryExists;
+                read.scanned = true;
+                const std::size_t added = ImportScanMerge::AddUncovered(read, *scan);
+                if (hasList)
+                    read.scannedExtra = added;
+                for (const std::string& warning : scan->warnings)
+                    AddProblem(read, info, system, warning);
+            }
         }
-        read.found = scan->directoryExists;
-        read.scanned = true;
-        read.entries.reserve(scan->roms.size());
-        for (const RomCandidate& rom : scan->roms)
-        {
-            ImportEntry item;
-            item.fromScan = true;
-            item.entry.romPath = "./" + rom.relativePath;
-            item.entry.name = rom.defaultName;
-            read.entries.push_back(std::move(item));
-        }
-        for (const std::string& warning : scan->warnings)
-            AddProblem(read, info, system, warning);
     }
-    else
+    if (!hasList && !read.scanned)
         return read;
 
     // Media of a metadata source that has no search pattern: the paths its entries record.
@@ -113,6 +120,8 @@ ImportListRead ImportReader::ReadList(const ImportSnapshot& snapshot, const Impo
         std::size_t counter = 0;
         for (const ImportEntry& item : read.entries)
         {
+            if (item.fromScan)
+                continue;
             if (cancel != nullptr && (++counter % 256) == 0 && cancel->load())
                 break;
             if (wantedRomPaths != nullptr && !wantedRomPaths->contains(item.entry.romPath))

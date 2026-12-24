@@ -411,6 +411,8 @@ TEST_CASE("Prune Missing Games asks first and excludes the games no list has")
     entry.name = "Folder Quest";
     entries.push_back(entry);
     TestImportProject::WriteGameList(f.project.FilesRoot() / "share", "snes", entries);
+    // The folder is scanned beside its list, so the game has to be gone from the folder too.
+    std::filesystem::remove(f.project.FilesRoot() / "share" / "roms" / "snes" / "Other Game.sfc");
 
     RetroServiceCommands& services = f.extensions->Services();
     f.ui.Select("Games/Systems/snes");

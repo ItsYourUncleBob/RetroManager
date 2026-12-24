@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -30,6 +31,8 @@ struct ImportListRead
     bool found = false;
     bool hasGameList = false;
     bool scanned = false;
+    // With a game list: how many entries were added because the folder scan found ROMs the list does not cover.
+    std::size_t scannedExtra = 0;
     std::vector<ImportEntry> entries;
     // Media by ROM path (as written in the entry), for the metadata sources; only paths with at least one file are in it.
     std::unordered_map<std::string, std::vector<ImportMediaFile>> media;

@@ -320,6 +320,9 @@ void SystemPlanner::RunImport()
         if (!list.attempted || !list.opened || !list.found)
             continue;
         visited = true;
+        if (list.scannedExtra != 0)
+            m_plan.notes.push_back(std::format("{} / {}: {} ROM(s) from the game list, {} more found by scanning the folder", m_system.folderName, source.name,
+                                               list.entries.size() - list.scannedExtra, list.scannedExtra));
         for (const ImportEntry& item : list.entries)
         {
             const GameListEntry& entry = item.entry;

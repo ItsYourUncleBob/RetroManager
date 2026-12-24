@@ -68,20 +68,25 @@ T* FindChild(const GDItem& parent)
     return nullptr;
 }
 
-// A gamelist.xml with games of one system, every game with a description, metadata, an image and a video.
-void WriteSystem(const std::filesystem::path& root, const std::string& system, int games)
+// A gamelist.xml with games of one system, every game with a description, metadata, an image and a video, and the ROM file of every game
+// (with an extension of the system, so that the folder scan accepts it). A tenth more ROM files than the list names are there as well: the
+// import scans the folder beside the list and adds those.
+void WriteSystem(const std::filesystem::path& root, const std::string& system, const std::string& extension, int games)
 {
     const std::filesystem::path folder = root / "roms" / system;
     std::filesystem::create_directories(folder / "media" / "images");
     std::string xml = "<?xml version=\"1.0\"?>\n<gameList>\n";
     for (int i = 0; i < games; ++i)
     {
-        xml += std::format("  <game id=\"{0}\"><path>./Game {0}.sfc</path><name>Made-up Game {0}</name><desc>Invented text for game {0}, about as long as a short real description would be.</desc>"
+        xml += std::format("  <game id=\"{0}\"><path>./Game {0}{1}</path><name>Made-up Game {0}</name><desc>Invented text for game {0}, about as long as a short real description would be.</desc>"
                            "<rating>0.5</rating><releasedate>19930101T000000</releasedate><developer>Made Up Works</developer><publisher>Invented Games</publisher><genre>Adventure</genre>"
                            "<image>./media/images/Game {0}.png</image><video>./media/videos/Game {0}.mp4</video></game>\n",
-                           i + 1);
+                           i + 1, extension);
         std::ofstream(folder / "media" / "images" / std::format("Game {}.png", i + 1)).put('x');
+        std::ofstream(folder / std::format("Game {}{}", i + 1, extension)).put('x');
     }
+    for (int i = 0; i < games / 10; ++i)
+        std::ofstream(folder / std::format("Unlisted {}{}", i + 1, extension)).put('x');
     xml += "</gameList>\n";
     std::ofstream(folder / "gamelist.xml", std::ios::binary) << xml;
 }
@@ -176,8 +181,9 @@ int ImportPhase(int games, int systems, bool heapInRun)
     const int perSystem = games / systems;
     for (int s = 0; s < systems; ++s)
     {
-        const std::string id = table->Systems()[static_cast<std::size_t>(s) % table->Systems().size()].id;
-        WriteSystem(share, id, perSystem);
+        const RetroSystemInfo& info = table->Systems()[static_cast<std::size_t>(s) % table->Systems().size()];
+        const std::string& id = info.id;
+        WriteSystem(share, id, info.extensions.empty() ? std::string(".sfc") : info.extensions.front(), perSystem);
         auto system = GDRegistry::Instance().Create<RetroSystem>(CreateMode::New);
         system->SetName(id);
         system->SetSystem(id);

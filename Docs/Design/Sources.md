@@ -40,7 +40,9 @@ file, or from text. The result is a `GameListResult`: a `GameList` (platform, ga
 
 ## Folder scan
 
-`RomScanner::Scan` lists the candidate ROMs of a system in a source that has no game list for it (or when asked anyway).
+`RomScanner::Scan` lists the candidate ROMs of a system in a source. The import scans every ROM source, with or without a game list,
+and adds the ROMs the list does not cover (`Import.md`, "ROMs the list does not mention"); `scanWhenGameListExists = false` stops the
+scan at a list and remains for callers that want only that.
 
 - Where: `SystemFolderMap::DirectoryFor` (today the folder is named by the system id; the one place to change when other folder
   names must map to systems).

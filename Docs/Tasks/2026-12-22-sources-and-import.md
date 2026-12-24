@@ -33,7 +33,7 @@ Port from Qt types to `std`, reading only:
 ### Step 3 - Game lists, folder scan and hashing (`App/Src/GameLists`, `App/Src/Import`, `App/Src/Hashing`)
 
 - `GameListReader` (from the old reader) on the library's XML wrapper; reads through the source interface, so it works for images and folders.
-- Plain-folder scan: a folder source without a `gamelist.xml` for a system is scanned by that system's extensions from the system table.
+- Plain-folder scan: a ROM source folder is scanned (with or without a `gamelist.xml`, 2026-12-24; before that only without one) by that system's extensions from the system table.
   Layouts `<root>/roms/<system>` and `<root>/<system>`; how other folder names map to systems is an open question below.
 - Hashing: CRC32, MD5 and SHA1 of the file, or of the single entry of a zip with one entry; arcade systems are identified by set name and
   are not hashed. Runs on the worker pool with progress and cancel.
@@ -88,7 +88,14 @@ too; the search index stays a status-bar job. Tests, a `progress.png` screenshot
 - 2026-12-24: the user browsed a real 256 GB Batocera image in the image browser and it responded in under a second ("significantly
   faster than what we had in the old version"). This is the first time the GPT and ext4 readers read an image that our own test
   writer did not make; until then that was unverified (see "Test image validation" below).
-- Not yet reported by the user: import from the image and from a folder, Export File and Export Directory, Compute Hashes.
+- 2026-12-24: Import Data worked for the folder source but took exactly one game per system from the disk image, whose `/roms/snes`
+  holds 3,764 files. The image's game lists are stock, unscraped lists with one entry each, and the reader scanned a folder only when
+  there was no `gamelist.xml`, so every ROM the list did not mention was invisible. Fixed (branch `stage3-import-fix`, awaiting the
+  user's check on the real image): a ROM source is scanned beside its list and uncovered ROMs are added as scanned entries; the
+  summary notes "N ROM(s) from the game list, M more found by scanning the folder". Rules in `Docs/Design/Import.md`.
+  Perf (Release, `--phase import --games 50000 --systems 25`, now with a ROM file per listed game and 10 % unlisted ones): read 0.25 s
+  to 0.59 s, first import 1.23 s to 1.65 s (5,000 more games created), repeat import 0.37 s to 0.72 s.
+- Not yet reported by the user (import from the image once the fix is checked, Prune on that image, Export File and Export Directory, Compute Hashes).
 
 ## Notes / Open questions
 
@@ -179,7 +186,7 @@ Design: `Docs/Design/Sources.md`. Folders: `App/Src/GameLists` (reader), `App/Sr
 
 Design and rules: `Docs/Design/Import.md`. Code: `App/Src/Import` (snapshot, read, plan, apply, runner, service), `App/Src/Hashing/HashGames*`.
 
-- Phases: snapshot on the main thread (`ImportSnapshotBuilder`), reading on `GDWorkerPool` workers (`ImportReader`: game list or
+- Phases: snapshot on the main thread (`ImportSnapshotBuilder`), reading on `GDWorkerPool` workers (`ImportReader`: game list and
   `RomScanner`, media as I/O), a pure `ImportPlanner::Plan` (creates, updates old to new, excludes, reasons), then `ImportApplier` on the
   main thread in ONE `GDTransaction` in slices of 100 ms (one undo step; an applier that is destroyed before Commit undoes itself).
   `ImportService::Run` is the synchronous core, `ImportRunner` the async one (progress signal, `Cancel`, result with `SummaryText()`).
