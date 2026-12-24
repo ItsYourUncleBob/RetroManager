@@ -66,6 +66,7 @@ is made to keep them in step with their origins.
 | D19 | Batocera, Knulli, RetroBat and Recalbox destinations share one layout (`roms/<system>/`, `gamelist.xml`, `media/<tag>/`): the user deploys the same output to all of them unchanged. Knulli and Recalbox are unverified by this project | decided (Q19) |
 | D20 | Top-game lists stay outside the repository (`D:\RetroManager\TopGameLists` on the development machine); the folder is an application setting | decided (Q18) |
 | D21 | Stage order as proposed; device exports are not run until scraped media is part of export (stage 9) | decided (Q21) |
+| D22 | Games are also identified offline from DAT files (No-Intro / Redump style XML: CRC, MD5, SHA1 and size to a canonical name). The user supplies their own DAT files; none is ever added to the repository. Done as the first step of stage 6, matching against the hashes that Compute Hashes stores | decided by the user, 2026-12-24 |
 | D14 | A project is a folder. Each system's games and each system's scraped data are stored in their own files | decided here (section 5.5) |
 | D15 | Names: library keeps the `GD` / `GDE` / `DD` prefixes; RetroManager classes use the names in section 5 without a prefix, in the folder layout of section 3.2 | decided here |
 
@@ -511,6 +512,9 @@ project exported to a second destination. Checked by looking at the folder struc
 
 Goal: scrape all configured images for the project's games using the existing cache.
 
+0. DAT identification (D22), before any scraping: read the user's DAT files (XML through the library's reader), index them by CRC,
+   MD5, SHA1 and size, match the hashes stored on the games, fill the game name and mark known good dumps. The user chooses which
+   DAT folder or file belongs to which system. No DAT file is bundled.
 1. Library: HTTP additions (7.1).
 2. Qt binary stream reader / writer (the `QDataStream` subset in survey 4.2) and the three stores:
    `MediaCacheStore`, `ScreenScraperCacheStore`, LaunchBox index. A command-line tool `CacheDump` that prints a
