@@ -7,6 +7,7 @@
 //                                                  memory after each phase (--heap-in-run walks the heaps inside the first import too: that run's times are not valid)
 //   RetroManagerSourcesPerf --phase identify [--games N] [--systems N] [--files N] [--entries N]  Identify Games of N generated games (default 50000 in 25) against N generated DAT files
 //                                                  (default 300 files, 1,000,000 entries in all); times, longest main-thread stall, memory, undo, repeat
+//   RetroManagerSourcesPerf --phase bulk [--games N] [--systems N]    every bulk curation command on N generated games (default 50000 in 25 systems): plan, apply (longest slice), undo, redo, repeat
 //   RetroManagerSourcesPerf --phase filter [--games N] [--systems N] [--files LINES]  Filter By List File of N generated games (default 50000 in 25 systems, one system at a time) by a list of LINES lines each (default 500); plan time, longest main-thread stall, undo, repeat
 //   RetroManagerSourcesPerf --phase dat-dom|dat-stream [--mb N]  read a generated MAME-style XML DAT of N MB (default 250) with the library's XmlDocument or the streaming reader
 // Output: plain lines "name: value unit". Generated files live in a temporary folder that is removed again.
@@ -27,6 +28,7 @@
 #include "Hashing/RomIndex.h"
 #include "Import/RomScanner.h"
 #include "Data/RetroDescriptionWidgets.h"
+#include "Perf/BulkPerf.h"
 #include "Perf/FilterPerf.h"
 #include "Perf/IdentifyPerf.h"
 #include "Perf/ImportPerf.h"
@@ -249,6 +251,8 @@ int main(int argc, char** argv)
             return IdentifyPhase(games == 20000 ? 50000 : games, systems, files == 5000 ? 300 : files, entries);
         if (phase == "filter")
             return FilterPhase(games == 20000 ? 50000 : games, systems, files == 5000 ? 500 : files);
+        if (phase == "bulk")
+            return BulkPhase(games == 20000 ? 50000 : games, systems);
         if (phase == "dat-dom" || phase == "dat-stream")
             return DatXmlPhase(megabytes == 384 ? 250 : megabytes, phase == "dat-dom");
     }
@@ -257,6 +261,6 @@ int main(int argc, char** argv)
         std::fprintf(stderr, "error: %s\n", exception.what());
         return 1;
     }
-    std::fprintf(stderr, "usage: RetroManagerSourcesPerf --phase gamelist|throughput|batch|import|identify|filter|dat-dom|dat-stream [--games N] [--mb N] [--files N] [--systems N] [--heap-in-run 1] [--entries N]\n");
+    std::fprintf(stderr, "usage: RetroManagerSourcesPerf --phase gamelist|throughput|batch|import|identify|filter|bulk|dat-dom|dat-stream [--games N] [--mb N] [--files N] [--systems N] [--heap-in-run 1] [--entries N]\n");
     return 2;
 }

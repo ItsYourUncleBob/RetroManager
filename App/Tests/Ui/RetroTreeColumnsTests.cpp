@@ -200,6 +200,28 @@ TEST_CASE("Hide Excluded is in the Collection menu and its state is kept in the 
     CHECK(w.tree->HidesInactive());
 }
 
+TEST_CASE("Hide Excluded keeps the other keys of its settings section")
+{
+    TreeWorld w;
+    RetroEditorExtensions& extensions = RetroEditorExtensions::Install(*w.f.editor);
+    (void)extensions;
+    w.f.editor->Settings().SetSection(std::string(RetroEditorExtensions::SettingsSection),
+                                      JsonValue::Object({{"somethingElse", JsonValue::String("kept")}, {"hideExcluded", JsonValue::Bool(false)}}));
+    w.HideCommand().Execute();
+    const JsonValue* stored = w.f.editor->Settings().FindSection(RetroEditorExtensions::SettingsSection);
+    REQUIRE(stored != nullptr);
+    REQUIRE(stored->Find("somethingElse") != nullptr);
+    CHECK(stored->Find("somethingElse")->AsString() == "kept");
+    REQUIRE(stored->Find("hideExcluded") != nullptr);
+    CHECK(stored->Find("hideExcluded")->AsBool());
+    w.HideCommand().Execute();
+    stored = w.f.editor->Settings().FindSection(RetroEditorExtensions::SettingsSection);
+    REQUIRE(stored != nullptr);
+    CHECK(stored->Find("somethingElse") != nullptr);
+    CHECK_FALSE(stored->Find("hideExcluded")->AsBool());
+    CHECK(stored->Members().size() == 2);
+}
+
 TEST_CASE("The property header names the real class")
 {
     UiFixture f;

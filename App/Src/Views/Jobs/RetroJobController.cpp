@@ -9,6 +9,7 @@
 #include "GDDocument.h"
 #include "Log.h"
 #include "Systems/RetroSystemTableService.h"
+#include "Views/Jobs/BulkJob.h"
 #include "Views/Jobs/HashGamesJob.h"
 #include "Views/Jobs/IdentifyGamesJob.h"
 #include "Views/Jobs/ImportJob.h"
@@ -97,6 +98,15 @@ bool RetroJobController::StartListFilter(ListFilterRequest request, std::string 
     return true;
 }
 
+bool RetroJobController::StartBulk(BulkPlan plan, std::string command)
+{
+    GDDocument* document = nullptr;
+    if (!CanStart(document))
+        return false;
+    Adopt(std::make_unique<BulkJob>(m_editor.Application(), *document, m_editor.Stack(), std::move(plan), std::move(command)));
+    return true;
+}
+
 void RetroJobController::Adopt(std::unique_ptr<RetroRunnerJob> job)
 {
     m_job = job.get();
@@ -124,6 +134,8 @@ void RetroJobController::OnJobFinished(GDEJob* job, bool cancelled)
         {
             if (const auto* filter = dynamic_cast<const ListFilterJob*>(job))
                 ListFilterFinished.Emit(filter->Result());
+            else if (const auto* bulk = dynamic_cast<const BulkJob*>(job))
+                BulkFinished.Emit(bulk->Result());
         }
     }
 }

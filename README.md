@@ -68,9 +68,16 @@ files (No-Intro, Redump, MAME; or a libretro-database folder), found by those ha
 folder in `LibretroDatabasePath` of the Games Config first. It sets `IdentifiedName`, `IdentifiedBy` and `DumpStatus`, and replaces a name that is still the file
 name; nothing is bundled and nothing goes online (`Docs/Design/Identification.md`). `Collection > Filter By List File...` (or the context menu of a system) keeps the games that a list of top games names, in the list's order (one title per
 line, `#` comments, `:` between aliases): the others are excluded, `OurRanking` is set, and a dialog shows the unmatched entries and the matches that
-scored low. Set the folder of your lists in `Edit > Options` (page Retro Manager, `TopListsFolder`); one Undo takes the filter back
+scored low. Set the folder of your lists in `Tools > Options...` (page Retro Manager, `TopListsFolder`); one `Edit > Undo` takes the filter back
 (`Docs/Design/Curation.md`). `Collection > Browse Image...` (or right-click an image source) opens the
 image: partitions, files, search, preview, and Export File... / Export Directory... to a folder outside the project's folder sources.
+
+Curating: select systems (or games, or the `Systems` item) in the project tree, then `Collection > Curation`: Include All, Exclude All, Exclude Low Rated,
+Order Alphabetically, Order By Ranking, Clear / Copy Favorites and Clear / Copy Kid Games (the first five are in the context menu of a system too). They need a
+selection, each is one `Edit > Undo` step, and each writes a line per system to the Output panel ("snes: 412 excluded, 316 kept"). Exclude Low Rated reads its
+threshold, keep list of companies and the unrated switch from `Tools > Options...` (page Retro Manager). The **Games** tab next to Table, History and Output lists the
+games of the selected system with the columns Name, Included, Ranking, Rating, Dump, Region and ROM: click a header to sort (the project is not changed), and
+Space, Return on the Included cell or the context menu toggles Included on the selected rows (`Docs/Design/Curation.md`).
 A small made-up project for trying things out is in `App/Tests/Data/SmallProject` (`Small.rmproj`). The tests compare
 that folder byte for byte, and saving writes into the folder that is open, so never save into it: copy it somewhere
 else first. A project that names real images or ROM folders belongs outside the repository, or in `LocalTestData/`,

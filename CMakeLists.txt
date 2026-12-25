@@ -163,6 +163,7 @@ endif()
 add_executable(RetroManagerSourcesPerf
     App/Tests/Perf/SourcesPerfMain.cpp
     App/Tests/Perf/IdentifyPerf.cpp
+    App/Tests/Perf/BulkPerf.cpp
     App/Tests/Perf/FilterPerf.cpp
     App/Tests/Perf/ImportPerf.cpp
     App/Tests/Perf/PerfProcess.cpp

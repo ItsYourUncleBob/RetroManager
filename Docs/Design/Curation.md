@@ -1,8 +1,8 @@
-# Curation: game names and Filter By List File
+# Curation: game names, Filter By List File, bulk commands and the games table
 
 Code: `App/Src/GameNames` (title matching and the LaunchBox name index) and `App/Src/Curation` (list files and the filter), both UI-free in
 `RetroManagerCore`; the command, job, dialogs and the option are in `App/Src/Views` (`RetroServiceCommands`, `Jobs/ListFilterJob`,
-`RetroListFilterResultDialog`, `RetroOptions`). Tests: `GameTitleMatcherTests`, `LaunchBoxIndexTests`, `ListFileReaderTests`,
+`RetroListFilterResultDialog`, `RetroOptions`); the bulk commands and the games table are described at the end of this document. Tests: `GameTitleMatcherTests`, `LaunchBoxIndexTests`, `ListFileReaderTests`,
 `ListFilterPlannerTests`, `ListFilterServiceTests`, `Ui/RetroFilterByListFileTests`; measurement:
 `RetroManagerSourcesPerf --phase filter`; optional real-data test in `RealProjectTests.cpp`. Plan decisions D20, D22 to D24.
 
@@ -100,3 +100,137 @@ Real collection (snes and nes, in-memory trial, counts only): see the task docum
 - A result dialog instead of a log line; unmatched and low-confidence entries are listed.
 - Duplicate list lines are dropped; region choice for variants; aliases are trimmed.
 - No binary index cache; the index is built from the XML in 4.4 s and kept for the session.
+
+
+# Bulk commands (stage 4, step 4)
+
+Code: `App/Src/Curation/Bulk*` and `ReorderChildrenCommand` (UI-free, in `RetroManagerCore`); `Views/RetroBulkCommands`, `Views/Jobs/BulkJob`,
+`RetroOptions` (the user interface). Tests: `BulkCommandTests`, `Ui/RetroBulkCommandsTests`; measurement: `RetroManagerSourcesPerf --phase bulk` and the
+`[perf]` case of `Ui/RetroGamesTablePerfTests` (environment `RETRO_PERF`).
+
+## What they do (ported from `BatoceraManager.cpp`)
+
+Pipeline as for the filter: `BulkPlanner` reads the document once and plans (only the games that change, so a repeat plans nothing and adds no undo
+step); `BulkApplier` applies it on the main thread through the document's commands inside ONE `GDTransaction` (`GDSetPropertyCommand` per changed game,
+one `ReorderChildrenCommand` per reordered system), in slices; `BulkRunner` posts the slices on the main-thread queue (the job's engine), `BulkService`
+runs it in one call (tests, small plans). A game or system that is gone when the plan is applied is skipped with a note.
+
+| Command | Old tool (what it did) | Here |
+|---|---|---|
+| Include All / Exclude All | `IsIncluded` of the games below the selected items; the system's own `IsIncluded` untouched; used a macro | The same, undoable. A selected game works on that game alone; a selected container (`Systems`) takes the systems below it. |
+| Exclude Low Rated ("Delete Low Ranked") | `Rating < 0.4` and no company of a fixed list (`Nintendo, Sega, Namco, Capcom, Atari, SNK, Taito, Data East`) as a case-insensitive **substring** of developer or publisher; **a game with Rating 0 (unrated) is excluded** (0 < 0.4) | The same rule; the threshold and the list are options (below). **Difference: an unrated game (Rating 0) is kept** unless the option `ExcludeUnrated` is on. Only games that are included are looked at. Empty entries in the keep list match nothing. |
+| Order Alphabetically | Case-insensitive compare of the names (Qt), ties by the exact text; the order written without undo | Names lower-cased with the library's `ToLowerUnicode`, compared by code unit; ties by the exact text ("Apple" before "apple"). Children that are not games keep their places. Undoable. The matcher's normalised key is not used: the old tool did not. |
+| Order By Ranking | `OurRanking` ascending, `-1` after the ranked ones, ties alphabetical; **nothing is done (and a warning logged) when no game of the system is ranked** | The same, undoable; the "no game has a ranking" line is in the system's summary line. |
+| Clear Favorites / Clear Kid Games | `MakeFavorite` / `MakeKidGame` off for the selected games (the device's `IsFavorite` / `IsKidGame` untouched); the favourites commands without undo, the kid-game ones in one macro | The same, undoable (one step). |
+| Copy Favorites / Copy Kid Games | `MakeFavorite = IsFavorite`, `MakeKidGame = IsKidGame` for **every** selected game, in both directions: a game that is not a favourite on the device **loses** its `MakeFavorite` | The same. |
+| Update Counts | Recomputed the included counts by hand | **Not needed**: the counts are live (`RetroIncludedGamesCache` forgets its number on every `IsIncluded` change, addition and removal, and every command, undo and redo goes through the document; tested after each command and after undo and redo). |
+
+**Where they act.** The old tool acted on the tree selection and so do these; every one of them needs a selection (nothing is done to "everything" by
+accident). Scope: the games of the selected systems, the selected games themselves (property commands; the two ordering commands take the systems of the
+selected games), the systems below a selected container such as `Systems`. A game named together with its whole system counts once. A selection of anything
+else (the Games Config, an empty selection) disables the commands. They are also disabled while a job runs or no project is open.
+
+**Menus.** Collection menu > **Curation** submenu holds all nine; the context menu of a system has Include All, Exclude All, Exclude Low Rated, Order
+Alphabetically and Order By Ranking (the library's context entries are offered for one selected item, and a submenu is not possible there). No default chords.
+A one-line summary per system goes to the Output panel ("snes: 412 excluded, 316 kept"; "snes: 2 included, 1 already included"; "snes: 2 cleared, 1 not set";
+"snes: 2 changed, 1 already equal"; "snes: 5000 games ordered" or "already in order"), then a total ("Exclude All: 412 of 728 games changed"), which is also the
+status bar message. Systems beyond 40 lines are counted ("... and N more systems"). A keep-list company that spared a low-rated game is counted in the line.
+
+**Options** (page "Retro Manager" of `Tools > Options...`, `RetroOptions`, kept in the user settings): `LowRatedBelow` (0.4), `KeepCompanies` (list; default the old
+list), `ExcludeUnrated` (off). `BulkOptions` is the copy the planner takes, so the core has no editor dependency. A stored empty list stays empty (tested).
+
+## Reordering 5,000 games: the library's move command is too expensive, so there is `ReorderChildrenCommand`
+
+`GDMoveCommand` snapshots the `ChildOrderVal` of **all** siblings at every move (`GDChildOrderSnapshot::Capture`), so ordering n games with it is n snapshots of n
+entries (quadratic) and one `ChildrenReordered` per move, each rebuilding the tree's child list and resetting it. Measured (`--phase bulk --games 5000 --systems 1`, a 5,000-game system put in
+reverse name order with one `GDMoveCommand` per game in one transaction, no editor attached): 4,996 moves, **1.10 s, peak working set 25 MB to 428 MB**, undo 0.74 s; `ReorderChildrenCommand` does
+the same in 7 ms with no growth, and with an editor attached the tree would rebuild its child list and reset 5,000 times on top.
+`ReorderChildrenCommand` (RetroManager, a `GDCommand`) writes each child's `ChildOrderVal` once through `SetProperty` (so the change signals and dirty marks are the
+normal ones), sorts the children (`SortChildrenByOrder`), sets the children-changed flag and emits `ChildrenReordered` once; Undo restores the recorded orders
+(one snapshot, 5,000 entries) and sorts again. It reaches into the library through public API only. **Library hook that would replace it:** a
+`GDReorderChildrenCommand(parent, newOrder)` in GenericDataEditor, or `GDItem::SetChildOrder(const std::vector<GDItem*>&)`.
+
+## Measurements
+
+Release, AMD Ryzen Threadripper 3970X, made-up data (`RetroManagerSourcesPerf --phase bulk`, no editor attached, one apply call; `slices` of 100 ms were never needed).
+
+| Command | 5,000 games, 1 system: apply / undo | 50,000 games, 25 systems, all selected: plan / apply / undo |
+|---|---|---|
+| Exclude All (37,292 games change) | 8 ms / 4 ms (3,750 changes) | 5 ms / 71 ms / 42 ms |
+| Include All (50,000) | 8 ms / 5 ms | 4 ms / 88 ms / 56 ms |
+| Exclude Low Rated (17,700) | 3 ms / 2 ms | 15 ms / 31 ms / 20 ms |
+| Order Alphabetically (25 systems) | 7 ms / 6 ms (plan 3 ms) | 30 ms / 76 ms / 64 ms |
+| Order By Ranking | 7 ms / 6 ms (plan 2 ms) | 26 ms / 76 ms / 64 ms |
+| Copy / Clear Favorites (10,000) | 2 ms / 1 ms | 4 ms / 20 ms / 11 ms |
+| Copy / Clear Kid Games (7,150) | 1 ms / 1 ms | 4 ms / 14 ms / 8 ms |
+
+A repeat of each plans nothing. Peak working set for the whole run of 18 commands and their undo and redo: 26 MB for 5,000 games, 157 MB for 50,000 (the project itself is
+about 100 MB). The included count is rebuilt in under a millisecond after each.
+
+**With the real editor listening it is 100 to 1,000 times slower, and that is not in this code.** `Ui/RetroGamesTablePerfTests` ([perf], 5,000 games in `snes`, Release, the
+project tree, both tables and the property panel attached) measures the same commands through `RetroBulkCommands::Run`:
+
+| | system expanded in the project tree | tree collapsed |
+|---|---|---|
+| Exclude All (3,752 changes) / undo | 6.5 s / 6.3 s | 0.66 s / 0.65 s |
+| Include All (1,250) | 2.1 s | 0.22 s |
+| Exclude Low Rated (1,500) | 2.5 s | 0.27 s |
+| Order Alphabetically / By Ranking (5,000 `ChildOrderVal` writes) | 8.6 s / 9.1 s | 0.90 s / 0.88 s |
+| Exclude all 5,000 selected rows in the Games table | 11.7 s (undo 11.6 s) | (tree expanded) |
+
+Every property write makes the project tree do work proportional to the games it shows: `GDETreeView::OnBranchChanged` and `OnNodeChanged` call `RecomputeContentWidth`, which walks
+**every visible row** (about 1.7 ms with 5,000 rows showing), and `GDEProjectTreeModel::UpdateDirtyUp` scans all siblings of the parent for each change (about 0.17 ms at 5,000). Selecting
+thousands of rows costs the property panel's binder a pass over the selection per change as well (the 11.7 s case). Experiments: detaching the Games panel, the library's Table panel and
+the selection changed nothing; collapsing the tree took 1,502 changes of a 2,000-game system from 1.16 s to 0.07 s. **Library hooks that would fix it:** coalesce the tree view's content-width recompute
+into one per frame (a dirty flag), make `UpdateDirtyUp` stop at the first dirty child (or keep a count), and let the tree model ignore `ChildOrderVal` changes (a decoration does not depend on the order).
+Nothing in RetroManager was changed for it, because the same cost hits any bulk edit (the filter's apply too: stage 3 measured it without an editor).
+
+**Decision.** A plan of at most `RetroBulkCommands::DefaultSynchronousLimit` = 100 steps (about 0.2 s at 1.7 ms) is applied at once; anything bigger runs as a `BulkJob` under the modal progress
+dialog (slices of 100 ms, so the window stays alive, Cancel undoes what was applied). Every ordering of a real system therefore shows the dialog. Until the library hooks exist, a user who
+curates a big system is quicker with its node collapsed in the project tree.
+
+# The games table (stage 4, step 5)
+
+Code: `Views/RetroGamesTableModel` and `Views/RetroGamesTablePanel`, installed by `RetroEditorExtensions` as the fixed dock panel **Games** (a tab next to Output, Table and History; the layout makes a newly placed dynamic panel the active tab of its group, so the Games tab is in front at start-up, and the recorded main window in `App/Tests/Expected` shows it. Making Output the front tab again would need a library hook that sets the active tab of a dynamic panel's placement).
+Tests: `Ui/RetroGamesTablePanelTests`; screenshot case `[screenshot] the games table of a system`; measurement: the `[perf]` case.
+
+**The library's Table panel was looked at first** (`GDETablePanel`, `GDEDataTableModel`): it already shows the children of the selected item, sorts by any column (stable, by the type's compare), keeps its
+selection in step with the editor's, edits a cell through the property's compact widget (the very command of the property panel, so an `IsIncluded` toggle there is undoable and updates the tree), and
+paints only the visible rows. What it cannot do is choose columns: a table shows **every** visible property of the class, 71 columns for a `RetroGame` (Name, Class, then every group of properties), and
+the only way to hide one is `GD_ATTR_HIDDEN`, which hides it from the property panel too. So the Games panel is RetroManager's own widget on the library's `GDETableView`, with a model that has the
+columns wanted. **Missing library hook:** a per-class table-column list (an attribute such as `GD_ATTR_TABLE_COLUMNS(RetroGame, Name, IsIncluded, ...)` read by `GDEDataTableModel`), after which this panel could go.
+The library's Table panel stays as it is (it is the editor for everything else).
+
+**Columns:** Name, Included (Yes / No), Ranking (`OurRanking`, blank when -1), Rating (blank when 0), Dump (`DumpStatus`), Region, ROM (`RomPath`). Rows of games that are not included are muted.
+
+- **System:** the selected system, or the system of the selected game; any other selection leaves the table as it is; a closed project empties it. The label says "snes: 728 games" or "snes: 3 of 728 games" (search).
+- **Sorting:** a header click sorts, again for descending. It is **view state**: the row list is sorted, the project's child order, the undo stack and the dirty flag are not touched. Names and text columns compare lower-cased;
+  Ranking puts the unranked games last when ascending. A game that changes does not jump to another row until the next sort. The sort starts again when another system is shown.
+- **Selection:** rows select the games in the editor's selection (the property panel follows, several games show "multiple values") and the other way round.
+- **Included:** Space, Return or a double click on the Included cell, or the context menu (Include Selected, Exclude Selected). On a selected row it applies to all selected rows, always to the opposite of the
+  row's present value, in ONE undo step ("Exclude Folder Quest", "Include 12 games"); on a row that is not selected, to that row. It is the property command, so the tree's X marks and the counts follow. Editing the other
+  columns is left to the property panel (select the rows; several can be edited at once) and to the library's Table panel.
+- **Search:** a field filters by name.
+- **Rows follow the project:** added and removed games, undo, redo, bulk commands and reordering (unsorted rows follow the project's order). Many added games make the rows dirty once and the next paint collects them (an import
+  of 5,000 games is one rebuild, not 5,000); a removed game's row goes at once, so no row ever points at a freed game.
+
+## Measurements (Release, 5,000 games in one system, real editor)
+
+| | Games panel | library Table panel (71 columns) |
+|---|---|---|
+| Show the system and draw the first frame | 64 ms | 63 ms |
+| A frame with the table visible (average of 20) | < 1 ms | < 1 ms |
+| Sort by a column and draw | 33 to 38 ms | 35 ms |
+| Select all rows (the editor selection follows) | 0.66 s | |
+
+Both panels paint only the visible rows, so scrolling costs nothing per frame; sorting 5,000 rows takes a few tens of milliseconds. The slow cases are those of the section above (changing thousands of games with the tree
+expanded, or with thousands selected: Exclude Selected on 5,000 rows takes 11.7 s).
+
+## Differences from the old tool
+
+- Every bulk command is undoable and one undo step (the old tool's favourites commands and its ordering were not undoable).
+- An unrated game is kept by Exclude Low Rated by default.
+- The threshold and the company list are options, not constants.
+- No Update Counts (the counts are live).
+- The favourite and kid-game commands, and Include / Exclude All, work on a selection of games as well as of systems.
+- A table of the games of a system (the old tool had only the tree).

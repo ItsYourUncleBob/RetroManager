@@ -12,7 +12,12 @@
 #include "Widgets/GDEProgressBar.h"
 #include "Data/Games/RetroImageSource.h"
 #include "UiImportFixture.h"
+#include "Data/Games/RetroGame.h"
+#include "Data/Games/RetroSystem.h"
+#include "GDRegistry.h"
+#include "Views/RetroGamesTablePanel.h"
 #include "Views/RetroListFilterResultDialog.h"
+#include "Widgets/GDETableView.h"
 #include "Views/ImageBrowser/RetroImageBrowserHost.h"
 #include "Views/RetroServiceCommands.h"
 #include "Widgets/GDETreeView.h"
@@ -136,4 +141,33 @@ TEST_CASE("[screenshot] the result dialog of Filter By List File" * doctest::ski
     RetroListFilterResultDialog dialog(f.ui.editor->MainWindow(), result);
     dialog.LayoutNow();
     REQUIRE(dialog.SaveScreenshot(ShotFolder() / "filter.bmp").has_value());
+}
+
+TEST_CASE("[screenshot] the games table of a system" * doctest::skip(ShotFolder().empty()))
+{
+    UiImportFixture f;
+    f.ui.editor->MainWindow().SetLogicalSize({1500.0f, 900.0f});
+    f.ui.editor->Selection().Clear();
+    f.extensions->Services().ImportData();
+    REQUIRE(f.WaitForJobs());
+    auto& snes = dynamic_cast<RetroSystem&>(f.ui.Find("Games/Systems/snes"));
+    const char* names[] = {"Example Racer", "Sample Quest II", "Made-Up Fighter", "Demo Puzzle", "Test Platformer", "Imaginary Kart", "Placeholder Hero", "Fictional Blaster"};
+    for (int i = 0; i < 24; ++i)
+    {
+        auto game = GDRegistry::Instance().Create<RetroGame>(CreateMode::New);
+        game->SetName(std::string(names[i % 8]) + (i >= 8 ? " " + std::to_string(i / 8 + 1) : std::string()));
+        game->SetRomPath("./game" + std::to_string(i) + ".sfc");
+        game->SetIsIncluded(i % 3 != 0);
+        game->SetOurRanking(i % 4 == 0 ? -1 : i);
+        game->SetRating(static_cast<float>(i % 10) / 10.0f);
+        game->SetRegion(i % 2 == 0 ? "us" : "eu");
+        game->SetDumpStatus(i % 5 == 0 ? DumpStatus::Unknown : DumpStatus::Known);
+        REQUIRE(snes.AddChild(std::move(game)).has_value());
+    }
+    f.ui.Select("Games/Systems/snes");
+    f.ui.editor->ShowPanel(RetroGamesTablePanel::PanelId, false);
+    f.extensions->GamesPanel().Table()->SortBy(RetroGamesTableModel::RatingColumn, false);
+    f.extensions->GamesPanel().Table()->SetSelectedRows({1, 2});
+    Frames(f, 6);
+    REQUIRE(f.ui.editor->MainWindow().SaveScreenshot(ShotFolder() / "table.bmp").has_value());
 }

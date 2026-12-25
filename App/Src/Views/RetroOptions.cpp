@@ -9,7 +9,12 @@
 namespace RetroManager
 {
 
-RetroOptions::RetroOptions() = default;
+RetroOptions::RetroOptions()
+{
+    // The old tool's list of companies; a stored list (even an empty one) replaces it when the settings are read.
+    KeepCompaniesMutable() = BulkOptions::DefaultKeepCompanies();
+}
+
 RetroOptions::~RetroOptions() = default;
 
 void RetroOptions::AddPage(GenericData::GDEEditorApplication& editor)
@@ -25,6 +30,18 @@ std::filesystem::path RetroOptions::TopListsFolderOf(GenericData::GDEEditorAppli
         return {};
     const std::string_view folder = GenericData::StringUtil::Trim(options->TopListsFolder());
     return folder.empty() ? std::filesystem::path() : GenericData::Path::FromUtf8(folder);
+}
+
+BulkOptions RetroOptions::BulkOptionsOf(GenericData::GDEEditorApplication& editor)
+{
+    BulkOptions result;
+    const RetroOptions* options = editor.OptionsStore().Get<RetroOptions>();
+    if (options == nullptr)
+        return result;
+    result.lowRatedBelow = options->LowRatedBelow();
+    result.keepCompanies = options->KeepCompanies();
+    result.excludeUnrated = options->ExcludeUnrated();
+    return result;
 }
 
 } // namespace RetroManager

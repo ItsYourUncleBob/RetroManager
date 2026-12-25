@@ -1,0 +1,23 @@
+    // The bulk commands through the command, with the editor listening.
+    f.ui.editor->Selection().Set({&snes});
+    f.ui.Settle();
+    f.extensions->Bulk().SetSynchronousLimit(10'000'000);
+    for (BulkCommandKind kind : {BulkCommandKind::ExcludeAll, BulkCommandKind::IncludeAll, BulkCommandKind::ExcludeLowRated, BulkCommandKind::OrderAlphabetically,
+                                 BulkCommandKind::OrderByRanking, BulkCommandKind::CopyFavorites})
+    {
+        const std::string label(BulkCommandNames::Label(kind));
+        clock.Restart();
+        f.extensions->Bulk().Run(kind);
+        const double run = clock.Seconds();
+        clock.Restart();
+        f.ui.editor->RunFrames(1);
+        const double frame = clock.Seconds();
+        clock.Restart();
+        f.ui.editor->Stack().Undo();
+        const double undo = clock.Seconds();
+        clock.Restart();
+        f.ui.editor->RunFrames(1);
+        const double undoFrame = clock.Seconds();
+        std::printf("  %-22s command %7.3f s, next frame %6.3f s, undo %7.3f s, next frame %6.3f s (%zu games changed)\n", label.c_str(), run, frame, undo, undoFrame,
+                    f.extensions->Bulk().LastResult().gamesChanged + f.extensions->Bulk().LastResult().systemsReordered);
+    }

@@ -4,6 +4,8 @@
 #include <string>
 
 #include "Application/GDEJob.h"
+#include "Curation/BulkPlan.h"
+#include "Curation/BulkResult.h"
 #include "Curation/ListFilterTypes.h"
 #include "Dialogs/GDEDialog.h"
 #include "Hashing/HashGamesTypes.h"
@@ -54,10 +56,16 @@ public:
     // `useLaunchBox` false: match by title only (tests).
     bool StartListFilter(ListFilterRequest request, std::string command, bool useLaunchBox = true);
 
+    // Applies a bulk curation plan under the progress dialog.
+    bool StartBulk(BulkPlan plan, std::string command);
+
     // The state of IsBusy changed.
     GenericData::Signal<> BusyChanged;
     // A Filter By List File job ended without being cancelled (also when it failed: the result says so), after its progress dialog closed.
     GenericData::Signal<const ListFilterResult&> ListFilterFinished;
+
+    // A bulk command's job ended without being cancelled, after its progress dialog closed.
+    GenericData::Signal<const BulkResult&> BulkFinished;
 
 private:
     bool CanStart(GenericData::GDDocument*& document) const;

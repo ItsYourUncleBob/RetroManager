@@ -63,6 +63,8 @@ public:
     RetroServiceCommands& operator=(const RetroServiceCommands&) = delete;
 
     RetroJobController& Jobs() { return m_jobs; }
+    // True when a command may start: no job runs, no question is open, a project and the system table are there.
+    bool IsIdle() const { return CanRun(); }
 
     // The project-wide entries of the "Collection" menu.
     void BuildMenu(GenericData::GDEMenuModel& model) const;

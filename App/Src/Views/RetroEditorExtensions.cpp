@@ -8,6 +8,7 @@
 
 #include "Application/GDEEditorApplication.h"
 #include "Commands/GDECommandRegistry.h"
+#include "Docking/GDEDockLayout.h"
 #include "Documents/GDEDocumentManager.h"
 #include "GDDocument.h"
 #include "GDItem.h"
@@ -22,6 +23,8 @@
 #include "Systems/RetroSystemTableService.h"
 #include "Views/ImageBrowser/RetroImageBrowserHost.h"
 #include "Views/RetroAddSystemsDialog.h"
+#include "Views/RetroBulkCommands.h"
+#include "Views/RetroGamesTablePanel.h"
 #include "Views/RetroOptions.h"
 #include "Views/RetroServiceCommands.h"
 
@@ -50,7 +53,16 @@ RetroEditorExtensions::RetroEditorExtensions(GDEEditorApplication& editor) : m_e
     hide->Bind(this, &RetroEditorExtensions::ToggleHideExcluded, nullptr, &RetroEditorExtensions::HidesExcluded);
     RetroOptions::AddPage(editor);
     m_services = std::make_unique<RetroServiceCommands>(editor);
+    m_bulk = std::make_unique<RetroBulkCommands>(editor, *m_services);
     m_browser = std::make_unique<RetroImageBrowserHost>(editor);
+    // The games table: a tab next to the library's Table panel. Fixed (not closeable): the layout always has it. A panel left by an earlier
+    // installation (the extensions were released, the editor lives on) is replaced.
+    if (editor.Layout().FindPanel(RetroGamesTablePanel::PanelId) != nullptr)
+        editor.RemovePanel(RetroGamesTablePanel::PanelId);
+    auto gamesPanel = std::make_unique<RetroGamesTablePanel>(editor.Documents(), editor.Selection(), editor.Stack());
+    m_gamesPanel = gamesPanel.get();
+    editor.AddDynamicPanel(std::string(RetroGamesTablePanel::PanelId), std::string(RetroGamesTablePanel::PanelKind), "Games", std::move(gamesPanel), "game", false,
+                           std::string(GDEEditorApplication::TablePanelId));
     editor.AddMenu(std::string(MenuName), "&Collection", this, "Help");
     if (GDEProjectTree* tree = editor.ProjectTree())
     {
@@ -151,7 +163,18 @@ void RetroEditorExtensions::SetHideExcluded(bool hide)
     if (tree == nullptr)
         return;
     tree->SetHideInactive(hide);
-    m_editor.Settings().SetSection(std::string(SettingsSection), JsonValue::Object({{"hideExcluded", JsonValue::Bool(hide)}}));
+    // The section may hold other keys (now or later): change only this one.
+    std::vector<JsonValue::Member> members;
+    if (const JsonValue* stored = m_editor.Settings().FindSection(SettingsSection); stored != nullptr && stored->IsObject())
+    {
+        for (const JsonValue::Member& member : stored->Members())
+        {
+            if (member.first != "hideExcluded")
+                members.push_back(member);
+        }
+    }
+    members.emplace_back("hideExcluded", JsonValue::Bool(hide));
+    m_editor.Settings().SetSection(std::string(SettingsSection), JsonValue::Object(std::move(members)));
     const std::expected<void, Error> saved = m_editor.Settings().Save();
     if (!saved)
         Log::Error() << saved.error();
@@ -163,6 +186,7 @@ void RetroEditorExtensions::BuildMenu(std::string_view menuName, GDEMenuModel& m
     model.AddCommand(std::string(AddSystemsCommandId));
     model.AddCommand(std::string(HideExcludedCommandId));
     m_services->BuildMenu(model);
+    m_bulk->BuildMenu(model);
     m_browser->BuildMenu(model);
 }
 
