@@ -32,14 +32,15 @@ class RetroServiceCommands;
 // games), and the systems below a selected container such as "Systems". All are disabled while a job runs, no project is open or nothing
 // that they work on is selected.
 //
-// Each is one undo step. A plan of at most DefaultSynchronousLimit steps is applied at once (about 0.2 s at most); a bigger one runs as a
+// Each is one undo step. A plan of at most DefaultSynchronousLimit steps is applied at once (about 0.03 s at most); a bigger one runs as a
 // job under the modal progress dialog. A one-line summary per system and a total go to the log; the total also to the status bar.
 class RetroBulkCommands : public GenericData::SignalReceiver
 {
 public:
-    // The most steps (changed games, plus the games of reordered systems) applied without a progress dialog. Small, because with the system's
-    // games showing in the project tree every changed game costs the tree 1 to 2 ms (Docs/Design/Curation.md): 100 steps stay near 0.2 s.
-    static constexpr std::size_t DefaultSynchronousLimit = 100;
+    // The most steps (changed games, plus the games of reordered systems) applied without a progress dialog. A step costs the editor about
+    // 5 microseconds (the system's games showing in the project tree, Hide Excluded on or off: Docs/Design/Curation.md, "Measurements"), so
+    // 5,000 steps stay near 0.03 s, far below the first draw of the progress dialog.
+    static constexpr std::size_t DefaultSynchronousLimit = 5000;
     // The most per-system lines written to the log; the rest is counted.
     static constexpr std::size_t MaxLogLines = 40;
     static constexpr std::string_view MenuTitle = "C&uration";

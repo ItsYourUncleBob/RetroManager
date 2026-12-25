@@ -246,10 +246,13 @@ nothing in RetroManager changed for it except using `GDReorderChildrenCommand`. 
 | Order Alphabetically / By Ranking (5,000 `ChildOrderVal` writes) | 8.6 s / 9.1 s | 0.90 s / 0.88 s | 0.022 s / 0.020 s, next frame 0.034 s | 0.017 s / 0.015 s |
 | Exclude all 5,000 selected rows in the Games table | 11.7 s (undo 11.6 s) | (expanded) | 0.305 s (undo 0.305 s) | |
 
-Still slow: selecting all 5,000 rows of the Games table takes 0.58 s (the selection is mirrored into the editor's selection and the property panel rebuilds for it).
+Still slow: selecting all 5,000 rows of the Games table takes 0.58 s (the selection is mirrored into the editor's selection and the property panel rebuilds for it). Looked at in step 5c: setting the
+editor's selection to the 5,000 games costs 0.19 s on its own plus 0.12 s at the next frame; the rest is the table's side. No single cheap cause was found (the library's linear `RowOf` of its table model and
+a linear de-duplication in the project tree's selection mirror were quadratic too and are fixed, but that did not move the number); not changed.
 
-**Decision.** A plan of at most `RetroBulkCommands::DefaultSynchronousLimit` = 100 steps is applied at once; anything bigger runs as a `BulkJob` under the modal progress
-dialog (slices of 100 ms, so the window stays alive, Cancel undoes what was applied). With the library fixed the limit could be raised (a few thousand steps cost well under 0.1 s); it was left as it is.
+**Decision.** A plan of at most `RetroBulkCommands::DefaultSynchronousLimit` = 5,000 steps (100 until step 5c) is applied at once; anything bigger runs as a `BulkJob` under the modal progress
+dialog (slices of 100 ms, so the window stays alive, Cancel undoes what was applied). Raised in step 5c because a step now costs the editor about 5 microseconds (every bulk command on 5,000 games takes
+0.005 to 0.025 s, the project tree expanded or collapsed, Hide Excluded on or off), while the job path starts with a main-thread pause of about 0.8 s (see "Measurements: Import Data" below).
 
 # The games table (stage 4, step 5)
 
@@ -287,6 +290,22 @@ The library's Table panel stays as it is (it is the editor for everything else).
 
 Both panels paint only the visible rows, so scrolling costs nothing per frame; sorting 5,000 rows takes a few tens of milliseconds. The slow cases are those of the section above (changing thousands of games with the tree
 expanded, or with thousands selected: Exclude Selected on 5,000 rows takes 11.7 s).
+
+## Measurements: Import Data and Hide Excluded (step 5c, Release, 5,002 games in one system, real editor on the dummy driver)
+
+`[perf]` case in `Ui/RetroImportPerfTests` (`RETRO_PERF=1`, `RETRO_PERF_GAMES`). Import Data runs its jobs with a frame per loop iteration; "stall" is the longest single iteration.
+Before = library at `f588c93`, after = with the filtered-tree changes (library task `2026-12-25-bulk-change-cost`, step 5).
+
+| Case | import before | import after | undo before / after | redo before / after |
+|---|---|---|---|---|
+| tree expanded, Hide Excluded off | 0.96 s (stall 0.78) | 0.98 s (0.80) | 0.048 / 0.050 s | 0.048 / 0.049 s |
+| tree expanded, Hide Excluded on | 9.25 s (stall 0.83) | 0.95 s (0.78) | 6.6 / 0.049 s | 6.7 / 0.051 s |
+| system collapsed, Hide Excluded off | 0.98 s (0.81) | 0.95 s (0.78) | 0.037 / 0.039 s | 0.044 / 0.046 s |
+
+The stall of about 0.8 s is at the start of every job (it is the same with the tree unfiltered or collapsed, and for a bulk command run as a job); it is not the tree. Not investigated.
+
+Bulk commands with Hide Excluded on, tree expanded (same `[perf]` file): as a job (limit 100) Exclude All 0.89 s before and 0.86 s after (stall 0.78), undo 0.045 / 0.044 s; Include All 0.030 / 0.027 s, its undo
+7.2 s before and 0.47 s after (still slow: 5,000 games leave the tree at once); all at once (limit 100,000) Exclude All 0.025 / 0.024 s, Include All 0.025 / 0.025 s.
 
 ## Differences from the old tool
 
