@@ -66,7 +66,9 @@ is made to keep them in step with their origins.
 | D19 | Batocera, Knulli, RetroBat and Recalbox destinations share one layout (`roms/<system>/`, `gamelist.xml`, `media/<tag>/`): the user deploys the same output to all of them unchanged. Knulli and Recalbox are unverified by this project | decided (Q19) |
 | D20 | Top-game lists stay outside the repository (`D:\RetroManager\TopGameLists` on the development machine); the folder is an application setting | decided (Q18) |
 | D21 | Stage order as proposed; device exports are not run until scraped media is part of export (stage 9) | decided (Q21) |
-| D22 | Games are also identified offline from DAT files (No-Intro / Redump style XML: CRC, MD5, SHA1 and size to a canonical name). The user supplies their own DAT files; none is ever added to the repository. Done as the first step of stage 6, matching against the hashes that Compute Hashes stores | decided by the user, 2026-12-24 |
+| D22 | Games are also identified offline from DAT files (No-Intro / Redump style XML: CRC, MD5, SHA1 and size to a canonical name). The user supplies their own DAT files; none is ever added to the repository. Done as the first step of stage 4 (moved there from stage 6: the names are what top-list matching needs), matching against the hashes that Compute Hashes stores | decided by the user, 2026-12-24 |
+| D23 | The libretro database is an optional second offline identification source, used after the user's DAT files. The user downloads it once and points the application at it; it is never added to the repository | decided by the user, 2026-12-24 |
+| D24 | Order of identification: offline sources first (DAT files, libretro database), for every imported game, so that names display well and match the top lists. ScreenScraper comes last and only for games that are included in a build: a resumable cache-fill job (progress dialog, cancel, resume) asks once per included game not yet in the cache, in a scope the user chooses, stays inside the account's limits as read from the API, and remembers "not found" answers. Full metadata is wanted only for included games | decided by the user, 2026-12-24 |
 | D14 | A project is a folder. Each system's games and each system's scraped data are stored in their own files | decided here (section 5.5) |
 | D15 | Names: library keeps the `GD` / `GDE` / `DD` prefixes; RetroManager classes use the names in section 5 without a prefix, in the folder layout of section 3.2 | decided here |
 
@@ -471,6 +473,11 @@ metadata and source media; the image can be browsed and files extracted.
 
 Goal: bring each system down to the wanted games.
 
+0. Offline identification (D22, D23), before top-list filtering: read the user's DAT files (No-Intro / Redump style XML through the
+   library's reader), then the libretro database when the user has set its folder; index by CRC, MD5, SHA1 and size; match the
+   hashes stored on the games (Compute Hashes, stage 3); fill the game name and mark known good dumps. The user chooses which
+   DAT folder or file belongs to which system. Nothing is bundled and nothing goes online. Top-list matching then works on these
+   names.
 1. `GameNames`: port `GameTitleMatcher` (the one matcher; the older fuzzy matcher is not ported) and
    `LaunchBoxNameIndex` / `LaunchBoxPlatformMap` (platform names from `Systems.json`; own index cache format).
 2. Filter By List File (list format unchanged), `MaxGamesToKeep`, `OurRanking`; **undoable** this time; a result
@@ -512,9 +519,8 @@ project exported to a second destination. Checked by looking at the folder struc
 
 Goal: scrape all configured images for the project's games using the existing cache.
 
-0. DAT identification (D22), before any scraping: read the user's DAT files (XML through the library's reader), index them by CRC,
-   MD5, SHA1 and size, match the hashes stored on the games, fill the game name and mark known good dumps. The user chooses which
-   DAT folder or file belongs to which system. No DAT file is bundled.
+0. Offline identification (D22, D23) is done in stage 4 and comes before any ScreenScraper work. ScreenScraper is used last, for
+   included games only (D24).
 1. Library: HTTP additions (7.1).
 2. Qt binary stream reader / writer (the `QDataStream` subset in survey 4.2) and the three stores:
    `MediaCacheStore`, `ScreenScraperCacheStore`, LaunchBox index. A command-line tool `CacheDump` that prints a
@@ -536,7 +542,11 @@ Goal: scrape all configured images for the project's games using the existing ca
    stage 10 can take text metadata, video and manual entries from it without asking again.
 6. UI: Scrape (all / system / game), Scrape System Images, ScreenScraper Account dialog, a scrape progress
    panel (from `ScrapeView`).
-7. Tests with the fake HTTP client and recorded made-up responses.
+7. Cache-fill job (D24): for the included games in the chosen scope (project, system or selection) that are not in the cache, one
+   ScreenScraper lookup each; under the progress dialog, cancellable, resumable; thread count and requests per minute and per day
+   come from `ssuserInfos.php`, never from a fixed number; a "not found" answer is cached. The user believes their paid account
+   allows about 6 threads and 50,000 requests a day (unverified); about 5,000 included games then fit in one day or less.
+8. Tests with the fake HTTP client and recorded made-up responses.
 
 Exit: with the cache copy, a project's systems scrape with no downloads for media already cached; new media
 downloads into the cache; the scraped tree and scrape report show the result; `CacheDump` shows the new records.
