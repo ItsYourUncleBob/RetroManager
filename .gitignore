@@ -1,6 +1,9 @@
 # Personal / machine-local files (prompts, scratch notes, downloads)
 /LocalFiles/
 
+# Real collections for local trials (projects that name real images and ROM folders); never versioned
+/LocalTestData/
+
 # Claude Code per-user / runtime files (.claude/commands/ and a shared
 # .claude/settings.json ARE versioned)
 /.claude/settings.local.json

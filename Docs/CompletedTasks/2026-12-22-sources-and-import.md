@@ -13,7 +13,7 @@ extracted.
 
 ### Step 1 - Library support (in GenericDataEditor)
 
-Tracked in `../GenericDataEditor/Docs/Tasks/2026-12-22-workers-images-xml.md`: XML wrapper, zip reading, CRC32 / MD5 / SHA1, worker pool
+Tracked in `../GenericDataEditor/Docs/CompletedTasks/2026-12-22-workers-images-xml.md`: XML wrapper, zip reading, CRC32 / MD5 / SHA1, worker pool
 and main-thread queue, several jobs at once, in-memory images and the thumbnail cache.
 
 ### Step 2 - Reading sources (`App/Src/Sources`, UI-free, no library UI)
@@ -81,7 +81,8 @@ too; the search index stays a status-bar job. Tests, a `progress.png` screenshot
 - [x] Step 5 - image browser panel and commands (debug and release `Tools\Build.ps1 -Test` pass; headless check passes; panel and commands only exercised on the dummy video driver and in saved screenshots, not by a person)
 - [x] Step 6 - documentation (`Docs/Design/Sources.md`, `Import.md`, `ImageBrowser.md`, `README.md`)
 - [x] Step 7 - modal progress dialog for import and hash (library `GDEProgressDialog`; `RetroJobController`, exports; tests; docs; Debug and Release `Tools\Build.ps1 -Test`, headless check)
-- [ ] Exit: `Tools\Build.ps1 -Preset Win64-Debug -Test` passes here and in the library; the user has imported from an image and a folder
+- [x] Exit: `Tools\Build.ps1 -Preset Win64-Debug -Test` passes here and in the library; the user has imported from an image and a folder
+  (the user closed the stage on 2026-12-24)
 
 ## User trial
 
@@ -90,8 +91,8 @@ too; the search index stays a status-bar job. Tests, a `progress.png` screenshot
   writer did not make; until then that was unverified (see "Test image validation" below).
 - 2026-12-24: Import Data worked for the folder source but took exactly one game per system from the disk image, whose `/roms/snes`
   holds 3,764 files. The image's game lists are stock, unscraped lists with one entry each, and the reader scanned a folder only when
-  there was no `gamelist.xml`, so every ROM the list did not mention was invisible. Fixed (branch `stage3-import-fix`, awaiting the
-  user's check on the real image): a ROM source is scanned beside its list and uncovered ROMs are added as scanned entries; the
+  there was no `gamelist.xml`, so every ROM the list did not mention was invisible. Fixed (commit `df7cccd`; a read-only, in-memory run on the
+  user's image then added 3,979 snes and 1,311 nes games in 0.46 s): a ROM source is scanned beside its list and uncovered ROMs are added as scanned entries; the
   summary notes "N ROM(s) from the game list, M more found by scanning the folder". Rules in `Docs/Design/Import.md`.
   Perf (Release, `--phase import --games 50000 --systems 25`, now with a ROM file per listed game and 10 % unlisted ones): read 0.25 s
   to 0.59 s, first import 1.23 s to 1.65 s (5,000 more games created), repeat import 0.37 s to 0.72 s.
@@ -284,3 +285,35 @@ modal dialog with a progress bar and in many cases a cancel button is the soluti
   starts by itself when the user types in the search field, so a modal dialog would swallow keystrokes in the middle of typing; it
   only reads the image and nothing in the project changes, and the tree shows a message while it runs. Folder listing and previews are
   short and stay as they were.
+
+## Outcome
+
+Closed by the user on 2026-12-24.
+
+A project can name disk images and folders as sources. Import Data, Import New Games, Prune Missing Games, Update Metadata, Import
+Game IDs Only and Compute Hashes run under a modal progress dialog with Cancel; an import is one undo step. A disk image can be
+browsed (partitions, lazy tree, search, preview) and files or folders exported from it. A ROM source is scanned beside its game
+list, so games no list mentions are imported with their file names.
+
+On the user's data: a real 256 GB Batocera image browsed in under a second; the folder source imported about 1,570 games over two
+systems; the image source at first gave one game per system (stock one-entry game lists), which the scan-beside-the-list fix cured.
+
+Final checks: `Tools\Build.ps1 -Preset Win64-Debug -Test` 4 of 4 entries here and 14 of 14 in the library; `Tools\HeadlessCheck.ps1`
+passed in both. Measured in Release with 50,000 made-up games over 25 systems: first import 1.65 s, repeat import 0.72 s, undo
+0.10 s, peak memory during import 0.34 GB.
+
+Carried forward:
+- Not reported by the user: the import retried on the image after the fix, Prune, Export File, Export Directory, Compute Hashes,
+  and the progress dialog in real use.
+- Covering of scanned ROMs by list entries is case-sensitive; on a Windows folder a list entry whose case differs from the file
+  name gives a second game.
+- The ext4 reader does not support old block maps, compression, encryption, meta_bg, inline data, or 4K-sector and MBR-only
+  images. The made-up test image was never checked by an independent tool.
+- Hashes are stored but not yet matched against anything: offline identification (DAT files, libretro database) is stage 4 step 0,
+  ScreenScraper by hash stage 6 (plan decisions D22 to D24).
+- A drag in progress when the progress dialog opens loses its release event. Context-menu commands act on one selected item.
+- Save of 50,000 games takes about 1.8 s and leaves about 100 MB more in use; not investigated.
+- Comparator lambdas remain in `ImportPlanner.cpp`, `ImportMediaResolver.cpp`, `FileSource.cpp`, `Ext4FileSystem.cpp` and
+  `HashGamesRunner.cpp`.
+- Still open from stage 2: the systems after the first 39 and every extension list are unverified; machine paths in the planning
+  documents are to be scrubbed before the repository goes public.
