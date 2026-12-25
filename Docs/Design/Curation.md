@@ -252,7 +252,7 @@ a linear de-duplication in the project tree's selection mirror were quadratic to
 
 **Decision.** A plan of at most `RetroBulkCommands::DefaultSynchronousLimit` = 5,000 steps (100 until step 5c) is applied at once; anything bigger runs as a `BulkJob` under the modal progress
 dialog (slices of 100 ms, so the window stays alive, Cancel undoes what was applied). Raised in step 5c because a step now costs the editor about 5 microseconds (every bulk command on 5,000 games takes
-0.005 to 0.025 s, the project tree expanded or collapsed, Hide Excluded on or off), while the job path starts with a main-thread pause of about 0.8 s (see "Measurements: Import Data" below).
+0.005 to 0.025 s, the project tree expanded or collapsed, Hide Excluded on or off), while the job path started with a main-thread pause of about 0.8 s, which is gone since step 5d (see "Measurements: Import Data" below); the limit is left at 5,000.
 
 # The games table (stage 4, step 5)
 
@@ -302,7 +302,18 @@ Before = library at `f588c93`, after = with the filtered-tree changes (library t
 | tree expanded, Hide Excluded on | 9.25 s (stall 0.83) | 0.95 s (0.78) | 6.6 / 0.049 s | 6.7 / 0.051 s |
 | system collapsed, Hide Excluded off | 0.98 s (0.81) | 0.95 s (0.78) | 0.037 / 0.039 s | 0.044 / 0.046 s |
 
-The stall of about 0.8 s is at the start of every job (it is the same with the tree unfiltered or collapsed, and for a bulk command run as a job); it is not the tree. Not investigated.
+The stall of about 0.8 s at the start of every job (the same with the tree unfiltered or collapsed, and for a bulk command run as a job) was not the tree: it was creating the renderer of the modal
+progress dialog's window, `SDL_CreateRenderer(window, nullptr)`, which on SDL's dummy video driver first tries a "gpu" renderer (0.77 s, fails) before the software one. Fixed in the library (task
+`2026-12-25-bulk-change-cost`, step 6). Same case after the fix and after the library's step 7 (additions to one parent O(n)):
+
+| Case | import before | import now | undo before / now | redo before / now |
+|---|---|---|---|---|
+| tree expanded, Hide Excluded off | 0.98 s (stall 0.80) | 0.17 s (0.11) | 0.050 / 0.032 s | 0.049 / 0.044 s |
+| tree expanded, Hide Excluded on | 0.95 s (0.78) | 0.17 s (0.11) | 0.049 / 0.033 s | 0.051 / 0.047 s |
+| system collapsed, Hide Excluded off | 0.95 s (0.78) | 0.17 s (0.11) | 0.039 / 0.031 s | 0.046 / 0.040 s |
+
+On a real display each new window still pays for its Direct3D 11 device (about 0.19 s on the development machine; measured with a standalone SDL program, not with the application), so the progress
+dialog opens with that pause there; the dummy driver is what the tests and measurements use.
 
 Bulk commands with Hide Excluded on, tree expanded (same `[perf]` file): as a job (limit 100) Exclude All 0.89 s before and 0.86 s after (stall 0.78), undo 0.045 / 0.044 s; Include All 0.030 / 0.027 s, its undo
 7.2 s before and 0.47 s after (still slow: 5,000 games leave the tree at once); all at once (limit 100,000) Exclude All 0.025 / 0.024 s, Include All 0.025 / 0.025 s.
