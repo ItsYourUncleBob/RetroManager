@@ -3,9 +3,9 @@
 #include <format>
 
 #include "Curation/BulkCommandNames.h"
-#include "Curation/ReorderChildrenCommand.h"
 #include "Data/Games/RetroGame.h"
 #include "Data/Games/RetroSystem.h"
+#include "GDReorderChildrenCommand.h"
 #include "GDSetPropertyCommand.h"
 
 namespace RetroManager
@@ -103,8 +103,8 @@ void BulkApplier::ApplyReorder(const BulkReorder& reorder)
     order.reserve(reorder.order.size());
     for (const UniqueId& id : reorder.order)
         order.push_back(dynamic_cast<GDItem*>(m_document.Find(id)));
-    std::expected<std::unique_ptr<ReorderChildrenCommand>, Error> command =
-        ReorderChildrenCommand::Create(*system, std::move(order), std::string(BulkCommandNames::Label(m_plan.kind)));
+    std::expected<std::unique_ptr<GDReorderChildrenCommand>, Error> command =
+        GDReorderChildrenCommand::Create(*system, std::move(order), std::string(BulkCommandNames::Label(m_plan.kind)));
     if (!command)
     {
         Skip(std::format("system '{}': the games changed since the plan: {}", system->Name(), command.error().ToString()));

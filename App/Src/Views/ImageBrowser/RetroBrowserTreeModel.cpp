@@ -110,13 +110,15 @@ bool RetroBrowserTreeModel::ApplyListing(GDETreeNodeId folder, std::expected<std
     }
     // `node` may have been invalidated by the map growing: look it up again.
     RetroBrowserNode& again = m_nodes.at(folder);
-    again.children = std::move(children);
-    const int count = static_cast<int>(again.children.size());
-    // The row that stood in the folder is gone; the children (if any) take its place.
+    // The placeholder row that stood in the folder is gone (the folder is loaded and empty): announce that, then the children that come in.
+    again.children.clear();
+    NodesRemoved.Emit(folder, 0, 1);
+    const int count = static_cast<int>(children.size());
     if (count > 0)
+    {
+        m_nodes.at(folder).children = std::move(children);
         NodesInserted.Emit(folder, 0, count);
-    else
-        NodesRemoved.Emit(folder, 0, 1);
+    }
     return true;
 }
 

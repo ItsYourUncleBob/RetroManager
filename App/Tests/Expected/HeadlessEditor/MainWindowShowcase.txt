@@ -566,103 +566,55 @@ clip+ 325.00 521.00 951.00 247.00
 box 325.00 548.00 951.00 220.00 fill #535353ff border #8b8b8bff bw 1.00 r 0.00 0.00 4.00 4.00
 clip+ 325.00 521.00 951.00 28.00
 clip+ 325.00 521.00 951.00 28.00
-icon "log.info" 337.00 527.00 16.00 16.00 tint #b6b6b6ff
-text "Output" role ui size 13.00 at 357.00 527.00 color #b6b6b6ff wrap 0.00 max 41.00 elide right align left
-icon "panel.close" 404.00 527.00 16.00 16.00 tint #b6b6b6ff
+box 325.00 521.00 103.00 36.00 fill #535353ff border #8b8b8bff bw 1.00 r 4.00 4.00 0.00 0.00
+icon "log.info" 337.00 527.00 16.00 16.00 tint #ebebebff
+text "Output" role ui size 13.00 at 357.00 527.00 color #ebebebff wrap 0.00 max 41.00 elide right align left
+icon "panel.close" 404.00 527.00 16.00 16.00 tint #ebebebff
 icon "category" 440.00 527.00 16.00 16.00 tint #b6b6b6ff
 text "Table" role ui size 13.00 at 460.00 527.00 color #b6b6b6ff wrap 0.00 max 33.00 elide right align left
 icon "panel.close" 499.00 527.00 16.00 16.00 tint #b6b6b6ff
 icon "history" 535.00 527.00 16.00 16.00 tint #b6b6b6ff
 text "History" role ui size 13.00 at 555.00 527.00 color #b6b6b6ff wrap 0.00 max 44.00 elide right align left
 icon "panel.close" 605.00 527.00 16.00 16.00 tint #b6b6b6ff
-box 629.00 521.00 86.00 36.00 fill #535353ff border #8b8b8bff bw 1.00 r 4.00 4.00 0.00 0.00
-icon "game" 641.00 527.00 16.00 16.00 tint #ebebebff
-text "Games" role ui size 13.00 at 661.00 527.00 color #ebebebff wrap 0.00 max 42.00 elide right align left
+icon "game" 641.00 527.00 16.00 16.00 tint #b6b6b6ff
+text "Games" role ui size 13.00 at 661.00 527.00 color #b6b6b6ff wrap 0.00 max 42.00 elide right align left
 clip-
 clip-
 clip+ 326.00 549.00 949.00 218.00
 clip+ 326.00 549.00 949.00 218.00
 clip+ 326.00 549.00 949.00 218.00
 clip+ 328.00 549.00 945.00 36.00
-clip+ 334.00 555.00 530.00 24.00
-text "snes: 2 games" role ui size 13.00 at 334.00 559.00 color #ebebebff wrap 0.00 max 530.00 elide right align left
+clip+ 334.00 555.00 59.00 24.00
+box 334.00 559.00 16.00 16.00 fill #adaad5ff border #adaad5ff bw 1.00 r 3.00 3.00 3.00 3.00
+icon "check" 334.00 559.00 16.00 16.00 tint #000000ff
+text "Errors" role ui size 13.00 at 356.00 559.00 color #ebebebff wrap 0.00 max 37.00 elide right align left
 clip-
-clip+ 868.00 555.00 399.00 24.00
-clip+ 868.00 555.00 16.00 24.00
-icon "search" 868.00 559.00 16.00 16.00 tint #b6b6b6ff
+clip+ 397.00 555.00 80.00 24.00
+box 397.00 559.00 16.00 16.00 fill #adaad5ff border #adaad5ff bw 1.00 r 3.00 3.00 3.00 3.00
+icon "check" 397.00 559.00 16.00 16.00 tint #000000ff
+text "Warnings" role ui size 13.00 at 419.00 559.00 color #ebebebff wrap 0.00 max 58.00 elide right align left
 clip-
-clip+ 886.00 555.00 381.00 24.00
-box 886.00 555.00 381.00 24.00 fill #4b4b4bff border #8b8b8bff bw 1.00 r 3.00 3.00 3.00 3.00
-clip+ 891.00 556.00 371.00 22.00
-text "Search" role ui size 13.00 at 891.00 559.00 color #b6b6b6ff wrap 0.00 max 371.00 elide right align left
+clip+ 481.00 555.00 45.00 24.00
+box 481.00 559.00 16.00 16.00 fill #adaad5ff border #adaad5ff bw 1.00 r 3.00 3.00 3.00 3.00
+icon "check" 481.00 559.00 16.00 16.00 tint #000000ff
+text "Info" role ui size 13.00 at 503.00 559.00 color #ebebebff wrap 0.00 max 23.00 elide right align left
 clip-
+clip+ 530.00 555.00 62.00 24.00
+box 530.00 559.00 16.00 16.00 fill #4b4b4bff border #8b8b8bff bw 1.00 r 3.00 3.00 3.00 3.00
+text "Debug" role ui size 13.00 at 552.00 559.00 color #ebebebff wrap 0.00 max 40.00 elide right align left
 clip-
+clip+ 1219.00 555.00 48.00 24.00
+box 1219.00 555.00 48.00 24.00 fill #5b5b5bff border #8b8b8bff bw 1.00 r 4.00 4.00 4.00 4.00
+text "Clear" role ui size 13.00 at 1227.00 559.00 color #ebebebff wrap 0.00 max 36.00 elide right align left
 clip-
 clip-
 clip+ 328.00 585.00 945.00 180.00
 box 328.00 585.00 945.00 180.00 fill #5f5f5fff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
-clip+ 328.00 609.00 945.00 156.00
-clip+ 328.00 609.00 260.00 24.00
-text "Example Quest" role ui size 13.00 at 332.00 613.00 color #ebebebff wrap 0.00 max 252.00 elide right align left
-clip-
-clip+ 588.00 609.00 70.00 24.00
-text "Yes" role ui size 13.00 at 592.00 613.00 color #ebebebff wrap 0.00 max 62.00 elide right align left
-clip-
-clip+ 658.00 609.00 70.00 24.00
-clip-
-clip+ 728.00 609.00 64.00 24.00
-text "0.75" role ui size 13.00 at 732.00 613.00 color #ebebebff wrap 0.00 max 56.00 elide right align right
-clip-
-clip+ 792.00 609.00 90.00 24.00
-text "Known" role ui size 13.00 at 796.00 613.00 color #ebebebff wrap 0.00 max 82.00 elide right align left
-clip-
-clip+ 882.00 609.00 70.00 24.00
-clip-
-clip+ 952.00 609.00 260.00 24.00
-text "./example-quest.zip" role ui size 13.00 at 956.00 613.00 color #ebebebff wrap 0.00 max 252.00 elide right align left
-clip-
-box 328.00 633.00 945.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
-clip+ 328.00 633.00 260.00 24.00
-text "Sample Racer" role ui size 13.00 at 332.00 637.00 color #b6b6b6ff wrap 0.00 max 252.00 elide right align left
-clip-
-clip+ 588.00 633.00 70.00 24.00
-text "No" role ui size 13.00 at 592.00 637.00 color #b6b6b6ff wrap 0.00 max 62.00 elide right align left
-clip-
-clip+ 658.00 633.00 70.00 24.00
-clip-
-clip+ 728.00 633.00 64.00 24.00
-clip-
-clip+ 792.00 633.00 90.00 24.00
-text "Unknown" role ui size 13.00 at 796.00 637.00 color #b6b6b6ff wrap 0.00 max 82.00 elide right align left
-clip-
-clip+ 882.00 633.00 70.00 24.00
-clip-
-clip+ 952.00 633.00 260.00 24.00
-text "./sample-racer.zip" role ui size 13.00 at 956.00 637.00 color #b6b6b6ff wrap 0.00 max 252.00 elide right align left
-clip-
-clip-
-box 328.00 585.00 260.00 24.00 fill #5b5b5bff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
-text "Name" role uiBold size 13.00 at 332.00 589.00 color #ebebebff wrap 0.00 max 252.00 elide right align left
-box 587.00 585.00 1.00 24.00 fill #8b8b8bff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
-box 588.00 585.00 70.00 24.00 fill #5b5b5bff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
-text "Included" role uiBold size 13.00 at 592.00 589.00 color #ebebebff wrap 0.00 max 62.00 elide right align left
-box 657.00 585.00 1.00 24.00 fill #8b8b8bff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
-box 658.00 585.00 70.00 24.00 fill #5b5b5bff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
-text "Ranking" role uiBold size 13.00 at 662.00 589.00 color #ebebebff wrap 0.00 max 62.00 elide right align left
-box 727.00 585.00 1.00 24.00 fill #8b8b8bff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
-box 728.00 585.00 64.00 24.00 fill #5b5b5bff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
-text "Rating" role uiBold size 13.00 at 732.00 589.00 color #ebebebff wrap 0.00 max 56.00 elide right align left
-box 791.00 585.00 1.00 24.00 fill #8b8b8bff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
-box 792.00 585.00 90.00 24.00 fill #5b5b5bff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
-text "Dump" role uiBold size 13.00 at 796.00 589.00 color #ebebebff wrap 0.00 max 82.00 elide right align left
-box 881.00 585.00 1.00 24.00 fill #8b8b8bff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
-box 882.00 585.00 70.00 24.00 fill #5b5b5bff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
-text "Region" role uiBold size 13.00 at 886.00 589.00 color #ebebebff wrap 0.00 max 62.00 elide right align left
-box 951.00 585.00 1.00 24.00 fill #8b8b8bff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
-box 952.00 585.00 260.00 24.00 fill #5b5b5bff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
-text "ROM" role uiBold size 13.00 at 956.00 589.00 color #ebebebff wrap 0.00 max 252.00 elide right align left
-box 1211.00 585.00 1.00 24.00 fill #8b8b8bff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
-box 1212.00 585.00 61.00 24.00 fill #5b5b5bff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
+icon "log.info" 332.00 589.00 16.00 16.00 tint #ebebebff
+text "System table: 67 systems loaded" role monospace size 13.00 at 352.00 588.00 color #ebebebff wrap 0.00 max 917.00 elide right align left
+box 328.00 609.00 945.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
+icon "log.info" 332.00 613.00 16.00 16.00 tint #ebebebff
+text "Main window: scale 1, logical 1280x800, video driver dummy" role monospace size 13.00 at 352.00 612.00 color #ebebebff wrap 0.00 max 917.00 elide right align left
 clip-
 clip-
 clip-

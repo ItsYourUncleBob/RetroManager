@@ -15,7 +15,7 @@ namespace RetroManager
 {
 
 // The apply phase of a bulk command: carries out a plan on the main thread through the document's commands (GDSetPropertyCommand per changed
-// game, ReorderChildrenCommand per reordered system), inside ONE transaction of the command stack: one undo step. A game or system that
+// game, GDReorderChildrenCommand per reordered system), inside ONE transaction of the command stack: one undo step. A game or system that
 // is gone is skipped with a note; nothing throws. Works in slices (see ListFilterApplier): the transaction stays open between slices, so
 // nothing else may use the command stack until Commit or Abort. Destroying the applier before Commit undoes what was applied.
 class BulkApplier

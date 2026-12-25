@@ -175,7 +175,7 @@ int BulkPhase(int games, int systems)
     if (perSystem <= 6000)
     {
         // The reference: ordering the first system by the library's move command, one GDMoveCommand per game that is not in its place, in one
-        // transaction (what ReorderChildrenCommand replaces).
+        // transaction (what GDReorderChildrenCommand replaces).
         auto* system = dynamic_cast<RetroSystem*>(document.Find(ids.front()));
         std::vector<GDItem*> desired;
         for (const auto& child : system->Children())

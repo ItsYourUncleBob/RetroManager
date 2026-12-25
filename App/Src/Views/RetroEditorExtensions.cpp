@@ -61,8 +61,9 @@ RetroEditorExtensions::RetroEditorExtensions(GDEEditorApplication& editor) : m_e
         editor.RemovePanel(RetroGamesTablePanel::PanelId);
     auto gamesPanel = std::make_unique<RetroGamesTablePanel>(editor.Documents(), editor.Selection(), editor.Stack());
     m_gamesPanel = gamesPanel.get();
+    // Not the front tab: the Output panel stays in front at start-up, as before the panel existed.
     editor.AddDynamicPanel(std::string(RetroGamesTablePanel::PanelId), std::string(RetroGamesTablePanel::PanelKind), "Games", std::move(gamesPanel), "game", false,
-                           std::string(GDEEditorApplication::TablePanelId));
+                           std::string(GDEEditorApplication::TablePanelId), GDEDockDropWhere::IntoTabs, 0.0f, false);
     editor.AddMenu(std::string(MenuName), "&Collection", this, "Help");
     if (GDEProjectTree* tree = editor.ProjectTree())
     {
