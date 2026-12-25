@@ -24,12 +24,12 @@ class RetroGame;
 class RetroSystem;
 
 // The commands that run the import and hash services as jobs (see RetroJobController): Retro.ImportData, Retro.ImportNewGames,
-// Retro.PruneMissingGames, Retro.UpdateMetadata, Retro.ImportGameIds and Retro.HashGames.
+// Retro.PruneMissingGames, Retro.UpdateMetadata, Retro.ImportGameIds, Retro.HashGames and Retro.IdentifyGames.
 //
 // Where they act is the tree selection: Import Data and Import Game IDs always work on the whole project. Import New Games and Prune
 // Missing Games work on one system (the selected system, or the system of the selected game). Update Metadata works on the selected
-// games, else on the selected systems, else on the whole project; Compute Hashes on the selected systems (or the systems of the selected
-// games), else on the whole project. The commands are in the "Collection" menu (the project-wide ones) and in the project tree's
+// games, else on the selected systems, else on the whole project; Compute Hashes and Identify Games on the selected systems (or the systems of the
+// selected games), else on the whole project. The commands are in the "Collection" menu (the project-wide ones) and in the project tree's
 // context menu: the per-system ones on a RetroSystem, Update Metadata also on a RetroGame. (The library's context-command entry is
 // offered for one selected item only, so several selected games are reached through the Collection menu.)
 //
@@ -43,6 +43,7 @@ public:
     static constexpr std::string_view UpdateMetadataId = "Retro.UpdateMetadata";
     static constexpr std::string_view ImportGameIdsId = "Retro.ImportGameIds";
     static constexpr std::string_view HashGamesId = "Retro.HashGames";
+    static constexpr std::string_view IdentifyGamesId = "Retro.IdentifyGames";
     static constexpr std::string_view SystemClassName = "RetroSystem";
     static constexpr std::string_view GameClassName = "RetroGame";
 
@@ -64,6 +65,8 @@ public:
     void UpdateMetadata();
     void ImportGameIds();
     void HashGames();
+    // Needs DatPaths or LibretroDatabasePath in the Games Config; says so in the log (and starts nothing) when neither is set.
+    void IdentifyGames();
 
     bool CanImportData() const;
     bool CanImportNewGames() const;
@@ -71,6 +74,7 @@ public:
     bool CanUpdateMetadata() const;
     bool CanImportGameIds() const;
     bool CanHashGames() const;
+    bool CanIdentifyGames() const;
 
     // The open question of Prune Missing Games, or null.
     GenericData::GDEMessageDialog* PruneDialog() const { return m_pruneDialog; }

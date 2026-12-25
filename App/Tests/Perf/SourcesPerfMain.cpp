@@ -5,6 +5,9 @@
 //   RetroManagerSourcesPerf --phase batch [--files N]         scan and hash N small generated files, cold and with a warm index (default 5000)
 //   RetroManagerSourcesPerf --phase import [--games N] [--systems N] [--heap-in-run 1]  Import Data of N generated games in N systems (default 50000 in 25), repeat, undo, save;
 //                                                  memory after each phase (--heap-in-run walks the heaps inside the first import too: that run's times are not valid)
+//   RetroManagerSourcesPerf --phase identify [--games N] [--systems N] [--files N] [--entries N]  Identify Games of N generated games (default 50000 in 25) against N generated DAT files
+//                                                  (default 300 files, 1,000,000 entries in all); times, longest main-thread stall, memory, undo, repeat
+//   RetroManagerSourcesPerf --phase dat-dom|dat-stream [--mb N]  read a generated MAME-style XML DAT of N MB (default 250) with the library's XmlDocument or the streaming reader
 // Output: plain lines "name: value unit". Generated files live in a temporary folder that is removed again.
 #include <cstdio>
 #include <cstdlib>
@@ -23,6 +26,7 @@
 #include "Hashing/RomIndex.h"
 #include "Import/RomScanner.h"
 #include "Data/RetroDescriptionWidgets.h"
+#include "Perf/IdentifyPerf.h"
 #include "Perf/ImportPerf.h"
 #include "Perf/PerfProcess.h"
 #include "Perf/PerfTimer.h"
@@ -208,6 +212,7 @@ int main(int argc, char** argv)
     int megabytes = 384;
     int files = 5000;
     int systems = 25;
+    int entries = 1000000;
     bool heapInRun = false;
     for (int i = 1; i + 1 < argc; i += 2)
     {
@@ -221,6 +226,8 @@ int main(int argc, char** argv)
             files = std::atoi(argv[i + 1]);
         else if (std::strcmp(argv[i], "--systems") == 0)
             systems = std::atoi(argv[i + 1]);
+        else if (std::strcmp(argv[i], "--entries") == 0)
+            entries = std::atoi(argv[i + 1]);
         else if (std::strcmp(argv[i], "--heap-in-run") == 0)
             heapInRun = std::atoi(argv[i + 1]) != 0;
     }
@@ -236,12 +243,16 @@ int main(int argc, char** argv)
             return BatchPhase(files);
         if (phase == "import")
             return ImportPhase(games == 20000 ? 50000 : games, systems, heapInRun);
+        if (phase == "identify")
+            return IdentifyPhase(games == 20000 ? 50000 : games, systems, files == 5000 ? 300 : files, entries);
+        if (phase == "dat-dom" || phase == "dat-stream")
+            return DatXmlPhase(megabytes == 384 ? 250 : megabytes, phase == "dat-dom");
     }
     catch (const std::exception& exception)
     {
         std::fprintf(stderr, "error: %s\n", exception.what());
         return 1;
     }
-    std::fprintf(stderr, "usage: RetroManagerSourcesPerf --phase gamelist|throughput|batch|import [--games N] [--mb N] [--files N] [--systems N] [--heap-in-run 1]\n");
+    std::fprintf(stderr, "usage: RetroManagerSourcesPerf --phase gamelist|throughput|batch|import|identify|dat-dom|dat-stream [--games N] [--mb N] [--files N] [--systems N] [--heap-in-run 1] [--entries N]\n");
     return 2;
 }

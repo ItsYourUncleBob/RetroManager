@@ -11,7 +11,7 @@ Every class is a C++ class written with the library's `GD_*` macros, in `App/Src
 ```
 RetroProject                         ProjectName, ScrapeCacheRoot
   Games (GamesData)                  fixed
-    Games Config (GamesConfig)       fixed; the sources, in priority order
+    Games Config (GamesConfig)       fixed; the sources, in priority order; DatPaths, LibretroDatabasePath
       RetroImageSource               a disk image file
       RetroFolderSource              a share folder or a plain ROM folder
         MetaDataMapEntry             gamelist tag mapping, under either source
@@ -91,12 +91,13 @@ in a project bypasses every notification of the library (no repaint, no dirty fl
 - **`RetroGame`**: the item's own name is the game name (the gamelist `<name>`); two games of a system may share
   a name. Groups of properties: selection (`IsIncluded`, `MakeFavorite`, `MakeKidGame`, `OurRanking`,
   `RomPath`), text metadata (description, rating, dates, people, genre, players, region ...), hashes (`Crc32`,
-  `Md5`, `Sha1`, RetroAchievements values), device state (`IsFavorite`, `IsHidden`, `IsKidGame`, `PlayCount`,
+  `Md5`, `Sha1`, RetroAchievements values), identification (`IdentifiedName`, `IdentifiedBy`, `DumpStatus`: read-only,
+  set by Identify Games, `Docs/Design/Identification.md`), device state (`IsFavorite`, `IsHidden`, `IsKidGame`, `PlayCount`,
   `LastPlayed`, `GameTime`), media paths (15 fixed ones plus `CustomMediaPaths`, tag to path), and 16 references
   `SourceFor...` to the source each file came from.
-- `MetadataOrigins` (read-only dictionary, field name to `Source` / `Scraped` / `User`) records where a text
+- `MetadataOrigins` (read-only dictionary, field name to `Source` / `Scraped` / `User` / `Identified`) records where a text
   field's value came from; a field not listed came from the source. Precedence when values meet: typed by the
-  user, then scraped, then the source gamelist.
+  user, then scraped, then identified (a name taken from a DAT file), then the source gamelist.
 
 ### Scraper side
 

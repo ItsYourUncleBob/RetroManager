@@ -2,6 +2,8 @@
 
 #include <atomic>
 #include <expected>
+#include <string>
+#include <string_view>
 
 #include "Error.h"
 #include "Import/RomScanOptions.h"
@@ -31,6 +33,12 @@ public:
     [[nodiscard]] static std::expected<RomScanResult, GenericData::Error> Scan(const FileSource& source, const RetroSystemInfo& system,
                                                                                const SystemFolderMap& folders = {}, const RomScanOptions& options = {},
                                                                                const std::atomic<bool>* cancel = nullptr);
+
+    // The name a ROM file gets as a game when nothing better is known: the file name without its last extension ("Game.sfc" -> "Game";
+    // ".hidden" stays whole). RomCandidate::defaultName is this.
+    [[nodiscard]] static std::string DefaultNameOf(std::string_view fileName);
+    // The same for a game's RomPath ("./Disc Game/Disc Game.cue" -> "Disc Game"): the part after the last slash or backslash.
+    [[nodiscard]] static std::string DefaultNameOfRomPath(std::string_view romPath);
 };
 
 } // namespace RetroManager

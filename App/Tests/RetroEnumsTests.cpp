@@ -65,3 +65,10 @@ TEST_CASE("Scrape cache enums keep the integers of the old cache (survey 4.2)")
         CHECK(static_cast<int>(RegionEnum::Japan) == 4);
     }
 }
+
+TEST_CASE("The origin and the dump status are stored by name; new entries are appended")
+{
+    CheckPinned("MetadataOrigin", {"Source", "Scraped", "User", "Identified"});
+    CHECK(static_cast<int>(MetadataOrigin::Identified) == 3);
+    CheckPinned("DumpStatus", {"NotChecked", "Known", "Unknown"});
+}

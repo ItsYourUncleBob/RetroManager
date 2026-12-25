@@ -8,13 +8,18 @@
 #include "Application/GDEEditorApplication.h"
 #include "Commands/GDECommandRegistry.h"
 #include "Data/Games/RetroGame.h"
+#include "Data/Games/GamesConfig.h"
+#include "Data/Games/GamesData.h"
 #include "Data/Games/RetroSystem.h"
 #include "Dialogs/GDEMessageDialog.h"
 #include "Documents/GDEDocumentManager.h"
+#include "GDDocument.h"
 #include "GDObject.h"
 #include "GDSelection.h"
 #include "Hashing/HashGamesTypes.h"
+#include "Identify/IdentifyTypes.h"
 #include "Import/ImportCommandKind.h"
+#include "Log.h"
 #include "Menus/GDEMenuModel.h"
 #include "Systems/RetroSystemTableService.h"
 #include "Tree/GDEProjectTree.h"
@@ -46,6 +51,9 @@ RetroServiceCommands::RetroServiceCommands(GDEEditorApplication& editor) : m_edi
     command = RetroCommandRegistration::Obtain(commands, std::string(HashGamesId), "Compute Hashes",
                                                    "Compute the CRC-32, MD5 and SHA-1 of the ROMs of the selected systems (else all) that have no hashes yet");
     command->Bind(this, &RetroServiceCommands::HashGames, &RetroServiceCommands::CanHashGames);
+    command = RetroCommandRegistration::Obtain(commands, std::string(IdentifyGamesId), "Identify Games",
+                                                   "Name the games of the selected systems (else all) from the DAT files of the project's Games Config, found by the hashes (compute hashes first)");
+    command->Bind(this, &RetroServiceCommands::IdentifyGames, &RetroServiceCommands::CanIdentifyGames);
 
     if (GDEProjectTree* tree = editor.ProjectTree())
     {
@@ -53,6 +61,7 @@ RetroServiceCommands::RetroServiceCommands(GDEEditorApplication& editor) : m_edi
         tree->AddContextCommand(std::string(PruneMissingGamesId), std::string(SystemClassName));
         tree->AddContextCommand(std::string(UpdateMetadataId), std::string(SystemClassName));
         tree->AddContextCommand(std::string(HashGamesId), std::string(SystemClassName));
+        tree->AddContextCommand(std::string(IdentifyGamesId), std::string(SystemClassName));
         tree->AddContextCommand(std::string(UpdateMetadataId), std::string(GameClassName));
     }
 }
@@ -66,6 +75,7 @@ void RetroServiceCommands::BuildMenu(GDEMenuModel& model) const
     model.AddCommand(std::string(UpdateMetadataId));
     model.AddCommand(std::string(ImportGameIdsId));
     model.AddCommand(std::string(HashGamesId));
+    model.AddCommand(std::string(IdentifyGamesId));
 }
 
 bool RetroServiceCommands::CanRun() const
@@ -99,6 +109,11 @@ bool RetroServiceCommands::CanImportGameIds() const
 }
 
 bool RetroServiceCommands::CanHashGames() const
+{
+    return CanRun();
+}
+
+bool RetroServiceCommands::CanIdentifyGames() const
 {
     return CanRun();
 }
@@ -254,6 +269,54 @@ void RetroServiceCommands::HashGames()
     else if (systems.size() > 1)
         command += std::format(" ({} systems)", systems.size());
     m_jobs.StartHash(std::move(request), std::move(command));
+}
+
+void RetroServiceCommands::IdentifyGames()
+{
+    if (!CanIdentifyGames())
+        return;
+    // Without DAT files named there is nothing to read: say so in the log instead of opening a progress dialog for nothing.
+    bool settingsSet = false;
+    if (const GDItem* root = m_editor.Documents().Current()->Root())
+    {
+        for (const auto& games : root->Children())
+        {
+            if (dynamic_cast<const GamesData*>(games.get()) == nullptr)
+                continue;
+            for (const auto& child : games->Children())
+            {
+                const auto* config = dynamic_cast<const GamesConfig*>(child.get());
+                if (config != nullptr && (!config->DatPaths().empty() || !config->LibretroDatabasePath().empty()))
+                    settingsSet = true;
+            }
+        }
+    }
+    if (!settingsSet)
+    {
+        Log::Warning() << "Identify Games: no DAT files are named. Set DatPaths (DAT files or folders) or LibretroDatabasePath in the Games Config of the project.";
+        return;
+    }
+    IdentifyRequest request;
+    std::string command = "Identify Games";
+    std::vector<const RetroSystem*> systems;
+    for (const RetroSystem* system : SelectedSystems())
+        systems.push_back(system);
+    if (systems.empty())
+    {
+        for (const RetroGame* game : SelectedGames())
+        {
+            const auto* parent = dynamic_cast<const RetroSystem*>(game->Owner());
+            if (parent != nullptr && std::ranges::find(systems, parent) == systems.end())
+                systems.push_back(parent);
+        }
+    }
+    for (const RetroSystem* system : systems)
+        request.systems.push_back(system->Id());
+    if (systems.size() == 1)
+        command += std::format(" ({})", systems.front()->Name());
+    else if (systems.size() > 1)
+        command += std::format(" ({} systems)", systems.size());
+    m_jobs.StartIdentify(std::move(request), std::move(command));
 }
 
 } // namespace RetroManager

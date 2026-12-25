@@ -48,6 +48,8 @@ file(GLOB_RECURSE RetroCoreSources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Import/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Hashing/*.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Hashing/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Identify/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Identify/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Browser/*.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Browser/*.cpp")
 add_library(RetroManagerCore STATIC ${RetroCoreSources})
@@ -91,6 +93,9 @@ target_compile_definitions(RetroManagerTests PRIVATE GD_ASSETS_ROOT="${GD_ASSETS
     RETRO_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/App/Tests/Data"
     RETRO_ASSETS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/App/Assets")
 target_link_libraries(RetroManagerTests PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,RetroManagerCore>" GDSerialization doctest GDWarnings)
+if(WIN32)
+    target_link_libraries(RetroManagerTests PRIVATE psapi)
+endif()
 add_test(NAME RetroManagerTests COMMAND RetroManagerTests)
 
 # Opens the small project, runs three frames under SDL's dummy video driver with a throw-away settings file and exits 0.
@@ -105,6 +110,7 @@ file(GLOB_RECURSE RetroUiTestSources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Tests/Ui/*.cpp")
 add_executable(RetroManagerUiTests ${RetroUiTestSources}
     App/Tests/Support/TestBytes.cpp
+    App/Tests/Support/TestDatFiles.cpp
     App/Tests/Support/TestDiskImage.cpp
     App/Tests/Support/TestExt4Writer.cpp
     App/Tests/Support/TestFolder.cpp
@@ -152,6 +158,7 @@ endif()
 # Build\<Preset>\Bin\RetroManagerSourcesPerf.exe --phase gamelist|throughput|batch|import.
 add_executable(RetroManagerSourcesPerf
     App/Tests/Perf/SourcesPerfMain.cpp
+    App/Tests/Perf/IdentifyPerf.cpp
     App/Tests/Perf/ImportPerf.cpp
     App/Tests/Perf/PerfProcess.cpp
     App/Tests/Support/TestBytes.cpp

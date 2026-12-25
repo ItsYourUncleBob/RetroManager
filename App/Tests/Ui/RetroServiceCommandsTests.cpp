@@ -7,9 +7,11 @@
 #include <vector>
 
 #include "Commands/GDECommandRegistry.h"
+#include "Data/Games/GamesConfig.h"
 #include "Data/Games/RetroGame.h"
 #include "Data/Games/RetroSystem.h"
 #include "Menus/GDEMenuModel.h"
+#include "Support/TestDatFiles.h"
 #include "Support/TestLogCapture.h"
 #include "Tree/GDEProjectTree.h"
 #include "UiImportFixture.h"
@@ -30,7 +32,8 @@ namespace
 {
 
 constexpr std::string_view AllIds[] = {RetroServiceCommands::ImportDataId, RetroServiceCommands::ImportNewGamesId, RetroServiceCommands::PruneMissingGamesId,
-                                       RetroServiceCommands::UpdateMetadataId, RetroServiceCommands::ImportGameIdsId, RetroServiceCommands::HashGamesId};
+                                       RetroServiceCommands::UpdateMetadataId, RetroServiceCommands::ImportGameIdsId, RetroServiceCommands::HashGamesId,
+                                       RetroServiceCommands::IdentifyGamesId};
 
 // The commands offered by the context menu of the item at `path`.
 std::vector<std::string> ContextCommands(UiImportFixture& f, std::string_view path)
@@ -93,6 +96,7 @@ TEST_CASE("The service commands exist with their labels and no default shortcut"
                                                                 {RetroServiceCommands::UpdateMetadataId, "Update Metadata"},
                                                                 {RetroServiceCommands::ImportGameIdsId, "Import Game IDs Only"},
                                                                 {RetroServiceCommands::HashGamesId, "Compute Hashes"},
+                                                                {RetroServiceCommands::IdentifyGamesId, "Identify Games"},
                                                                 {"Retro.BrowseImage", "Browse Image..."}};
     for (const auto& [id, label] : expected)
     {
@@ -114,6 +118,7 @@ TEST_CASE("The Collection menu holds the project-wide commands and the context m
     CHECK(model.IndexOfCommand(std::string(RetroServiceCommands::UpdateMetadataId)) >= 0);
     CHECK(model.IndexOfCommand(std::string(RetroServiceCommands::ImportGameIdsId)) >= 0);
     CHECK(model.IndexOfCommand(std::string(RetroServiceCommands::HashGamesId)) >= 0);
+    CHECK(model.IndexOfCommand(std::string(RetroServiceCommands::IdentifyGamesId)) == model.IndexOfCommand(std::string(RetroServiceCommands::HashGamesId)) + 1);
     CHECK(model.IndexOfCommand("Retro.BrowseImage") >= 0);
     CHECK(model.IndexOfCommand(std::string(RetroServiceCommands::ImportNewGamesId)) < 0);
     CHECK(model.IndexOfCommand(std::string(RetroServiceCommands::PruneMissingGamesId)) < 0);
@@ -123,6 +128,7 @@ TEST_CASE("The Collection menu holds the project-wide commands and the context m
     CHECK(Has(system, RetroServiceCommands::PruneMissingGamesId));
     CHECK(Has(system, RetroServiceCommands::UpdateMetadataId));
     CHECK(Has(system, RetroServiceCommands::HashGamesId));
+    CHECK(Has(system, RetroServiceCommands::IdentifyGamesId));
     CHECK_FALSE(Has(system, RetroServiceCommands::ImportDataId));
     CHECK_FALSE(Has(system, "Retro.BrowseImage"));
 
@@ -132,6 +138,7 @@ TEST_CASE("The Collection menu holds the project-wide commands and the context m
     CHECK(Has(game, RetroServiceCommands::UpdateMetadataId));
     CHECK_FALSE(Has(game, RetroServiceCommands::ImportNewGamesId));
     CHECK_FALSE(Has(game, RetroServiceCommands::HashGamesId));
+    CHECK_FALSE(Has(game, RetroServiceCommands::IdentifyGamesId));
 
     const std::vector<std::string> image = ContextCommands(f, "Games/Games Config/Test Image");
     CHECK(Has(image, "Retro.BrowseImage"));
@@ -397,6 +404,90 @@ TEST_CASE("Compute Hashes through the command sets the hashes of the imported ga
     CHECK_FALSE(f.ui.Text("Games/Systems/snes/Folder Quest", "Crc32").empty());
     CHECK_FALSE(f.ui.Text("Games/Systems/snes/Folder Quest", "Sha1").empty());
     CHECK(log.Count(LogLevel::Info, "Hash Games:") == 1);
+}
+
+// Imports the two snes games, gives them made-up hashes and writes a DAT file that names the first; returns the DAT folder.
+static std::filesystem::path PrepareIdentify(UiImportFixture& f, bool setDatPaths)
+{
+    RunImport(f);
+    REQUIRE(f.ChildCount("Games/Systems/snes") == 2);
+    auto& quest = dynamic_cast<RetroGame&>(f.ui.Find("Games/Systems/snes/Folder Quest"));
+    auto& other = dynamic_cast<RetroGame&>(f.ui.Find("Games/Systems/snes/Other Game"));
+    quest.SetSha1(TestDatFiles::Sha1(1));
+    other.SetSha1(TestDatFiles::Sha1(2));
+    const std::filesystem::path dats = f.project.FilesRoot() / "dats";
+    TestDatEntry entry;
+    entry.name = "Folder Quest (USA) (Rev 2)";
+    entry.sha1 = TestDatFiles::Sha1(1);
+    TestDatFiles::WriteXml(dats / "snes.dat", "Made-up SNES", {entry});
+    if (setDatPaths)
+        dynamic_cast<GamesConfig&>(f.ui.Find("Games/Games Config")).DatPathsMutable().push_back(dats.string());
+    return dats;
+}
+
+TEST_CASE("Identify Games without DAT settings says so in the log and starts nothing")
+{
+    UiImportFixture f;
+    PrepareIdentify(f, false);
+    TestLogCapture log;
+    f.ui.editor->Selection().Clear();
+    f.extensions->Services().IdentifyGames();
+    CHECK_FALSE(f.extensions->Services().Jobs().IsBusy());
+    CHECK(f.extensions->Services().Jobs().Dialog() == nullptr);
+    CHECK(log.Count(LogLevel::Warning, "Identify Games: no DAT files are named") == 1);
+    CHECK(f.ui.Find("Games/Systems/snes/Folder Quest").Name() == "Folder Quest");
+}
+
+TEST_CASE("Identify Games runs under the progress dialog, names the games, logs the summary and one undo restores them")
+{
+    UiImportFixture f;
+    PrepareIdentify(f, true);
+    TestLogCapture log;
+    const std::size_t undoBefore = f.ui.editor->Stack().Position();
+    RetroJobController& jobs = f.extensions->Services().Jobs();
+    f.ui.Select("Games/Systems/snes");
+    f.extensions->Services().IdentifyGames();
+    REQUIRE(jobs.IsBusy());
+    GDEProgressDialog* dialog = jobs.Dialog();
+    REQUIRE(dialog != nullptr);
+    CHECK(dialog->Title() == "Identify Games (snes)");
+    CHECK(dialog->IsModal());
+    CHECK(dialog->IsCancellable());
+    REQUIRE(f.WaitForJobs());
+    CHECK(jobs.Dialog() == nullptr);
+    CHECK_FALSE(f.ui.editor->MainWindow().HasModalChild());
+
+    f.ui.Find("Games/Systems/snes/Folder Quest (USA) (Rev 2)");
+    CHECK(f.ui.Text("Games/Systems/snes/Folder Quest (USA) (Rev 2)", "DumpStatus") == "Known");
+    CHECK(f.ui.Text("Games/Systems/snes/Folder Quest (USA) (Rev 2)", "IdentifiedBy") == "Made-up SNES");
+    CHECK(f.ui.Text("Games/Systems/snes/Other Game", "DumpStatus") == "Unknown");
+    CHECK(f.ui.editor->Stack().Position() == undoBefore + 1);
+    CHECK(log.Count(LogLevel::Info, "Identify Games: looked at 2 game(s): 1 identified, 1 unknown") == 1);
+
+    f.ui.editor->Stack().Undo();
+    f.ui.Settle();
+    f.ui.Find("Games/Systems/snes/Folder Quest");
+    CHECK(f.ui.Text("Games/Systems/snes/Other Game", "DumpStatus") == "NotChecked");
+    CHECK(f.ui.editor->Stack().Position() == undoBefore);
+}
+
+TEST_CASE("The dialog's Cancel button cancels Identify Games and the project stays unchanged")
+{
+    UiImportFixture f;
+    PrepareIdentify(f, true);
+    TestLogCapture log;
+    const std::size_t undoBefore = f.ui.editor->Stack().Position();
+    f.ui.editor->Selection().Clear();
+    RetroJobController& jobs = f.extensions->Services().Jobs();
+    f.extensions->Services().IdentifyGames();
+    REQUIRE(jobs.Dialog() != nullptr);
+    jobs.Dialog()->CancelButton()->Click();
+    REQUIRE(f.WaitForJobs());
+    CHECK_FALSE(jobs.IsBusy());
+    CHECK(f.ui.editor->Stack().Position() == undoBefore);
+    f.ui.Find("Games/Systems/snes/Folder Quest");
+    CHECK(f.ui.Text("Games/Systems/snes/Other Game", "DumpStatus") == "NotChecked");
+    CHECK(log.Count(LogLevel::Info, "Identify Games: cancelled; the project was not changed") == 1);
 }
 
 TEST_CASE("Prune Missing Games asks first and excludes the games no list has")

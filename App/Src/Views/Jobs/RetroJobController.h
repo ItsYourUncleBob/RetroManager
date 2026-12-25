@@ -6,6 +6,7 @@
 #include "Application/GDEJob.h"
 #include "Dialogs/GDEDialog.h"
 #include "Hashing/HashGamesTypes.h"
+#include "Identify/IdentifyTypes.h"
 #include "Import/ImportRequest.h"
 #include "Signals.h"
 
@@ -48,6 +49,7 @@ public:
     // missing. `command` is the label of the job ("Import Data").
     bool StartImport(ImportRequest request, std::string command);
     bool StartHash(HashGamesRequest request, std::string command);
+    bool StartIdentify(IdentifyRequest request, std::string command);
 
     // The state of IsBusy changed.
     GenericData::Signal<> BusyChanged;

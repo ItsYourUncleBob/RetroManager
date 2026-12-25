@@ -31,14 +31,6 @@ std::string ExtensionOf(std::string_view name)
     return StringUtil::ToLowerAscii(name.substr(dot));
 }
 
-std::string WithoutExtension(std::string_view name)
-{
-    const std::size_t dot = name.find_last_of('.');
-    if (dot == std::string_view::npos || dot == 0)
-        return std::string(name);
-    return std::string(name.substr(0, dot));
-}
-
 // Predicate: the candidate's share path is in the set of lower-case hidden paths.
 struct IsHidden
 {
@@ -115,7 +107,7 @@ private:
         rom.relativePath = rom.sharePath.substr(m_result.systemDirectory.size() == 1 ? 1 : m_result.systemDirectory.size() + 1);
         rom.size = entry.size;
         rom.modifiedTime = entry.modifiedTime;
-        rom.defaultName = WithoutExtension(entry.name);
+        rom.defaultName = RomScanner::DefaultNameOf(entry.name);
         if (extension == ".m3u" || extension == ".cue")
             m_playlists.push_back(m_result.roms.size());
         m_result.roms.push_back(std::move(rom));
@@ -161,6 +153,20 @@ private:
 };
 
 } // namespace
+
+std::string RomScanner::DefaultNameOf(std::string_view fileName)
+{
+    const std::size_t dot = fileName.find_last_of('.');
+    if (dot == std::string_view::npos || dot == 0)
+        return std::string(fileName);
+    return std::string(fileName.substr(0, dot));
+}
+
+std::string RomScanner::DefaultNameOfRomPath(std::string_view romPath)
+{
+    const std::size_t slash = romPath.find_last_of("/\\");
+    return DefaultNameOf(slash == std::string_view::npos ? romPath : romPath.substr(slash + 1));
+}
 
 std::expected<RomScanResult, Error> RomScanner::Scan(const FileSource& source, const RetroSystemInfo& system, const SystemFolderMap& folders,
                                                      const RomScanOptions& options, const std::atomic<bool>* cancel)

@@ -97,7 +97,7 @@ class RetroGame : public GDItem
     GD_PROPERTY_DICTIONARY(std::string, MetadataOrigin, MetadataOrigins)
     GD_ATTR_READONLY(MetadataOrigins)
     GD_ATTR_GROUP(MetadataOrigins, "Origins")
-    GD_ATTR_TOOLTIP(MetadataOrigins, "Where each text field's value came from (Source, Scraped or User), keyed by field name; a field that is not listed came from the source")
+    GD_ATTR_TOOLTIP(MetadataOrigins, "Where each text field's value came from (Source, Scraped, User or Identified), keyed by field name; a field that is not listed came from the source")
 
     // --- Hashes ---
     GD_PROPERTY(std::string, Crc32, "")
@@ -120,6 +120,20 @@ class RetroGame : public GDItem
     GD_ATTR_READONLY(CheevosId)
     GD_ATTR_GROUP(CheevosId, "Hashes")
     GD_ATTR_TOOLTIP(CheevosId, "RetroAchievements game id")
+
+    // --- Identification (set by Identify Games from the DAT files) ---
+    GD_PROPERTY(std::string, IdentifiedName, "")
+    GD_ATTR_READONLY(IdentifiedName)
+    GD_ATTR_GROUP(IdentifiedName, "Identification")
+    GD_ATTR_TOOLTIP(IdentifiedName, "The name the DAT file gives this ROM, found by its hashes (the set description for an arcade game)")
+    GD_PROPERTY(std::string, IdentifiedBy, "")
+    GD_ATTR_READONLY(IdentifiedBy)
+    GD_ATTR_GROUP(IdentifiedBy, "Identification")
+    GD_ATTR_TOOLTIP(IdentifiedBy, "The name of the DAT file that identified the game (the name in its header)")
+    GD_PROPERTY(::RetroManager::DumpStatus, DumpStatus, ::RetroManager::DumpStatus::NotChecked)
+    GD_ATTR_READONLY(DumpStatus)
+    GD_ATTR_GROUP(DumpStatus, "Identification")
+    GD_ATTR_TOOLTIP(DumpStatus, "Known: a DAT file lists this ROM. Unknown: the game has hashes and no DAT file lists them. NotChecked: not identified yet, or no hashes")
 
     // --- User State (found on the device) ---
     GD_PROPERTY(bool, IsFavorite, false)

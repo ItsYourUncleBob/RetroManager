@@ -26,6 +26,8 @@
             "$name": "Games Config",
             "$order": "0x0000000000100000",
             "Comments": "",
+            "LibretroDatabasePath": "D:/Example/libretro-database",
+            "DatPaths": [ "D:/Example/dats", "D:/Example/dats/example.dat" ],
             "$children": [
               {
                 "$type": "RetroImageSource",

@@ -63,7 +63,10 @@ Importing: select the `Games Config` item and add sources (a folder with ROMs, g
 of a Batocera share) in the project tree. Mark what each source supplies (ROMs, metadata, BIOS) in its properties, then
 `Collection > Import Data` (or `Import New Games`, `Prune Missing Games`, `Update Metadata` in the context menu of a system). A progress
 dialog with a Cancel button locks the window while it runs; the summary is in the Output panel; one Undo takes the whole import back.
-`Collection > Compute Hashes` fills CRC-32, MD5 and SHA-1. `Collection > Browse Image...` (or right-click an image source) opens the
+`Collection > Compute Hashes` fills CRC-32, MD5 and SHA-1. `Collection > Identify Games` (or the context menu of a system) names the games from your DAT
+files (No-Intro, Redump, MAME; or a libretro-database folder), found by those hashes: put the DAT files or folders in `DatPaths` and the libretro
+folder in `LibretroDatabasePath` of the Games Config first. It sets `IdentifiedName`, `IdentifiedBy` and `DumpStatus`, and replaces a name that is still the file
+name; nothing is bundled and nothing goes online (`Docs/Design/Identification.md`). `Collection > Browse Image...` (or right-click an image source) opens the
 image: partitions, files, search, preview, and Export File... / Export Directory... to a folder outside the project's folder sources.
 A small made-up project for trying things out is in `App/Tests/Data/SmallProject` (`Small.rmproj`). The tests compare
 that folder byte for byte, and saving writes into the folder that is open, so never save into it: copy it somewhere

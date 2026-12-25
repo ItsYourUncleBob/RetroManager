@@ -163,6 +163,8 @@ TestProjectBuilder::TestProjectBuilder(TestProjectMode mode)
         TestValues::SetBool(*folderSource, "UseForMetaData", true);
         TestValues::SetBool(*folderSource, "UseForBios", true);
         TestValues::SetText(*folderSource, "FolderPath", "D:/Example/share");
+        TestValues::SetStrings(*gamesConfig, "DatPaths", {"D:/Example/dats", "D:/Example/dats/example.dat"});
+        TestValues::SetText(*gamesConfig, "LibretroDatabasePath", "D:/Example/libretro-database");
         TestValues::SetText(*folderSource, "MediaSearchPattern", "media/{Tag}/{GameName}.*");
         TestValues::SetEnum(*folderSource, "MetaDataMode", "Exclude");
         TestValues::SetText(*mapEntry, "SrcTag", "controlpanel");
@@ -175,6 +177,10 @@ TestProjectBuilder::TestProjectBuilder(TestProjectMode mode)
         TestValues::SetBool(*p.quest, "IsIncluded", true);
         TestValues::SetBool(*p.quest, "MakeFavorite", true);
         TestValues::SetText(*p.quest, "RomPath", "./example-quest.zip");
+        TestValues::SetText(*p.quest, "IdentifiedName", "Example Quest (USA)");
+        TestValues::SetText(*p.quest, "IdentifiedBy", "Example DAT");
+        TestValues::SetEnum(*p.quest, "DumpStatus", "Known");
+        TestValues::SetEnum(*p.racer, "DumpStatus", "Unknown");
         TestValues::SetText(*p.quest, "Description", "A made-up adventure.\nIt exists only in tests.");
         TestValues::SetFloat(*p.quest, "Rating", 0.75f);
         TestValues::SetText(*p.quest, "Developer", "Example Studio");

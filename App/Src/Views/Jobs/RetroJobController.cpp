@@ -10,6 +10,7 @@
 #include "Log.h"
 #include "Systems/RetroSystemTableService.h"
 #include "Views/Jobs/HashGamesJob.h"
+#include "Views/Jobs/IdentifyGamesJob.h"
 #include "Views/Jobs/ImportJob.h"
 
 namespace RetroManager
@@ -70,6 +71,16 @@ bool RetroJobController::StartHash(HashGamesRequest request, std::string command
         return false;
     Adopt(std::make_unique<HashGamesJob>(m_editor.Application(), *document, m_editor.Stack(), std::move(request), RetroSystemTableService::Table(),
                                          std::move(command)));
+    return true;
+}
+
+bool RetroJobController::StartIdentify(IdentifyRequest request, std::string command)
+{
+    GDDocument* document = nullptr;
+    if (!CanStart(document))
+        return false;
+    Adopt(std::make_unique<IdentifyGamesJob>(m_editor.Application(), *document, m_editor.Stack(), std::move(request), RetroSystemTableService::Table(),
+                                             std::move(command)));
     return true;
 }
 
