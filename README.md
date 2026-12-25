@@ -4,9 +4,10 @@ A manager for games and game media for EmulationStation based systems: Batocera,
 It builds curated collections from large ROM sets: import the games, pick the ones worth keeping, scrape and
 compose their media, and export the result in place to a local folder or to a device's share.
 
-The project is in development. What exists today is the application shell and the complete project data model
-(systems, games, scraper configuration, scraped data, mixes, destinations); importing, scraping and exporting are
-the stages that follow. The plan is in `Docs/PlanningDocs/RetroManagerPlan.md`.
+The project is in development. What exists today: the project data model, importing games from folders and
+Batocera disk images, an image browser, offline identification of games from DAT files, and curation (filtering by
+top-games lists, bulk commands, a games table). Scraping, media composition and exporting are the stages that follow.
+The plan is in `Docs/PlanningDocs/RetroManagerPlan.md`.
 
 ## Requirements
 
@@ -57,27 +58,42 @@ Build\Win64-Debug\Bin\RetroManager.exe [project folder]
 A project is a folder: one `<name>.rmproj` file (JSON) plus one file per system under `Systems/` and `Scraped/`.
 `File > New` starts an empty project; `Collection > Add Systems...` adds systems from the built-in system table.
 `Collection > Hide Excluded` hides the systems and games that are not included (the project tree marks them with an
-X and shows the number of included games beside each system and Games).
+X and shows the number of included games beside each system and Games). Every command below is one `Edit > Undo`
+step, and the long ones run under a progress dialog with a Cancel button that locks the window; their summaries are
+in the Output panel.
 
-Importing: select the `Games Config` item and add sources (a folder with ROMs, game lists and media, or a disk image file
-of a Batocera share) in the project tree. Mark what each source supplies (ROMs, metadata, BIOS) in its properties, then
-`Collection > Import Data` (or `Import New Games`, `Prune Missing Games`, `Update Metadata` in the context menu of a system). A progress
-dialog with a Cancel button locks the window while it runs; the summary is in the Output panel; one Undo takes the whole import back.
-`Collection > Compute Hashes` fills CRC-32, MD5 and SHA-1. `Collection > Identify Games` (or the context menu of a system) names the games from your DAT
-files (No-Intro, Redump, MAME; or a libretro-database folder), found by those hashes: put the DAT files or folders in `DatPaths` and the libretro
-folder in `LibretroDatabasePath` of the Games Config first. It sets `IdentifiedName`, `IdentifiedBy` and `DumpStatus`, and replaces a name that is still the file
-name; nothing is bundled and nothing goes online (`Docs/Design/Identification.md`). `Collection > Filter By List File...` (or the context menu of a system) keeps the games that a list of top games names, in the list's order (one title per
-line, `#` comments, `:` between aliases): the others are excluded, `OurRanking` is set, and a dialog shows the unmatched entries and the matches that
-scored low. Set the folder of your lists in `Tools > Options...` (page Retro Manager, `TopListsFolder`); one `Edit > Undo` takes the filter back
-(`Docs/Design/Curation.md`). `Collection > Browse Image...` (or right-click an image source) opens the
-image: partitions, files, search, preview, and Export File... / Export Directory... to a folder outside the project's folder sources.
+**Importing** (`Docs/Design/Sources.md`, `Import.md`). Select the `Games Config` item and add sources in the project
+tree: a folder with ROMs, game lists and media, or a disk image file of a Batocera share. Mark what each source
+supplies (ROMs, metadata, BIOS) in its properties, then `Collection > Import Data` (or `Import New Games`,
+`Prune Missing Games`, `Update Metadata` in the context menu of a system). A ROM folder is scanned beside its game
+list, so games the list does not name are imported too.
 
-Curating: select systems (or games, or the `Systems` item) in the project tree, then `Collection > Curation`: Include All, Exclude All, Exclude Low Rated,
-Order Alphabetically, Order By Ranking, Clear / Copy Favorites and Clear / Copy Kid Games (the first five are in the context menu of a system too). They need a
-selection, each is one `Edit > Undo` step, and each writes a line per system to the Output panel ("snes: 412 excluded, 316 kept"). Exclude Low Rated reads its
-threshold, keep list of companies and the unrated switch from `Tools > Options...` (page Retro Manager). The **Games** tab next to Table, History and Output lists the
-games of the selected system with the columns Name, Included, Ranking, Rating, Dump, Region and ROM: click a header to sort (the project is not changed), and
-Space, Return on the Included cell or the context menu toggles Included on the selected rows (`Docs/Design/Curation.md`).
+**Browsing an image** (`Docs/Design/ImageBrowser.md`). `Collection > Browse Image...` (or right-click an image
+source) opens the image: partitions, files, search, preview, and Export File... / Export Directory... to a folder
+outside the project's folder sources. The image is never written.
+
+**Identifying** (`Docs/Design/Identification.md`). `Collection > Compute Hashes` fills CRC-32, MD5 and SHA-1.
+`Collection > Identify Games` (or the context menu of a system) then names the games from your own DAT files
+(No-Intro, Redump or MAME, as Logiqx XML or clrmamepro text) and, after those, from a folder with the libretro
+database: put the DAT files or folders in `DatPaths` and the libretro folder in `LibretroDatabasePath` of the Games
+Config first. It sets `IdentifiedName`, `IdentifiedBy` and `DumpStatus`, and replaces a name only while it is still
+the file name. No DAT file is bundled and nothing goes online.
+
+**Filtering by a list** (`Docs/Design/Curation.md`). `Collection > Filter By List File...` (or the context menu of a
+system) keeps the games that a list of top games names, in the list's order (one title per line, `#` comments, `:`
+between aliases): the others are excluded, `OurRanking` is set, and a dialog shows the unmatched entries and the
+matches that scored low. Set the folder of your lists in `Tools > Options...` (page Retro Manager, `TopListsFolder`).
+
+**Curating.** Select systems (or games, or the `Systems` item) in the project tree, then `Collection > Curation`:
+Include All, Exclude All, Exclude Low Rated, Order Alphabetically, Order By Ranking, Clear / Copy Favorites and
+Clear / Copy Kid Games (the first five are in the context menu of a system too). They need a selection, and each
+writes a line per system to the Output panel ("snes: 412 excluded, 316 kept"). Exclude Low Rated reads its
+threshold, its keep list of companies and the unrated switch from `Tools > Options...` (page Retro Manager).
+
+**The Games tab**, next to Table, History and Output, lists the games of the selected system with the columns Name,
+Included, Ranking, Rating, Dump, Region and ROM: click a header to sort (the project is not changed); Space, Return
+on the Included cell, a double-click or the context menu toggles Included on the selected rows.
+
 A small made-up project for trying things out is in `App/Tests/Data/SmallProject` (`Small.rmproj`). The tests compare
 that folder byte for byte, and saving writes into the folder that is open, so never save into it: copy it somewhere
 else first. A project that names real images or ROM folders belongs outside the repository, or in `LocalTestData/`,
@@ -89,6 +105,9 @@ which git ignores.
 |---|---|
 | `App/Src/Data` | Project data classes |
 | `App/Src/Systems` | System table (`App/Assets/Data/Systems.json`) |
+| `App/Src/Sources`, `App/Src/GameLists`, `App/Src/Hashing`, `App/Src/Import` | Folders and disk images, game lists, ROM hashes, importing |
+| `App/Src/Browser` | Image browser model |
+| `App/Src/Identify`, `App/Src/GameNames`, `App/Src/Curation` | DAT identification, title matching, list filter and bulk commands |
 | `App/Src/Views`, `App/Src/RetroManager` | User interface and the program |
 | `App/Assets` | Icons and data files the application needs |
 | `App/Tests` | Tests, test data, the performance measurement program |
