@@ -65,8 +65,10 @@ of a Batocera share) in the project tree. Mark what each source supplies (ROMs, 
 dialog with a Cancel button locks the window while it runs; the summary is in the Output panel; one Undo takes the whole import back.
 `Collection > Compute Hashes` fills CRC-32, MD5 and SHA-1. `Collection > Browse Image...` (or right-click an image source) opens the
 image: partitions, files, search, preview, and Export File... / Export Directory... to a folder outside the project's folder sources.
-A small made-up project for trying things out is in `App/Tests/Data/SmallProject` (`Small.rmproj`; copy the folder
-first: saving writes into the folder that is open).
+A small made-up project for trying things out is in `App/Tests/Data/SmallProject` (`Small.rmproj`). The tests compare
+that folder byte for byte, and saving writes into the folder that is open, so never save into it: copy it somewhere
+else first. A project that names real images or ROM folders belongs outside the repository, or in `LocalTestData/`,
+which git ignores.
 
 ## Layout
 
