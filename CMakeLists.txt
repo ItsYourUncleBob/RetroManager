@@ -50,6 +50,10 @@ file(GLOB_RECURSE RetroCoreSources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Hashing/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Identify/*.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Identify/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/GameNames/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/GameNames/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Curation/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Curation/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Browser/*.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Browser/*.cpp")
 add_library(RetroManagerCore STATIC ${RetroCoreSources})
@@ -159,6 +163,7 @@ endif()
 add_executable(RetroManagerSourcesPerf
     App/Tests/Perf/SourcesPerfMain.cpp
     App/Tests/Perf/IdentifyPerf.cpp
+    App/Tests/Perf/FilterPerf.cpp
     App/Tests/Perf/ImportPerf.cpp
     App/Tests/Perf/PerfProcess.cpp
     App/Tests/Support/TestBytes.cpp

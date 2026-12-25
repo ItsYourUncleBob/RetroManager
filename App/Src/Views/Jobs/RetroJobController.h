@@ -4,6 +4,7 @@
 #include <string>
 
 #include "Application/GDEJob.h"
+#include "Curation/ListFilterTypes.h"
 #include "Dialogs/GDEDialog.h"
 #include "Hashing/HashGamesTypes.h"
 #include "Identify/IdentifyTypes.h"
@@ -50,9 +51,13 @@ public:
     bool StartImport(ImportRequest request, std::string command);
     bool StartHash(HashGamesRequest request, std::string command);
     bool StartIdentify(IdentifyRequest request, std::string command);
+    // `useLaunchBox` false: match by title only (tests).
+    bool StartListFilter(ListFilterRequest request, std::string command, bool useLaunchBox = true);
 
     // The state of IsBusy changed.
     GenericData::Signal<> BusyChanged;
+    // A Filter By List File job ended without being cancelled (also when it failed: the result says so), after its progress dialog closed.
+    GenericData::Signal<const ListFilterResult&> ListFilterFinished;
 
 private:
     bool CanStart(GenericData::GDDocument*& document) const;

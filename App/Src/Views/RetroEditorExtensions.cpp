@@ -22,6 +22,7 @@
 #include "Systems/RetroSystemTableService.h"
 #include "Views/ImageBrowser/RetroImageBrowserHost.h"
 #include "Views/RetroAddSystemsDialog.h"
+#include "Views/RetroOptions.h"
 #include "Views/RetroServiceCommands.h"
 
 namespace RetroManager
@@ -47,6 +48,7 @@ RetroEditorExtensions::RetroEditorExtensions(GDEEditorApplication& editor) : m_e
         hide->SetDescription("Hide the systems and games that are not included");
     }
     hide->Bind(this, &RetroEditorExtensions::ToggleHideExcluded, nullptr, &RetroEditorExtensions::HidesExcluded);
+    RetroOptions::AddPage(editor);
     m_services = std::make_unique<RetroServiceCommands>(editor);
     m_browser = std::make_unique<RetroImageBrowserHost>(editor);
     editor.AddMenu(std::string(MenuName), "&Collection", this, "Help");

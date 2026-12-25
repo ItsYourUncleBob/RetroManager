@@ -12,6 +12,7 @@
 #include "Views/Jobs/HashGamesJob.h"
 #include "Views/Jobs/IdentifyGamesJob.h"
 #include "Views/Jobs/ImportJob.h"
+#include "Views/Jobs/ListFilterJob.h"
 
 namespace RetroManager
 {
@@ -84,6 +85,18 @@ bool RetroJobController::StartIdentify(IdentifyRequest request, std::string comm
     return true;
 }
 
+bool RetroJobController::StartListFilter(ListFilterRequest request, std::string command, bool useLaunchBox)
+{
+    GDDocument* document = nullptr;
+    if (!CanStart(document))
+        return false;
+    auto job = std::make_unique<ListFilterJob>(m_editor.Application(), *document, m_editor.Stack(), std::move(request), RetroSystemTableService::Table(),
+                                               std::move(command));
+    job->SetUseLaunchBox(useLaunchBox);
+    Adopt(std::move(job));
+    return true;
+}
+
 void RetroJobController::Adopt(std::unique_ptr<RetroRunnerJob> job)
 {
     m_job = job.get();
@@ -103,11 +116,15 @@ void RetroJobController::OnDialogClosed(GDEDialogResult result)
 
 void RetroJobController::OnJobFinished(GDEJob* job, bool cancelled)
 {
-    (void)cancelled;
     if (job == m_job && job != nullptr)
     {
         m_job = nullptr;
         BusyChanged.Emit();
+        if (!cancelled)
+        {
+            if (const auto* filter = dynamic_cast<const ListFilterJob*>(job))
+                ListFilterFinished.Emit(filter->Result());
+        }
     }
 }
 

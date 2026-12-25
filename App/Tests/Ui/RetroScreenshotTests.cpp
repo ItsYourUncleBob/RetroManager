@@ -12,6 +12,7 @@
 #include "Widgets/GDEProgressBar.h"
 #include "Data/Games/RetroImageSource.h"
 #include "UiImportFixture.h"
+#include "Views/RetroListFilterResultDialog.h"
 #include "Views/ImageBrowser/RetroImageBrowserHost.h"
 #include "Views/RetroServiceCommands.h"
 #include "Widgets/GDETreeView.h"
@@ -106,4 +107,33 @@ TEST_CASE("[screenshot] the progress dialog of an import" * doctest::skip(ShotFo
     dialog->LayoutNow();
     REQUIRE(dialog->SaveScreenshot(ShotFolder() / "progress.bmp").has_value());
     REQUIRE(f.WaitForJobs());
+}
+
+TEST_CASE("[screenshot] the result dialog of Filter By List File" * doctest::skip(ShotFolder().empty()))
+{
+    UiImportFixture f;
+    ListFilterResult result;
+    result.systemName = "snes";
+    result.listFileName = "Snes.txt";
+    result.listEntries = 12;
+    result.gamesLooked = 40;
+    result.included = 7;
+    result.excluded = 33;
+    result.maxGamesToKeep = 7;
+    result.cutByLimit = 2;
+    result.matched = 9;
+    result.matchedByTitle = 9;
+    result.unmatched = {"Imaginary Racer", "Phantom Quest", "Example Fighter II"};
+    ListFilterMatch weak;
+    weak.listTitle = "Example Kart";
+    weak.gameName = "Example Kart: Special Cup";
+    weak.score = 0.82f;
+    result.lowConfidence.push_back(weak);
+    weak.listTitle = "Sample Hero";
+    weak.gameName = "Sample Hero - Return of the Hero";
+    weak.score = 0.76f;
+    result.lowConfidence.push_back(weak);
+    RetroListFilterResultDialog dialog(f.ui.editor->MainWindow(), result);
+    dialog.LayoutNow();
+    REQUIRE(dialog.SaveScreenshot(ShotFolder() / "filter.bmp").has_value());
 }

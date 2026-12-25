@@ -33,7 +33,7 @@ namespace
 
 constexpr std::string_view AllIds[] = {RetroServiceCommands::ImportDataId, RetroServiceCommands::ImportNewGamesId, RetroServiceCommands::PruneMissingGamesId,
                                        RetroServiceCommands::UpdateMetadataId, RetroServiceCommands::ImportGameIdsId, RetroServiceCommands::HashGamesId,
-                                       RetroServiceCommands::IdentifyGamesId};
+                                       RetroServiceCommands::IdentifyGamesId, RetroServiceCommands::FilterByListFileId};
 
 // The commands offered by the context menu of the item at `path`.
 std::vector<std::string> ContextCommands(UiImportFixture& f, std::string_view path)
@@ -97,6 +97,7 @@ TEST_CASE("The service commands exist with their labels and no default shortcut"
                                                                 {RetroServiceCommands::ImportGameIdsId, "Import Game IDs Only"},
                                                                 {RetroServiceCommands::HashGamesId, "Compute Hashes"},
                                                                 {RetroServiceCommands::IdentifyGamesId, "Identify Games"},
+                                                                {RetroServiceCommands::FilterByListFileId, "Filter By List File..."},
                                                                 {"Retro.BrowseImage", "Browse Image..."}};
     for (const auto& [id, label] : expected)
     {

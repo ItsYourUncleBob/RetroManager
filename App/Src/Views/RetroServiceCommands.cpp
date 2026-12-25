@@ -21,7 +21,11 @@
 #include "Import/ImportCommandKind.h"
 #include "Log.h"
 #include "Menus/GDEMenuModel.h"
+#include "Path.h"
+#include "Curation/TopListLocator.h"
 #include "Systems/RetroSystemTableService.h"
+#include "Views/RetroListFilterResultDialog.h"
+#include "Views/RetroOptions.h"
 #include "Tree/GDEProjectTree.h"
 
 namespace RetroManager
@@ -54,6 +58,10 @@ RetroServiceCommands::RetroServiceCommands(GDEEditorApplication& editor) : m_edi
     command = RetroCommandRegistration::Obtain(commands, std::string(IdentifyGamesId), "Identify Games",
                                                    "Name the games of the selected systems (else all) from the DAT files of the project's Games Config, found by the hashes (compute hashes first)");
     command->Bind(this, &RetroServiceCommands::IdentifyGames, &RetroServiceCommands::CanIdentifyGames);
+    command = RetroCommandRegistration::Obtain(commands, std::string(FilterByListFileId), "Filter By List File...",
+                                                   "Keep the games of the selected system that a list file of top games names, in its order (the others are excluded); one undo step");
+    command->Bind(this, &RetroServiceCommands::FilterByListFile, &RetroServiceCommands::CanFilterByListFile);
+    m_jobs.ListFilterFinished.Connect(this, &RetroServiceCommands::OnListFilterFinished);
 
     if (GDEProjectTree* tree = editor.ProjectTree())
     {
@@ -62,6 +70,7 @@ RetroServiceCommands::RetroServiceCommands(GDEEditorApplication& editor) : m_edi
         tree->AddContextCommand(std::string(UpdateMetadataId), std::string(SystemClassName));
         tree->AddContextCommand(std::string(HashGamesId), std::string(SystemClassName));
         tree->AddContextCommand(std::string(IdentifyGamesId), std::string(SystemClassName));
+        tree->AddContextCommand(std::string(FilterByListFileId), std::string(SystemClassName));
         tree->AddContextCommand(std::string(UpdateMetadataId), std::string(GameClassName));
     }
 }
@@ -76,6 +85,7 @@ void RetroServiceCommands::BuildMenu(GDEMenuModel& model) const
     model.AddCommand(std::string(ImportGameIdsId));
     model.AddCommand(std::string(HashGamesId));
     model.AddCommand(std::string(IdentifyGamesId));
+    model.AddCommand(std::string(FilterByListFileId));
 }
 
 bool RetroServiceCommands::CanRun() const
@@ -116,6 +126,11 @@ bool RetroServiceCommands::CanHashGames() const
 bool RetroServiceCommands::CanIdentifyGames() const
 {
     return CanRun();
+}
+
+bool RetroServiceCommands::CanFilterByListFile() const
+{
+    return CanRun() && TargetSystem() != nullptr && (m_listDialog == nullptr || !m_listDialog->IsWaiting()) && m_resultDialog == nullptr;
 }
 
 std::vector<RetroGame*> RetroServiceCommands::SelectedGames() const
@@ -317,6 +332,66 @@ void RetroServiceCommands::IdentifyGames()
     else if (systems.size() > 1)
         command += std::format(" ({} systems)", systems.size());
     m_jobs.StartIdentify(std::move(request), std::move(command));
+}
+
+std::filesystem::path RetroServiceCommands::ListFileStart(const RetroSystem& system) const
+{
+    const std::filesystem::path folder = RetroOptions::TopListsFolderOf(m_editor);
+    std::error_code ec;
+    if (!folder.empty() && std::filesystem::is_directory(folder, ec))
+    {
+        const std::string id = system.System().empty() ? system.Name() : system.System();
+        const RetroSystemInfo* info = RetroSystemTableService::HasTable() ? RetroSystemTableService::Table().Find(id) : nullptr;
+        const std::filesystem::path list = TopListLocator::Find(folder, id, info != nullptr ? std::string_view(info->displayName) : std::string_view());
+        return list.empty() ? folder : list;
+    }
+    if (const GDDocument* document = m_editor.Documents().Current(); document != nullptr && !document->Path().empty())
+        return document->Path().parent_path();
+    return {};
+}
+
+void RetroServiceCommands::FilterByListFile()
+{
+    if (!CanFilterByListFile())
+        return;
+    const RetroSystem* system = TargetSystem();
+    m_filterSystem = system->Id();
+    m_filterSystemName = system->Name();
+    // The dialog object is kept for the next time (it is inside its own signal when a result arrives, so it cannot be dropped there).
+    if (m_listDialog == nullptr)
+    {
+        m_listDialog = std::make_unique<GDEFileDialog>(GDEFileDialog::Mode::OpenFile);
+        m_listDialog->SetFilters({GDEFileDialog::Filter{"Text files", "txt"}, GDEFileDialog::Filter{"All files", "*"}});
+        m_listDialog->Accepted.Connect(this, &RetroServiceCommands::OnListFileChosen);
+    }
+    m_listDialog->SetTitle(std::format("Filter {} By List File", m_filterSystemName));
+    m_listDialog->SetStartDirectory(ListFileStart(*system));
+    m_listDialog->Open(&m_editor.MainWindow());
+}
+
+void RetroServiceCommands::OnListFileChosen(const std::vector<std::filesystem::path>& paths)
+{
+    if (paths.empty())
+        return;
+    ListFilterRequest request;
+    request.system = m_filterSystem;
+    request.listFile = paths.front();
+    m_jobs.StartListFilter(std::move(request), std::format("Filter By List File ({})", m_filterSystemName), m_useLaunchBox);
+}
+
+void RetroServiceCommands::OnListFilterFinished(const ListFilterResult& result)
+{
+    if (result.failed || result.cancelled)
+        return;
+    m_resultDialog = m_editor.Application().AddWindow(std::make_unique<RetroListFilterResultDialog>(m_editor.MainWindow(), result));
+    m_resultClosed = m_resultDialog->Closed.Connect(this, &RetroServiceCommands::OnResultClosed);
+    m_resultDialog->Open();
+}
+
+void RetroServiceCommands::OnResultClosed(GDEDialogResult result)
+{
+    (void)result;
+    m_resultDialog = nullptr;
 }
 
 } // namespace RetroManager
