@@ -11,7 +11,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Win64-Debug', 'Win64-Release')]
+    [ValidateSet('Win64-Debug', 'Win64-Release', 'Win64-Release-Static')]
     [string]$Preset = 'Win64-Debug',
     [switch]$Clean,
     [string]$Target,

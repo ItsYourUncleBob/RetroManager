@@ -29,6 +29,9 @@ struct TestExt4FileLayout
     std::uint32_t maxBlocksPerExtent = 0;
     // Leave one unused block between extents (so that the extents are not adjacent).
     bool gapBetweenExtents = false;
+    // Leave a hole (blocks that are not stored and read as zero) as long as the extent before it, after every extent that is not the
+    // last; the bytes the caller gives for the hole are not written, so they should be zero. Needs maxBlocksPerExtent.
+    bool holeBetweenExtents = false;
 };
 
 // A finished image and where its parts are, for tests that inspect or damage it.

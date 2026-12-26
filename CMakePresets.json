@@ -32,11 +32,22 @@
       "displayName": "Windows x64 Release",
       "inherits": "Win64Base",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "Win64-Release-Static",
+      "displayName": "Windows x64 Release, static runtime, RetroImageTool only",
+      "inherits": "Win64Base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_MSVC_RUNTIME_LIBRARY": "MultiThreaded",
+        "RETRO_IMAGE_TOOL_ONLY": "ON"
+      }
     }
   ],
   "buildPresets": [
     { "name": "Win64-Debug", "configurePreset": "Win64-Debug" },
-    { "name": "Win64-Release", "configurePreset": "Win64-Release" }
+    { "name": "Win64-Release", "configurePreset": "Win64-Release" },
+    { "name": "Win64-Release-Static", "configurePreset": "Win64-Release-Static" }
   ],
   "testPresets": [
     {

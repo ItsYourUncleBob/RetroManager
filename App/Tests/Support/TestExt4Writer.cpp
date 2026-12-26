@@ -162,6 +162,12 @@ public:
             extents.push_back(run);
             if (layout.gapBetweenExtents)
                 ++cursor;
+            if (layout.holeBetweenExtents && count > 0)
+            {
+                const std::uint64_t hole = std::min<std::uint64_t>(count, run.count);
+                logical += hole;
+                count -= hole;
+            }
         }
         return extents;
     }

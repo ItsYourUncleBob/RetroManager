@@ -9,12 +9,15 @@ else()
     set(GdRootDefault "${CMAKE_CURRENT_SOURCE_DIR}/../GenericDataEditor")
 endif()
 set(GENERIC_DATA_EDITOR_ROOT "${GdRootDefault}" CACHE PATH "Root of the GenericDataEditor library")
+# RETRO_IMAGE_TOOL_ONLY builds only RetroManagerCore and RetroImageTool, without the UI (no SDL needed): the preset Win64-Release-Static,
+# which also sets CMAKE_MSVC_RUNTIME_LIBRARY to MultiThreaded so that the tool needs no Visual C++ runtime DLLs.
+option(RETRO_IMAGE_TOOL_ONLY "Build only RetroImageTool (and what it needs), without the UI" OFF)
 get_filename_component(GdRoot "${GENERIC_DATA_EDITOR_ROOT}" ABSOLUTE)
 if(NOT EXISTS "${GdRoot}/CMakeLists.txt")
     message(FATAL_ERROR "GenericDataEditor was not found at '${GdRoot}'. Clone it next to this repository "
         "(../GenericDataEditor) or pass -DGENERIC_DATA_EDITOR_ROOT=<folder>.")
 endif()
-if(NOT (EXISTS "${GdRoot}/External/SDL3/CMakeLists.txt" AND EXISTS "${GdRoot}/External/SDL3_ttf/CMakeLists.txt"))
+if(NOT RETRO_IMAGE_TOOL_ONLY AND NOT (EXISTS "${GdRoot}/External/SDL3/CMakeLists.txt" AND EXISTS "${GdRoot}/External/SDL3_ttf/CMakeLists.txt"))
     message(FATAL_ERROR "SDL3 / SDL3_ttf are missing in '${GdRoot}/External'. Run '${GdRoot}/Tools/FetchDependencies.ps1' "
         "(in the GenericDataEditor repository) first.")
 endif()
@@ -29,7 +32,11 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/Bin)
 # The library without its own tests and sample application (the library's options default to OFF when embedded).
 set(GD_BUILD_TESTS OFF)
 set(GD_BUILD_APPS OFF)
-set(GD_BUILD_UI ON)
+if(RETRO_IMAGE_TOOL_ONLY)
+    set(GD_BUILD_UI OFF)
+else()
+    set(GD_BUILD_UI ON)
+endif()
 add_subdirectory("${GdRoot}" "${PROJECT_BINARY_DIR}/GenericDataEditor")
 
 enable_testing()
@@ -55,10 +62,23 @@ file(GLOB_RECURSE RetroCoreSources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Curation/*.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Curation/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Browser/*.h"
-    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Browser/*.cpp")
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Browser/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/ImageTool/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/ImageTool/*.cpp")
+# The program's own file is not part of the library.
+list(FILTER RetroCoreSources EXCLUDE REGEX "/App/Src/ImageTool/Main[.]cpp$")
 add_library(RetroManagerCore STATIC ${RetroCoreSources})
 target_include_directories(RetroManagerCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/App/Src)
 target_link_libraries(RetroManagerCore PUBLIC GDSerialization GDFormats PRIVATE GDWarnings)
+
+# RetroImageTool: a console program that reads a disk image in place (App/Src/ImageTool, Docs/Design/ImageTool.md). No UI, no SDL. Built
+# with the static runtime by the preset Win64-Release-Static (Tools\Build.ps1 -Preset Win64-Release-Static -Target RetroImageTool).
+add_executable(RetroImageTool App/Src/ImageTool/Main.cpp)
+target_link_libraries(RetroImageTool PRIVATE RetroManagerCore GDWarnings)
+
+if(RETRO_IMAGE_TOOL_ONLY)
+    return()
+endif()
 
 # RetroManagerUi: the application's own widgets, dialogs and editor extensions (App/Src/Views).
 file(GLOB_RECURSE RetroUiSources CONFIGURE_DEPENDS
@@ -100,6 +120,9 @@ target_link_libraries(RetroManagerTests PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,Re
 if(WIN32)
     target_link_libraries(RetroManagerTests PRIVATE psapi)
 endif()
+# Some tests run the built program as a process.
+target_compile_definitions(RetroManagerTests PRIVATE RETRO_IMAGE_TOOL_EXE="$<TARGET_FILE:RetroImageTool>")
+add_dependencies(RetroManagerTests RetroImageTool)
 add_test(NAME RetroManagerTests COMMAND RetroManagerTests)
 
 # Opens the small project, runs three frames under SDL's dummy video driver with a throw-away settings file and exits 0.

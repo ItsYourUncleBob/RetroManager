@@ -94,6 +94,16 @@ threshold, its keep list of companies and the unrated switch from `Tools > Optio
 Included, Ranking, Rating, Dump, Region and ROM: click a header to sort (the project is not changed); Space, Return
 on the Included cell, a double-click or the context menu toggles Included on the selected rows.
 
+**RetroImageTool** (`Docs/Design/ImageTool.md`) is a console program that reads a disk image in place, read only, without
+mounting or copying it: `partitions`, `list`, `hash`, `cat`, `extract` and `extract-tree` (named files, or a folder with include
+and exclude patterns), with JSON lines on standard output, for scripts and agents. It is built with every preset; for one file
+that needs no runtime installed, build the static preset and copy the exe:
+
+```
+Tools\Build.ps1 -Preset Win64-Release-Static
+Build\Win64-Release-Static\Bin\RetroImageTool.exe help
+```
+
 A small made-up project for trying things out is in `App/Tests/Data/SmallProject` (`Small.rmproj`). The tests compare
 that folder byte for byte, and saving writes into the folder that is open, so never save into it: copy it somewhere
 else first. A project that names real images or ROM folders belongs outside the repository, or in `LocalTestData/`,
@@ -107,6 +117,7 @@ which git ignores.
 | `App/Src/Systems` | System table (`App/Assets/Data/Systems.json`) |
 | `App/Src/Sources`, `App/Src/GameLists`, `App/Src/Hashing`, `App/Src/Import` | Folders and disk images, game lists, ROM hashes, importing |
 | `App/Src/Browser` | Image browser model |
+| `App/Src/ImageTool` | RetroImageTool: the command line program for disk images |
 | `App/Src/Identify`, `App/Src/GameNames`, `App/Src/Curation` | DAT identification, title matching, list filter and bulk commands |
 | `App/Src/Views`, `App/Src/RetroManager` | User interface and the program |
 | `App/Assets` | Icons and data files the application needs |
