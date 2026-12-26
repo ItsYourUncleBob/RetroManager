@@ -70,7 +70,7 @@ ignoring case) is dropped and counted; the old tool kept it. `TopListLocator` fi
    skipped and counted. Cancelling during the apply aborts the transaction.
 
 A game that the list names becomes included even when it was excluded before (for example by Prune Missing Games): the filter sets the
-whole system. Open question for the user whether a Prune-excluded game should stay excluded.
+whole system. Decided by the user (2026-12-26): it stays so; a game excluded by Prune is included again when a list names it.
 
 ## Command, option and dialogs
 
@@ -259,3 +259,13 @@ Bulk commands with Hide Excluded on, tree expanded (same `[perf]` file): as a jo
 - No Update Counts (the counts are live).
 - The favourite and kid-game commands, and Include / Exclude All, work on a selection of games as well as of systems.
 - A table of the games of a system (the old tool had only the tree).
+
+# Decisions confirmed by the user (2026-12-26)
+
+The defaults taken while building stage 4 were kept:
+
+- Exclude Low Rated keeps unrated games (Rating 0); the option `ExcludeUnrated` turns the old tool's behaviour on.
+- The context menu of a system has five of the nine curation commands (Include All, Exclude All, Exclude Low Rated, Order
+  Alphabetically, Order By Ranking); all nine are in Collection > Curation.
+- A game excluded by Prune Missing Games is included again when a top list names it.
+- Folder sources compare paths case-sensitively when a scanned ROM is matched with a game-list entry (`Docs/Design/Import.md`).
