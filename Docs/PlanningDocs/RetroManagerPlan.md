@@ -247,9 +247,11 @@ Lists"). In RetroManager the games already exist as `RetroGame`s.
   that a `ScraperSystemConfig` covers. Excluding a game does not delete its `ScraperGame` (so locked picks
   survive a later re-include); deleting the `RetroGame` does. The commands "Update From Game Lists" and "Remove
   Duplicate Entries" disappear.
-- **Cache key**: the cache stays keyed by (system id, game name). The name used is `RetroGame.Name`, which is the
-  gamelist `<name>` the old RetroScraper also used, so existing cache entries are found. For games that come from
-  a plain folder with no gamelist, the name is the ROM file base name.
+- **Cache key**: the cache stays keyed by (system id, game name). The name used for a game that has
+  none yet is chosen from the cache (`ScrapeCacheNames::Choose`): the exact `RetroGame.Name` if the cache holds
+  it, else the one cache name of the same system that is the same title without region and version tags, else the
+  game's own name. Existing cache entries are found this way even though imported names carry tags the old
+  RetroScraper's names did not. Arcade systems match exactly only.
 - **Cache name**: `ScraperGame` gains `CacheName`, the game name its cache records were stored under, fixed when
   the game is first scraped. Renaming a game later (by hand or by scraped metadata) therefore does not orphan its
   cached media, which it does in the old tool.
