@@ -9,7 +9,7 @@ namespace RetroManager
 
 // One media item ScreenScraper lists for a game (the old SSMediaEntry). Never holds a URL: a media URL carries the account's credentials, so it
 // is built at the moment of use from these parts.
-struct ScreenScraperMediaEntry
+struct ScreenScraperCacheMedia
 {
     // ScreenScraper's own type string ("box-2D", "wheel", "ss" ...), not this program's enum.
     CacheString type;
@@ -24,7 +24,7 @@ struct ScreenScraperMediaEntry
     CacheString format;
     std::uint64_t fileSize = 0;
 
-    bool operator==(const ScreenScraperMediaEntry& other) const = default;
+    bool operator==(const ScreenScraperCacheMedia& other) const = default;
 };
 
 } // namespace RetroManager

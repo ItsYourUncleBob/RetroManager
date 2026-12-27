@@ -73,14 +73,14 @@ std::expected<void, Error> ScreenScraperShard::LoadFromBytes(std::string_view by
         return {};
     }
 
-    std::vector<ScreenScraperGameEntry> entries;
+    std::vector<ScreenScraperCacheGame> entries;
     if (problem.empty())
     {
         const std::uint32_t gameCount = reader.ReadCount(MinimumGameBytes);
         entries.reserve(gameCount);
         for (std::uint32_t i = 0; i < gameCount && reader.Ok(); ++i)
         {
-            ScreenScraperGameEntry entry;
+            ScreenScraperCacheGame entry;
             entry.gameName = reader.ReadString();
             entry.gameId = reader.ReadString();
             entry.systemeId = reader.ReadString();
@@ -90,7 +90,7 @@ std::expected<void, Error> ScreenScraperShard::LoadFromBytes(std::string_view by
             entry.medias.reserve(mediaCount);
             for (std::uint32_t j = 0; j < mediaCount && reader.Ok(); ++j)
             {
-                ScreenScraperMediaEntry media;
+                ScreenScraperCacheMedia media;
                 media.type = reader.ReadString();
                 media.parent = reader.ReadString();
                 media.region = reader.ReadString();
@@ -131,7 +131,7 @@ std::string ScreenScraperShard::Serialize() const
     writer.WriteU32(Magic);
     writer.WriteU32(CurrentVersion);
     writer.WriteCount(m_entries.size());
-    for (const ScreenScraperGameEntry& entry : m_entries)
+    for (const ScreenScraperCacheGame& entry : m_entries)
     {
         writer.WriteString(entry.gameName);
         writer.WriteString(entry.gameId);
@@ -139,7 +139,7 @@ std::string ScreenScraperShard::Serialize() const
         writer.WriteDateTime(entry.lastFetched);
         writer.WriteBool(entry.found);
         writer.WriteCount(entry.medias.size());
-        for (const ScreenScraperMediaEntry& media : entry.medias)
+        for (const ScreenScraperCacheMedia& media : entry.medias)
         {
             writer.WriteString(media.type);
             writer.WriteString(media.parent);
@@ -168,7 +168,7 @@ std::expected<void, Error> ScreenScraperShard::Save()
     return {};
 }
 
-const ScreenScraperGameEntry* ScreenScraperShard::Find(std::string_view gameName) const
+const ScreenScraperCacheGame* ScreenScraperShard::Find(std::string_view gameName) const
 {
     const auto found = m_byName.find(std::string(gameName));
     return found == m_byName.end() ? nullptr : &m_entries[found->second];
@@ -176,13 +176,13 @@ const ScreenScraperGameEntry* ScreenScraperShard::Find(std::string_view gameName
 
 bool ScreenScraperShard::IsFresh(std::string_view gameName, int refreshDays, const QtDateTime& now) const
 {
-    const ScreenScraperGameEntry* entry = Find(gameName);
+    const ScreenScraperCacheGame* entry = Find(gameName);
     if (entry == nullptr || !entry->lastFetched.IsValid())
         return false;
     return entry->lastFetched.DaysTo(now) < refreshDays;
 }
 
-void ScreenScraperShard::ReplaceEntry(ScreenScraperGameEntry entry)
+void ScreenScraperShard::ReplaceEntry(ScreenScraperCacheGame entry)
 {
     const std::string key = entry.gameName.text;
     const auto found = m_byName.find(key);

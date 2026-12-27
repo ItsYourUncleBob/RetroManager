@@ -72,7 +72,7 @@ TEST_CASE("Shard entries keep the order of the file; a replaced entry stays in p
     shard.ReplaceEntry(TestScrapeCacheFiles::ShardEntry("B Game", true, 1));
     shard.ReplaceEntry(TestScrapeCacheFiles::ShardEntry("A Game", true, 1));
     shard.ReplaceEntry(TestScrapeCacheFiles::ShardEntry("C Game", true, 1));
-    ScreenScraperGameEntry replacement = TestScrapeCacheFiles::ShardEntry("A Game", false, 0);
+    ScreenScraperCacheGame replacement = TestScrapeCacheFiles::ShardEntry("A Game", false, 0);
     shard.ReplaceEntry(replacement);
     shard.ReplaceEntry(TestScrapeCacheFiles::ShardEntry("D Game", true, 1));
     REQUIRE(shard.Size() == 4);
@@ -92,10 +92,10 @@ TEST_CASE("Shard entries keep the order of the file; a replaced entry stays in p
 TEST_CASE("Shard freshness counts calendar days")
 {
     ScreenScraperShard shard(fs::path("D:/Example/cache/ScreenScraperCache/snes.dat"));
-    ScreenScraperGameEntry entry = TestScrapeCacheFiles::ShardEntry("Example Quest", true, 0);
+    ScreenScraperCacheGame entry = TestScrapeCacheFiles::ShardEntry("Example Quest", true, 0);
     entry.lastFetched.julianDay = 2461000;
     shard.ReplaceEntry(entry);
-    ScreenScraperGameEntry never = TestScrapeCacheFiles::ShardEntry("Never", true, 0);
+    ScreenScraperCacheGame never = TestScrapeCacheFiles::ShardEntry("Never", true, 0);
     never.lastFetched = QtDateTime();
     shard.ReplaceEntry(never);
     QtDateTime now;

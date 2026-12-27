@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "Error.h"
-#include "Scraper/Cache/ScreenScraperGameEntry.h"
+#include "Scraper/Cache/ScreenScraperCacheGame.h"
 
 namespace RetroManager
 {
@@ -47,17 +47,17 @@ public:
 
     std::size_t Size() const { return m_entries.size(); }
     // All entries in file order.
-    const std::vector<ScreenScraperGameEntry>& Entries() const { return m_entries; }
+    const std::vector<ScreenScraperCacheGame>& Entries() const { return m_entries; }
     // The entry for this game name, or null. When a file holds a name twice the later entry is found (the old hash kept the last).
-    const ScreenScraperGameEntry* Find(std::string_view gameName) const;
+    const ScreenScraperCacheGame* Find(std::string_view gameName) const;
     // True when there is an entry fetched less than `refreshDays` calendar days before `now` (QDateTime::daysTo semantics).
     bool IsFresh(std::string_view gameName, int refreshDays, const QtDateTime& now) const;
     // Replaces the entry of the same game name or appends it.
-    void ReplaceEntry(ScreenScraperGameEntry entry);
+    void ReplaceEntry(ScreenScraperCacheGame entry);
 
 private:
     std::filesystem::path m_file;
-    std::vector<ScreenScraperGameEntry> m_entries;
+    std::vector<ScreenScraperCacheGame> m_entries;
     std::unordered_map<std::string, std::size_t> m_byName;
     std::uint32_t m_loadedVersion = 0;
     std::optional<GenericData::Error> m_loadError;

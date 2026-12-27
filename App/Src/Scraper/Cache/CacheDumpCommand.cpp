@@ -235,7 +235,7 @@ bool SummariseShard(const fs::path& root, const std::string& systemId, std::ostr
     std::size_t medias = 0;
     std::size_t withoutSysteme = 0;
     std::size_t invalidDates = 0;
-    for (const ScreenScraperGameEntry& entry : shard.Entries())
+    for (const ScreenScraperCacheGame& entry : shard.Entries())
     {
         found += entry.found ? 1 : 0;
         medias += entry.medias.size();
@@ -298,7 +298,7 @@ int RunScreenScraper(const fs::path& root, const DumpOptions& options, std::ostr
         err << "Note: the file has an older version (" << shard.LoadedVersion() << ") and is dropped by the old tool.\n";
     const std::string needle = StringUtil::ToLowerAscii(options.game);
     std::size_t printed = 0;
-    for (const ScreenScraperGameEntry& entry : shard.Entries())
+    for (const ScreenScraperCacheGame& entry : shard.Entries())
     {
         if (printed >= options.limit)
             break;

@@ -100,9 +100,9 @@ std::string TestScrapeCacheFiles::OldMediaFile(std::uint32_t version, const std:
     return writer.TakeBytes();
 }
 
-ScreenScraperGameEntry TestScrapeCacheFiles::ShardEntry(const std::string& gameName, bool found, int mediaCount)
+ScreenScraperCacheGame TestScrapeCacheFiles::ShardEntry(const std::string& gameName, bool found, int mediaCount)
 {
-    ScreenScraperGameEntry entry;
+    ScreenScraperCacheGame entry;
     entry.gameName = CacheString(gameName);
     entry.gameId = found ? CacheString("12345") : CacheString::Null();
     entry.systemeId = found ? CacheString("4") : CacheString::Null();
@@ -112,7 +112,7 @@ ScreenScraperGameEntry TestScrapeCacheFiles::ShardEntry(const std::string& gameN
     entry.found = found;
     for (int i = 0; i < mediaCount; ++i)
     {
-        ScreenScraperMediaEntry media;
+        ScreenScraperCacheMedia media;
         media.type = CacheString(i % 2 == 0 ? "box-2D" : "ss");
         media.parent = CacheString("jeu");
         media.region = i % 3 == 0 ? CacheString::Null() : CacheString("wor");

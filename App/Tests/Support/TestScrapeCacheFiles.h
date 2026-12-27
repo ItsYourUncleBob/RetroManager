@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "Scraper/Cache/MediaRecord.h"
-#include "Scraper/Cache/ScreenScraperGameEntry.h"
+#include "Scraper/Cache/ScreenScraperCacheGame.h"
 
 namespace RetroManagerTests
 {
@@ -26,7 +26,7 @@ public:
     // `preferred[i]` for record i (missing = false).
     static std::string OldMediaFile(std::uint32_t version, const std::vector<RetroManager::MediaRecord>& records, const std::vector<bool>& preferred);
 
-    static RetroManager::ScreenScraperGameEntry ShardEntry(const std::string& gameName, bool found, int mediaCount);
+    static RetroManager::ScreenScraperCacheGame ShardEntry(const std::string& gameName, bool found, int mediaCount);
 };
 
 } // namespace RetroManagerTests
