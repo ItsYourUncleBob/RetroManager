@@ -1,0 +1,78 @@
+# Stage 6: scraper core and cache
+
+Plan: `Docs/PlanningDocs/RetroManagerPlan.md`, stage 6, decisions D22 to D24 and D28. Facts about the old code:
+`Docs/PlanningDocs/SourceSurvey.md`, sections 4.2 and 4.3.
+
+## Goal
+
+Scrape the configured images for the project's games from ScreenScraper and LaunchBox, using the scrape cache the
+old RetroScraper built, so that nothing already cached is downloaded again. ScreenScraper is asked last and only
+for included games (D24). After this stage the scraped tree of a project is filled by RetroManager.
+
+## What the user decided for this stage (2026-12-27)
+
+- The ScreenScraper developer credentials are copied from the old tool's local header into
+  `App/Src/Scraper/ScreenScraper/ScreenScraperDevCredentials.local.h`, which git ignores (`*.local.h`). Without
+  that file ScreenScraper is disabled and LaunchBox still works. The values are never printed, logged or committed.
+- Real requests to ScreenScraper and LaunchBox are allowed in development. They stay modest: the account's own
+  limits as read from the API, small samples, answers cached, client name `RetroManager`, no personal details.
+  Tests that need the network or the real cache are optional (environment variables); the normal test run is
+  deterministic and offline.
+- The login stored by the old tool in Windows Credential Manager is reused (same target name).
+- Cache locations (ignored by git or outside the repository; never named in a tracked file): a read-only master
+  copy of the old cache, and a working copy under `LocalTestData/` that may be read, written and deleted.
+  Everything that writes uses the working copy.
+- miniz is already part of the library; no new dependency.
+- The whole stage is built, LaunchBox included (step 4).
+- D28: LaunchBox becomes a second text-metadata source in stage 10. The LaunchBox index of this stage is written
+  so that fields can be added (versioned, rebuilt from `Metadata.xml` on a version change).
+
+## Plan
+
+1. **Library (GenericDataEditor, own task document there).** HTTP: redirects, download to a file with progress
+   and cancel, a byte limit for partial downloads, decompression, connection reuse, plain `http://`. A login
+   store (user name and password under a name) on Windows Credential Manager, readable by and from the old tool.
+2. **Cache format and stores** (`App/Src/Scraper/Cache`). `QtStreamReader` / `QtStreamWriter` (the `QDataStream`
+   subset of survey 4.2); `MediaCacheStore`, `ScreenScraperCacheStore`; safety rules of plan 7.3 (an unreadable
+   file is never overwritten, atomic saves, a lock file); cache paths (`FsSafe`, storage locations); the mapping
+   between the cache's platform integers and system ids (`CacheId` in `Systems.json`). `CacheDump` command-line
+   program. **First check: every file of the real cache is read, written again and compared byte for byte.**
+3. **ScreenScraper** (`App/Src/Scraper/ScreenScraper`). Client on the library's HTTP client (`ssuserInfos`,
+   `jeuInfos`, `systemesListe`, media URLs built at the moment of use and never stored), error classification,
+   media type and region tables, developer credentials, user login, request throttle (threads, per minute, per
+   day from the account). Raw `jeuInfos` answers kept under `ScreenScraperCache/Raw/`.
+4. **LaunchBox** (`App/Src/Scraper/LaunchBox`). Download `Metadata.zip` (once; refresh on request), unpack with
+   miniz, index the image records per game (type, region, file name, CRC) beside the name index of stage 4;
+   lookup by normalised name, arcade by ROM name first; image URLs.
+5. **Scrape job** (`App/Src/Scraper`). From `ScraperManager` and `ScraperWorker`: requests per fallback level,
+   candidates from both sources, dimension peek and ranking, download, cache and model update in one undo step,
+   retry passes, `Locked` respected, scrape report. `ScraperGame` maintenance and `CacheName`. Identification by
+   hash for games without a gamelist.
+6. **Cache-fill job** (D24): included games of a scope not yet in the ScreenScraper cache, one lookup each,
+   resumable, "not found" remembered, within the account's limits.
+7. **UI** (`App/Src/Views`). Scrape (project, system, game), Scrape System Images, Fill ScreenScraper Cache,
+   ScreenScraper Account dialog, progress.
+8. **Real trial** on the working copy with the user's trial project: no downloads for cached media, new media
+   lands in the cache, `CacheDump` shows it. Measurements.
+9. **Documents**: `Docs/Design/Scraping.md`, `Docs/Design/ScrapeCache.md`, README, `CLAUDE.md` notes.
+
+## Status
+
+- [x] Developer credentials file in place and ignored
+- [ ] 1 Library HTTP additions and login store
+- [ ] 2 Cache format, stores, `CacheDump`, byte-for-byte check on the real cache
+- [ ] 3 ScreenScraper client, tables, credentials, throttle
+- [ ] 4 LaunchBox download, unpack, image index
+- [ ] 5 Scrape job
+- [ ] 6 Cache-fill job
+- [ ] 7 UI
+- [ ] 8 Real trial and measurements
+- [ ] 9 Documents
+- [ ] Exit: with the cache copy, a project's systems scrape with no downloads for media already cached; new media
+      downloads into the cache; the scraped tree and scrape report show the result; `CacheDump` shows the new
+      records
+
+## Notes / Open questions
+
+- The user still opens a rewritten cache copy with the old RetroScraper to confirm it reads it (plan, step 2).
+- Whether imported media keeps the source's layout or is renamed at export is still open from stage 5 (stage 9).
