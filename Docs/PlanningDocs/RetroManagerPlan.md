@@ -72,6 +72,7 @@ is made to keep them in step with their origins.
 | D25 | A destination is always a folder (a local folder or a mapped share); the application never writes into a disk image. Images are read only, as sources. | decided by the user (2026-12-26) |
 | D26 | The trial export of stage 5 goes to a folder under `LocalFiles/` (ignored by git) that the user named; development and test code writes nowhere else outside temporary folders, and never to a real collection or device. | decided by the user (2026-12-26) |
 | D27 | The two BIOS data files of the old tool (`batocera_system_bios.tsv`, `mame_deps.tsv`) are not added to the repository. The console BIOS list is read at run time from `bios/readme.txt` of the user's own Batocera source, and arcade dependencies from a MAME `-listxml` file the user supplies; without that file arcade games are exported without their dependency sets, with a warning. | decided by the user (2026-12-26) |
+| D28 | LaunchBox is a second source of text metadata (description, release date, developer, publisher, genre, players, community rating) beside ScreenScraper, read from the `Metadata.xml` already in the scrape cache. Which source is used follows the same choices as for images (`ImageSource`: Any, ScreenScraperFirst, LaunchBoxFirst, ScreenScraperOnly, LaunchBoxOnly): a project default, which a system configuration can override. With a "first" choice the second source fills only the fields the first left empty. Built in stage 10; stage 6 keeps the LaunchBox index open to these fields. | decided by the user (2026-12-27) |
 | D14 | A project is a folder. Each system's games and each system's scraped data are stored in their own files | decided here (section 5.5) |
 | D15 | Names: library keeps the `GD` / `GDE` / `DD` prefixes; RetroManager classes use the names in section 5 without a prefix, in the folder layout of section 3.2 | decided here |
 
@@ -255,8 +256,8 @@ Lists"). In RetroManager the games already exist as `RetroGame`s.
 - **Media precedence at export**, per game and gamelist tag: (1) a `ScraperGameMixConfig` or
   `ScraperGameMediaConfig` with that `OutputTag` that resolves to a file; (2) media found in the sources
   (`RetroGame` media paths, as today). The same rule covers videos and manuals once they are scraped (stage 10).
-- **Text metadata precedence**, per field: a value typed by the user, then the scraped value, then the source
-  gamelist value. `RetroGame` records per field where its value came from.
+- **Text metadata precedence**, per field: a value typed by the user, then the scraped value (ScreenScraper or
+  LaunchBox, in the order chosen, D28), then the source gamelist value. `RetroGame` records per field where its value came from.
 - `ShaderProcessedGameImageConfig` and `ShaderEffectImageOp` are not ported.
 
 ### 5.4 Destinations (new)
@@ -601,8 +602,12 @@ Exit: the full workflow of the request, from new project to an updated device, i
 ### Stage 10 - Metadata, videos, manuals, legacy import, polish (L)
 
 1. Text metadata from ScreenScraper (name, description, rating, release date, developer, publisher, genre,
-   players, region, family) into `RetroGame`, with the per-field precedence of 5.3; Scrape Metadata commands;
-   "Write Gamelist To Source" (5.6).
+   players, region, family) and from LaunchBox (`Metadata.xml`: name, description, release date, developer,
+   publisher, genre, players, community rating) into `RetroGame`, with the per-field precedence of 5.3. Which
+   source is asked, and in which order, is a setting with the same values as for images (D28): a project default
+   (`ScraperConfig`), overridable per system; with a "first" choice the second source fills only fields the first
+   left empty; `Any` means ScreenScraper first. `RetroGame` records the source of each field. Scrape Metadata
+   commands; "Write Gamelist To Source" (5.6).
 2. Videos and manuals as scraped media: new media types (ScreenScraper `video`, `video-normalized`, `manuel`),
    downloaded to file, published to `videos/` and `manuals/` as today's sources are. The old tool never scraped
    either. New type ids are appended after the existing 45; **check first that the old RetroScraper tolerates
