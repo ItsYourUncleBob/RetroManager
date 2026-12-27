@@ -1,0 +1,44 @@
+#pragma once
+
+#include <expected>
+
+#include "Error.h"
+#include "GDDocument.h"
+#include "Scraper/Scrape/ScrapeSnapshot.h"
+#include "Systems/RetroSystemTable.h"
+
+namespace RetroManager
+{
+
+// Reads the project and says which images a scrape has to fill (main thread, nothing is changed; plan 7.2).
+//
+// Which games: Project and System take the games that are effectively included (D24: scraping serves a build), Games takes exactly the games
+// it is given. Which slots: every ScraperGameMediaConfig of every ScraperSystemConfig that covers the system (SpecificSystems empty covers
+// all), and the MixGameMediaSources of the mixes those configurations publish (the layer's own embedded source, else the one it refers to;
+// every MixImageFallback level counts). System images: the ScraperSystemMediaConfigs of the configurations and the MixSystemMediaSources
+// of their mixes, one per media type.
+//
+// A slot is left out when its own ScraperGameMedia (ConfigRef = the slot) has a file on disk, or is Locked (never touched). A node whose
+// file is gone does not count: the slot is in the snapshot with that node as `staleNodeId`. A node that refers to a file outside the cache
+// that is missing is a user's reference: it is never replaced, and is noted. Every game of a result is stored under its CacheName.
+class ScrapeSnapshotBuilder
+{
+public:
+    ScrapeSnapshotBuilder() = delete;
+
+    // What the snapshot is for.
+    enum class Purpose
+    {
+        // The images of the slots (the normal scrape).
+        Scrape,
+        // Only the games (no slots): the ScreenScraper cache fill asks about every game in scope, whatever its images.
+        CacheFill
+    };
+
+    // An Error when the project has no scraper or games container, or a game or system of the request is not in the project.
+    [[nodiscard]] static std::expected<ScrapeSnapshot, GenericData::Error> Build(const GenericData::GDDocument& document,
+                                                                                 const ScrapeScopeRequest& request, const RetroSystemTable& table,
+                                                                                 Purpose purpose = Purpose::Scrape);
+};
+
+} // namespace RetroManager

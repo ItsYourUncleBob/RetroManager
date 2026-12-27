@@ -1,0 +1,23 @@
+#include "Scraper/Scrape/ScrapeResult.h"
+
+namespace RetroManager
+{
+
+const char* ScrapeOutcomeName(ScrapeOutcome outcome)
+{
+    switch (outcome)
+    {
+    case ScrapeOutcome::Downloaded: return "Downloaded";
+    case ScrapeOutcome::FromCache: return "FromCache";
+    case ScrapeOutcome::Seeded: return "Seeded";
+    case ScrapeOutcome::StaticFile: return "StaticFile";
+    case ScrapeOutcome::SystemMedia: return "SystemMedia";
+    case ScrapeOutcome::SystemImage: return "SystemImage";
+    case ScrapeOutcome::NotFound: return "NotFound";
+    case ScrapeOutcome::Failed: return "Failed";
+    case ScrapeOutcome::Skipped: return "Skipped";
+    }
+    return "Unknown";
+}
+
+} // namespace RetroManager

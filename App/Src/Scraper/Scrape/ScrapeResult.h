@@ -1,0 +1,128 @@
+#pragma once
+
+#include <string>
+#include <vector>
+
+#include "Data/RetroEnums.h"
+#include "Scraper/Cache/MediaRecord.h"
+#include "UniqueId.h"
+
+namespace RetroManager
+{
+
+// How one slot ended.
+enum class ScrapeOutcome
+{
+    // A file was downloaded now (a new cache record).
+    Downloaded,
+    // The cache already held the image under the URL or CRC (possibly of another game: then copied into this game's folder).
+    FromCache,
+    // The cache held a verified file of this game and type (no source was asked).
+    Seeded,
+    // A StaticFileFallback supplied the image (a local file used in place).
+    StaticFile,
+    // A fallback level was satisfied by the system's own image (the game gets no media node of its own).
+    SystemMedia,
+    // A system's own image was downloaded or found in the cache.
+    SystemImage,
+    // No candidate has the image (a definitive answer).
+    NotFound,
+    // An error stopped the slot (the failure text says which).
+    Failed,
+    // Not run (cancelled, or the source of the slot is not supported yet).
+    Skipped
+};
+
+[[nodiscard]] const char* ScrapeOutcomeName(ScrapeOutcome outcome);
+
+// The result of one slot. The engine makes these on its worker threads; the applier reads them on the main thread.
+struct ScrapeSlotResult
+{
+    ScrapeOutcome outcome = ScrapeOutcome::Skipped;
+
+    std::string systemId;
+    // The RetroGame; null for a system image.
+    GenericData::UniqueId gameId;
+    std::string gameName;
+    // The name of the game's cache records and folder, and whether the game's ScraperGame still has to be given it.
+    std::string cacheName;
+    bool cacheNameIsNew = false;
+    // The slot's configuration id (the ConfigRef of the node), its name, and the stale node it replaces.
+    GenericData::UniqueId slotId;
+    std::string slotName;
+    GenericData::UniqueId staleNodeId;
+    bool isSystemSlot = false;
+    // What the slot asks for: the media type enum name of its level 0 ("BoxFront", "SystemLogo").
+    std::string typeName;
+
+    // The level of the chain that won (0 is the slot itself); -1 when none.
+    int level = -1;
+    // Downloaded, FromCache, Seeded, SystemImage: the cache record the node mirrors; StaticFile: a record with source Local and the absolute path.
+    bool hasRecord = false;
+    MediaRecord record;
+    // Why the slot failed or was skipped; never holds a credential or an unredacted ScreenScraper URL.
+    std::string failure;
+};
+
+// What the run learned about a game other than media.
+struct ScrapeLearnedGameId
+{
+    GenericData::UniqueId gameId;
+    std::string systemId;
+    std::string gameName;
+    std::string cacheName;
+    bool cacheNameIsNew = false;
+    std::string screenScraperGameId;
+};
+
+// Counts of a run, by outcome and by request kind. Plain numbers (a copy is a snapshot).
+struct ScrapeCounts
+{
+    std::size_t slotsTotal = 0;
+    std::size_t slotsDone = 0;
+    std::size_t downloaded = 0;
+    std::size_t fromCache = 0;
+    std::size_t seeded = 0;
+    std::size_t staticFile = 0;
+    std::size_t systemMedia = 0;
+    std::size_t notFound = 0;
+    std::size_t failed = 0;
+    std::size_t skipped = 0;
+
+    std::size_t httpRequests = 0;
+    std::size_t screenScraperGameInfoRequests = 0;
+    std::size_t screenScraperSystemListRequests = 0;
+    std::size_t screenScraperDownloads = 0;
+    std::size_t launchBoxDownloads = 0;
+    std::size_t peeks = 0;
+    std::uint64_t bytesDownloaded = 0;
+    std::size_t newRecords = 0;
+    std::size_t filesWritten = 0;
+    std::size_t staleRecordsRemoved = 0;
+};
+
+// The ScreenScraper limits as the run knows them.
+struct ScrapeScreenScraperStatus
+{
+    bool enabled = false;
+    // Why it is off (empty when on).
+    std::string disabledReason;
+    int maxThreads = 0;
+    int requestsPerMinute = 0;
+    long long dailyRemaining = -1;
+};
+
+// Everything a finished run hands to the applier and the report.
+struct ScrapeRunResult
+{
+    std::vector<ScrapeSlotResult> slots;
+    std::vector<ScrapeLearnedGameId> learnedIds;
+    ScrapeCounts counts;
+    ScrapeScreenScraperStatus screenScraper;
+    bool cancelled = false;
+    // Notes for the report (ScreenScraper switched off, LaunchBox missing, a referenced file that is missing, ...).
+    std::vector<std::string> notes;
+    double seconds = 0.0;
+};
+
+} // namespace RetroManager
