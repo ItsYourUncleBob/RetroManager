@@ -238,7 +238,9 @@ ScrapeSlotProcessor::Step ScrapeSlotProcessor::TryPick(const GameContext& contex
     {
         int removed = 0;
         std::vector<std::string> notes;
-        const std::optional<MediaRecord> hit = cache.FindHit(pick.url, pick.crc, context.system->platform, context.system->systemId, removed, notes);
+        std::optional<MediaRecord> hit = cache.FindOwnHit(pick.url, pick.crc, context.system->platform, context.game->cacheName, mediaType, context.system->systemId);
+        if (!hit)
+            hit = cache.FindHit(pick.url, pick.crc, context.system->platform, context.system->systemId, removed, notes);
         state.CountStaleRemoved(removed);
         for (const std::string& note : notes)
             state.Note(note);

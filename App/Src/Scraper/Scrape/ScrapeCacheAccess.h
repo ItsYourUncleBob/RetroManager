@@ -51,6 +51,10 @@ public:
     // do not count. A record whose file is gone is removed and the search goes on.
     [[nodiscard]] std::optional<MediaRecord> FindHit(std::string_view url, std::string_view crc, std::int32_t platform, std::string_view systemId,
                                                      int& removedStale, std::vector<std::string>& notes);
+    // The game's OWN record of the same picture (same URL or CRC, same media type, file present): preferred to FindHit's answer, which may be the
+    // record of another game and would make a copy again and again. Nothing is removed.
+    [[nodiscard]] std::optional<MediaRecord> FindOwnHit(std::string_view url, std::string_view crc, std::int32_t platform, std::string_view gameName,
+                                                        std::int32_t mediaType, std::string_view systemId);
     // The size of an image the cache knows (a real record or a peek), when it does.
     [[nodiscard]] std::optional<std::pair<int, int>> FindKnownSize(std::string_view url, std::string_view crc, std::int32_t platform);
     // True when a record of this game is pinned as the choice for the slot `slotType` (SetPreferredForSlot, or the old tool's flag).

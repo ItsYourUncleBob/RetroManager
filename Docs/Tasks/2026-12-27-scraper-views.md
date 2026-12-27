@@ -70,8 +70,8 @@ Not in this stage: mix previews in the Media panel and the mix editor (stage 8);
 
 - [x] Task document
 - [ ] 1 Library: OS file drag and drop
-- [ ] 2 Core: slot resolver, missing index, alternatives collector and counts, selection, local media
-- [ ] 3 Core: fetch alternatives, re-evaluate, verify cache, cache refresh
+- [x] 2 Core: slot resolver, missing index, alternatives collector and counts, selection, local media (`Docs/Design/ScraperViews.md` "Core")
+- [x] 3 Core: fetch alternatives, re-evaluate, verify cache, cache refresh (engine runs, `AlternativesFetch`, `ReevaluateBestMatches`, `MediaCacheVerifier`; refresh tests added)
 - [ ] 4 UI: Media panel and Alternatives dialog
 - [ ] 5 UI: Bulk Classify, Add Local Media
 - [ ] 6 UI: tree badges, maintenance commands
@@ -88,3 +88,5 @@ Not in this stage: mix previews in the Media panel and the mix editor (stage 8);
   configuration (box fronts only) was set by hand or should mirror the old slots; the old RetroScraper opening a rewritten cache copy.
 - Known gaps left by stage 6 that this stage touches: the UI passes no ROM folder to a scrape; applying a very large result runs on the
   main thread.
+- Step 2 and 3 notes: no new data class or property was added. One stage 6 bug was found and fixed on the way (a picture that exists under two
+  games was copied again at every fetch; the engine now prefers the game's own record). The decisions are in `Docs/Design/ScraperViews.md`.

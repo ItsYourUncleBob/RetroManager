@@ -21,8 +21,15 @@ namespace RetroManager
 class ScrapeRunTask : public GenericData::GDWorkerTask
 {
 public:
+    // Which engine run the task makes: the snapshot must have been made for it (ScrapeSnapshotBuilder::Purpose).
+    enum class Kind
+    {
+        Scrape,
+        Reevaluate,
+        Alternatives
+    };
     ScrapeRunTask(std::shared_ptr<ScrapeServices> services, std::shared_ptr<const ScrapeSnapshot> snapshot, ScrapeEngineOptions options,
-                  std::shared_ptr<ScrapeProgressState> progress, std::shared_ptr<std::atomic<bool>> cancel);
+                  std::shared_ptr<ScrapeProgressState> progress, std::shared_ptr<std::atomic<bool>> cancel, Kind kind = Kind::Scrape);
     void Run() override;
 
     // The run, or why there is none (the lock on the cache is held by another program, the cache cannot be read, ...). A cancelled run is a
@@ -35,6 +42,7 @@ private:
     ScrapeEngineOptions m_options;
     std::shared_ptr<ScrapeProgressState> m_progress;
     std::shared_ptr<std::atomic<bool>> m_cancel;
+    Kind m_kind;
     std::expected<ScrapeRunResult, GenericData::Error> m_result = std::unexpected(GenericData::Error("The scrape did not run"));
 };
 

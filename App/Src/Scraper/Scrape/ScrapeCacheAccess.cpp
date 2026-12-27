@@ -136,6 +136,22 @@ std::optional<MediaRecord> ScrapeCacheAccess::FindHit(std::string_view url, std:
     return std::nullopt;
 }
 
+std::optional<MediaRecord> ScrapeCacheAccess::FindOwnHit(std::string_view url, std::string_view crc, std::int32_t platform, std::string_view gameName,
+                                                         std::int32_t mediaType, std::string_view systemId)
+{
+    const std::scoped_lock lock(m_mutex);
+    for (const MediaRecord* record : m_media.RecordsForGameAndType(platform, gameName, mediaType))
+    {
+        if (record->isPeekedOnly || record->isSystemMedia)
+            continue;
+        if (!((!url.empty() && record->sourceUrl.text == url) || (!crc.empty() && record->crc.text == crc)))
+            continue;
+        if (FileExists(FileOf(systemId, record->storageLocation.text)))
+            return *record;
+    }
+    return std::nullopt;
+}
+
 std::optional<std::pair<int, int>> ScrapeCacheAccess::FindKnownSize(std::string_view url, std::string_view crc, std::int32_t platform)
 {
     const std::scoped_lock lock(m_mutex);
