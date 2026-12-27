@@ -2,11 +2,11 @@
 
 #include <chrono>
 #include <format>
-#include <random>
 #include <system_error>
 
 #include "Browser/ExportFileSink.h"
 #include "ImageTool/ExtractDestination.h"
+#include "Export/StagedFile.h"
 #include "ImageTool/ExtractSink.h"
 #include "Path.h"
 
@@ -37,12 +37,6 @@ ExtractOutcome Failed(std::string message)
     outcome.status = ExtractStatus::Error;
     outcome.error = std::move(message);
     return outcome;
-}
-
-std::string RandomSuffix()
-{
-    static std::mt19937_64 generator{std::random_device{}()};
-    return std::format("{:08x}", static_cast<std::uint32_t>(generator()));
 }
 
 // Reads the whole file from the image into the sink; the Error is turned into text.
@@ -109,8 +103,7 @@ ExtractOutcome ExtractCore(const FileSource& source, std::string_view sharePath,
     if (ec)
         return Failed(std::format("cannot create the folder '{}': {}", GenericData::Path::ToNativeUtf8(destination.parent_path()), ec.message()));
 
-    fs::path temporary = target;
-    temporary += ".part-" + RandomSuffix();
+    const fs::path temporary = StagedFile::TemporaryPathFor(target);
     std::expected<std::unique_ptr<ExportFileSink>, Error> file = ExportFileSink::Create(temporary, nullptr);
     if (!file)
         return Failed(file.error().ToString());

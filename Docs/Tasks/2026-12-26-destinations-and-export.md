@@ -70,8 +70,8 @@ Rules that hold for every step:
 
 ## Status
 
-- [ ] Step 1 - manifest, plan and copy
-- [ ] Step 2 - merging game list writer
+- [x] Step 1 - manifest, plan and copy (code and tests; see `Docs/Design/Export.md`)
+- [x] Step 2 - merging game list writer
 - [ ] Step 3 - BIOS
 - [ ] Step 4 - commands and dialogs
 - [ ] Step 5 - trial run and measurements
@@ -86,3 +86,22 @@ Rules that hold for every step:
   the user's own material, nothing is shipped (D27).
 - A look at one real Batocera share (read only): `bios/readme.txt` has 86 system headings and 471 lines with an MD5 and
   a `bios/...` path; 13 of the headings equal a `DisplayName` of the system table, so the mapping needs its own names.
+
+## Step 1 and 2 decisions
+
+Design: `Docs/Design/Export.md`. Code: `App/Src/Export/`, `App/Src/GameLists/GameListMerger*`; tests `Export*Tests.cpp`, `RomArtifactsTests.cpp`, `GameListMergerTests.cpp`.
+
+- Names: `Browser/` already has `ExportPlan`, `ExportPlanItem`, `ExportResult` (the old preview); the new types are `ExportRunPlan`, `ExportRunPlanItem`, `ExportRunResult`. Decide in step 4 whether the old ones go.
+- Pipeline: snapshot (main thread) -> gather (reads sources) -> plan (pure, takes an `ExportDestinationView`) -> execute (`GDWorkerPool`, one copy task per file, own reader per thread and source) -> finalize (removals, game lists, folder clean-up, manifest). `ExportService` runs it synchronously; `ExportPlanTask` and `ExportExecutor` are for the dialog.
+- The manifest is the only authority for what may be replaced or removed; a damaged, newer or unsafe-path manifest stops the export. A started export records `pending` paths so that an interrupted one can be resumed (a file that is pending, unrecorded and identical to its source is adopted).
+- Unchanged = same size and a modification time within 2 s (0 = unknown matches). No hashing in the plan ("hash when in doubt" is not done); `ExportOptions::verify` (default off) re-reads the copy and compares CRC-32/MD5/SHA-1.
+- A file at the destination that is not in the manifest, or that changed since it was written, is a conflict: never replaced, reported. Nothing is removed while a source could not be read.
+- Export New Data trusts the manifest for unchanged files (does not look at the destination); Export Data looks. MetadataOnly: media only; GamelistsOnly: lists only.
+- Game lists are merged in the planner (the plan holds the merged text), identical text is kept (no rewrite), a changed one is written after a backup `gamelist.xml.retromanager.bak`. Device state kept by default. A malformed list is not overwritten and fails the export, but files still copy.
+- Library: `XmlLoadOptions::keepComments` (comments were dropped by `XmlDocument`), with a test. `PlaylistParser::ParseGdi` added here (the old code had no track parsing for gdi/cue; both are new).
+- `FileExtractor` now uses the shared `StagedFile` for its part-file name.
+- Media are copied to the path the source had (not the old `media/<tag>/<romBase>.<ext>`).
+
+Not done / for later steps: `Destination.LastExport` is not set (only `ExportRunResult::LastExportText`); `ExportPlanTask` cannot be cancelled during the gather; game list tags are matched in exact lower case; BIOS is a seam only (`ExportWanted::extra`, `ExportService::Plan(..., extra)`); scraped and mixed media (stages 6 to 9).
+
+Measurements: see the end of `Docs/Design/Export.md`.

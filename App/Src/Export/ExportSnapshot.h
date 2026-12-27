@@ -1,0 +1,26 @@
+#pragma once
+
+#include <filesystem>
+#include <vector>
+
+#include "Export/ExportDestinationSettings.h"
+#include "Export/ExportMode.h"
+#include "Export/ExportSystemSnapshot.h"
+#include "Import/ImportSourceInfo.h"
+
+namespace RetroManager
+{
+
+// What an export needs from the project, taken on the main thread. Plain values only: workers read it, nobody writes it.
+struct ExportSnapshot
+{
+    ExportMode mode = ExportMode::Everything;
+    ExportDestinationSettings destination;
+    std::filesystem::path projectFolder;
+    // The sources of Games Config in priority order (the same records the import reads).
+    std::vector<ImportSourceInfo> sources;
+    // The included systems that have an included game, in the order of the project.
+    std::vector<ExportSystemSnapshot> systems;
+};
+
+} // namespace RetroManager

@@ -1,0 +1,57 @@
+#pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+#include "Export/ExportAction.h"
+#include "Export/ExportGameListWork.h"
+#include "Export/ExportManifest.h"
+#include "Export/ExportMode.h"
+#include "Export/ExportProblem.h"
+#include "Export/ExportRunPlanItem.h"
+#include "Import/ImportSourceInfo.h"
+
+namespace RetroManager
+{
+
+// What an export is going to do: per file one of add, replace, keep, remove (and forget, conflict), per system what happens to its game
+// list, the problems found, and the totals. Built by ExportPlanner without writing anything; ExportExecutor runs this same plan, so what
+// the user is shown is what happens. Plain data: it can be kept, shown and moved between threads.
+struct ExportRunPlan
+{
+    ExportMode mode = ExportMode::Everything;
+    std::filesystem::path root;
+    std::string destinationName;
+    bool keepDeviceState = true;
+    // The sources the files are read from (indexes in the items).
+    std::vector<ImportSourceInfo> sources;
+    // The manifest the plan was made from; the executor starts from it.
+    ExportManifest manifest;
+    // Sorted by path.
+    std::vector<ExportRunPlanItem> items;
+    std::vector<ExportGameListWork> gameLists;
+    std::vector<ExportProblem> problems;
+
+    std::size_t added = 0;
+    std::size_t replaced = 0;
+    std::size_t kept = 0;
+    std::size_t removed = 0;
+    std::size_t forgotten = 0;
+    std::size_t conflicts = 0;
+    std::uint64_t bytesToCopy = 0;
+    std::uint64_t bytesToRemove = 0;
+    double seconds = 0.0;
+
+    // Nothing to write or delete: a second export with no change.
+    [[nodiscard]] bool IsEmpty() const;
+    [[nodiscard]] std::size_t FilesToCopy() const { return added + replaced; }
+    [[nodiscard]] std::size_t GameListsToWrite() const;
+    // A few lines for a summary: "add 12 files (3.2 GB), replace 1, remove 4, keep 2,310, 2 game lists to write".
+    [[nodiscard]] std::string SummaryText() const;
+    // True when a problem makes the run a failure (see ExportProblem::isFailure).
+    [[nodiscard]] bool HasFailureProblem() const;
+};
+
+} // namespace RetroManager

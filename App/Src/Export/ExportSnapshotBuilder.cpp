@@ -1,0 +1,110 @@
+#include "Export/ExportSnapshotBuilder.h"
+
+#include <format>
+
+#include "Data/Destinations/Destination.h"
+#include "Data/Destinations/Destinations.h"
+#include "Data/Games/GamesData.h"
+#include "Data/Games/RetroGame.h"
+#include "Data/Games/RetroSystem.h"
+#include "Data/Games/RetroSystems.h"
+#include "Import/ImportSnapshotBuilder.h"
+#include "Path.h"
+
+namespace RetroManager
+{
+
+using GenericData::Error;
+using GenericData::GDItem;
+
+namespace
+{
+
+template <class T>
+const T* FindChild(const GDItem& parent)
+{
+    for (const auto& child : parent.Children())
+    {
+        if (const T* found = dynamic_cast<const T*>(child.get()))
+            return found;
+    }
+    return nullptr;
+}
+
+ExportSystemSnapshot MakeSystem(const RetroSystem& system, const RetroSystemTable& table)
+{
+    ExportSystemSnapshot snapshot;
+    snapshot.id = system.Id();
+    snapshot.folderName = system.Name();
+    const std::string tableId = system.System().empty() ? system.Name() : system.System();
+    if (const RetroSystemInfo* known = table.Find(tableId))
+    {
+        snapshot.info = *known;
+        snapshot.isKnownSystem = true;
+    }
+    snapshot.info.id = snapshot.folderName;
+    for (const auto& child : system.Children())
+    {
+        const auto* game = dynamic_cast<const RetroGame*>(child.get());
+        if (game == nullptr || !game->IsIncluded())
+            continue;
+        ExportGameSnapshot item;
+        item.id = game->Id();
+        item.values = ImportGameValues::FromGame(*game);
+        item.makeFavorite = game->MakeFavorite();
+        item.makeKidGame = game->MakeKidGame();
+        snapshot.games.push_back(std::move(item));
+    }
+    return snapshot;
+}
+
+} // namespace
+
+std::expected<ExportSnapshot, Error> ExportSnapshotBuilder::Build(const GenericData::GDDocument& document, const ExportRequest& request, const RetroSystemTable& table)
+{
+    const GDItem* root = document.Root();
+    if (root == nullptr)
+        return std::unexpected(Error("The project has no content to export"));
+    const Destinations* destinations = FindChild<Destinations>(*root);
+    if (destinations == nullptr)
+        return std::unexpected(Error("The project has no Destinations container"));
+    const Destination* destination = dynamic_cast<const Destination*>(document.Find(request.destination));
+    if (destination == nullptr)
+        return std::unexpected(Error(std::format("The destination {} is not in the project", request.destination.ToString())));
+    const GamesData* games = FindChild<GamesData>(*root);
+    const RetroSystems* systems = games != nullptr ? FindChild<RetroSystems>(*games) : nullptr;
+    if (systems == nullptr)
+        return std::unexpected(Error("The project has no Games container"));
+
+    ExportSnapshot snapshot;
+    snapshot.mode = request.mode;
+    snapshot.projectFolder = document.Path().parent_path();
+    snapshot.destination.id = destination->Id();
+    snapshot.destination.name = destination->Name();
+    snapshot.destination.kind = destination->Kind();
+    snapshot.destination.exportRoms = destination->ExportRoms();
+    snapshot.destination.exportBios = destination->ExportBios();
+    snapshot.destination.exportMedia = destination->ExportMedia();
+    snapshot.destination.keepDeviceState = destination->KeepDeviceState();
+    if (destination->RootPath().empty())
+        return std::unexpected(Error(std::format("The destination '{}' has no folder set", destination->Name())));
+    std::filesystem::path path = GenericData::Path::FromUtf8(destination->RootPath());
+    if (path.is_relative() && !snapshot.projectFolder.empty())
+        path = snapshot.projectFolder / path;
+    snapshot.destination.root = path.lexically_normal();
+    snapshot.sources = ImportSnapshotBuilder::SourcesOf(document);
+
+    for (const auto& child : systems->Children())
+    {
+        const auto* system = dynamic_cast<const RetroSystem*>(child.get());
+        if (system == nullptr || !system->IsIncluded())
+            continue;
+        ExportSystemSnapshot item = MakeSystem(*system, table);
+        if (item.games.empty())
+            continue;
+        snapshot.systems.push_back(std::move(item));
+    }
+    return snapshot;
+}
+
+} // namespace RetroManager

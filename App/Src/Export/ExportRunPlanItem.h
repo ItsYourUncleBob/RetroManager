@@ -1,0 +1,33 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+
+#include "Export/ExportAction.h"
+#include "Export/ExportFileRole.h"
+#include "Export/ExportOrigin.h"
+#include "Export/ExportWantedFile.h"
+
+namespace RetroManager
+{
+
+// One file of the plan.
+struct ExportRunPlanItem
+{
+    // Relative to the destination root.
+    std::string path;
+    ExportAction action = ExportAction::Keep;
+    ExportFileRole role = ExportFileRole::Artifact;
+    // Bytes to copy (Add, Replace), to delete (Remove) or the size of the file (Keep).
+    std::uint64_t size = 0;
+    // Why, in a few words ("source changed", "no longer wanted", "not written by RetroManager").
+    std::string reason;
+    // Add and Replace: where the bytes come from. Keep with `adopt`: the record to put in the manifest.
+    ExportOrigin origin;
+    std::size_t sourceIndex = ExportWantedFile::NoSource;
+    // Keep only: the file is at the destination as wanted but the manifest does not say so (an export that was interrupted, or the
+    // destination changed in a way that leaves it identical to the source): the manifest records it as written by RetroManager.
+    bool adopt = false;
+};
+
+} // namespace RetroManager

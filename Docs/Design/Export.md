@@ -1,0 +1,229 @@
+# Export: manifest, plan, copy and the merging game list
+
+Code: `App/Src/Export` (the export), `App/Src/GameLists/GameListMerger*` (the game list merge). All of it is in `RetroManagerCore`: no UI, no
+writing into a source, never into a disk image (decision D25: a destination is a folder, local or a mapped share). Tests: `ExportManifestTests`,
+`RomArtifactsTests`, `GameListMergerTests`, `ExportPlannerTests`, `ExportServiceTests` (support: `TestExportProject`, `TestMemoryDestination`).
+This document covers steps 1 and 2 of the stage 5 task (`Docs/Tasks/2026-12-26-destinations-and-export.md`); the BIOS step, the commands and
+dialogs come after it.
+
+## Layout at the destination
+
+```
+<root>/roms/<system folder>/<ROM files, ROM sets>
+<root>/roms/<system folder>/gamelist.xml            written by the merge
+<root>/roms/<system folder>/gamelist.xml.retromanager.bak   the list that was there before the last change
+<root>/roms/<system folder>/<media paths as the source had them, e.g. media/images/x.png, videos/x.mp4, manuals/x.pdf>
+<root>/roms/<system folder>/<*.txt of the system's folder in the source>
+<root>/bios/...                                     step 3
+<root>/.retromanager/Manifest.json
+```
+
+The system folder is the item name of the `RetroSystem` (the same name the sources use). Everything below `<root>` that is not in the manifest is
+the device's own: saves, notes, other systems' folders, `bios` files nobody exported. The destination folder must exist (a share that is not
+mounted is an error, not a folder to create).
+
+## The manifest
+
+`<root>/.retromanager/Manifest.json`: `{"$format":"RetroManager.ExportManifest","$formatVersion":1,"application":"RetroManager","files":[...],"pending":[...]}`.
+A file record is `{"path","size","time","role", and either "generated":true or "source","sourceId","share","sourceSize","sourceTime"}`:
+
+| Field | Meaning |
+|---|---|
+| `path` | relative to the root, `/`, a clean path (`ExportPathRules::CleanRelative`) |
+| `size`, `time` | what the file at the destination looked like right after it was written (seconds since 1970) |
+| `role` | `rom` (the file a game's `<path>` names, or every file below a folder game), `artifact` (discs, tracks, the rest of a ROM set), `media`, `text`, `bios`, `gamelist`, `backup` |
+| `source`, `sourceId`, `share`, `sourceSize`, `sourceTime` | the origin: the source's name and id in the project, the share path in it, the size and time the source file had when it was copied |
+| `generated` | the file was made by the export (a game list or its backup) |
+| `pending` | the files of an export that was started and not finished (see "Interrupted exports") |
+
+- Read: a manifest that does not exist is an empty one. One that exists and cannot be parsed, has another `$format`, a newer `$formatVersion`, an
+  unknown role, or a path that is not clean (absolute, a drive, `..`, backslash, a character Windows cannot store, empty parts, `./`, inside
+  `.retromanager`) is an **Error that stops the export before anything is written**; it is never guessed or repaired. This is what makes it impossible
+  for a manifest to make an export delete something outside the root.
+- Written atomically (`<name>.tmp`, then rename, by the library's `FileUtil::WriteTextFileAtomic`); a failed save leaves the old file. While files
+  land it is saved every 500 files or 5 seconds (`ExportOptions`) and at the end.
+- It is the only authority for "RetroManager wrote this": **only files in the manifest are ever replaced or removed.**
+
+## What counts as unchanged
+
+Times are whole seconds. Two modification times match when they differ by at most `ExportFileTimes::Tolerance` = 2 seconds (FAT stores 2-second steps,
+some shares round, some file systems truncate); a time of 0 means "unknown" (a source that has none) and matches anything. The same rule is used for
+the destination and for the source side. After a copy the destination file's time is set to the source's, so the two sides agree on any file system
+that keeps times; where setting the time fails, the manifest records the time the file really has, and the next plan still finds it unchanged.
+
+For a wanted file W (from a source) with the manifest record M and the destination file D:
+
+| Situation | Action |
+|---|---|
+| D missing, no M | **add** |
+| D is a folder | **conflict** (a folder is in the way) |
+| no M, D exists | **conflict**: "already there and not written by RetroManager". Never replaced. Exception: D was marked pending by an interrupted export and has the size and time of W: **keep** and record it as ours |
+| M, D missing | **add** (restored) |
+| M, D has M's size and time (as written), W has the size and time M recorded for the source | **keep** |
+| M, D as written, the source file changed (size or time) | **replace** |
+| M, D is not as written (the user or the device changed it) | **conflict** (never replaced). Exception: D is identical to W (size and time): **keep**, the record is refreshed |
+| M, not wanted any more, D as written | **remove** |
+| M, not wanted any more, D gone | **forget** (the record is dropped) |
+| M, not wanted any more, D changed since | **forget**: the file is kept, a "changed at the destination" problem is reported, and it is no longer tracked |
+
+No hash is used in the plan (the plan reads no file contents, so it is fast on a share); size and modification time are the whole test. `ExportOptions::verify`
+(default **off**) makes the copy read the written file back and compare CRC-32, MD5 and SHA-1 with those of the bytes read from the source; it costs
+a second read of every copied byte and three hashes (see "Measurements"). The size of what was read is always checked against the plan.
+
+Nothing is removed (or forgotten) while a source could not be opened or read (`ExportWanted::sourceFailure`): a missing image would otherwise look like
+"every game is gone". The plan says so in a problem.
+
+A wanted path that two different source files want, or two paths that differ only in case (a case-insensitive destination cannot hold both), are a
+`DuplicateDestination` problem; the first is used. The same source file wanted by two games (a disc two playlists name) is one file.
+
+## Modes
+
+| Mode | Wanted files | May remove files of role |
+|---|---|---|
+| `Everything` (Export Data) | ROM sets and text files (if `ExportRoms`), media (if `ExportMedia`), BIOS (if `ExportBios`, step 3); game lists (if `ExportRoms`) | all of them (a role whose flag was turned off is "no longer wanted") |
+| `ChangesOnly` (Export New Data) | the same | the same |
+| `MetadataOnly` | media (if `ExportMedia`); game lists (if `ExportRoms`) | media only |
+| `GamelistsOnly` | game lists (if `ExportRoms`) | none |
+
+`ChangesOnly` differs from `Everything` in what it looks at: a file the manifest records, whose source still has the size and time the manifest recorded for it, is
+**trusted** (kept) without asking the destination about it, and the destination's folders are not listed first (a stat per file that has to be looked at
+instead). So a file the user deleted at the destination is not put back by Export New Data; Export Data restores it. Changed sources, new files, removals
+and game lists are handled exactly as in `Everything`. (The old Export New Data compared by size only and then deleted everything it had not written in the run.)
+
+A game list is written when the destination takes ROMs (`ExportRoms`: "ROM files and game lists"), whatever the mode.
+
+## ROM sets (`RomArtifacts`)
+
+Ported from `BatoceraGame::CollectRomArtifacts` and the ROM loop of `BatoceraRomsExporter`. For a game, the sources are tried in this order: the source the
+game was imported from, then the sources with `UseForRoms` in priority order; the first that holds the ROM supplies the **whole set** (the old exporter could mix
+sources per file; here a set comes from one source). If none has the recorded path, `FileSource::FindFileByBaseName` finds the same name with another extension
+(`Game.pbp` that is now `Game.chd`) as the old relink fallback did, and the game list entry gets the new path.
+
+| ROM | Copied |
+|---|---|
+| system `daphne` | the `<name>.daphne` folder and `roms/<name>.zip` |
+| `.scummvm` | the folder the id file is in (the id file alone when it is at the system's root) |
+| `.m3u` | the playlist and the discs it names; a disc in another folder than the playlist brings **that folder whole**, as in the old exporter (never the system's folder or one above the playlist) |
+| `.cue` | the sheet and the tracks of its `FILE` lines (**new**: the old code relied on the sibling folder), and the sibling folder |
+| `.gdi` | the sheet and its tracks (**new**), and the sibling folder |
+| a folder (a folder game such as `Game.ps3`) | the whole folder |
+| anything else | the file, and a sibling folder named like it when there is one |
+
+An entry that names something outside the system's folder is refused with a note (as the old exporter did). A disc a playlist names that is not in the source is a note,
+not a failure. Everything is relative to the system's folder; files below a folder get the role of the ROM (`rom`) or `artifact`. The system's root `*.txt` files are
+copied from the ROM sources (first source wins per name), role `text`. **Left out**: the old "empty folders and an empty `gamelist.xml` for every system that is not
+in the project" (nothing is written for systems that are not exported), and the old copy of the whole SHARE tree (that belonged to image building).
+
+## Media
+
+The media a game carries from its source (`RetroGame`'s media paths and `CustomMediaPaths`, as the import stored them) are copied to the same path below the system's folder
+(`roms/<system>/media/images/x.png`: "as the source had it"), when the destination has `ExportMedia`. Each is read from the source recorded for it
+(`SourceFor...`), then from the sources with `UseForMetaData`; one that no source has is a `MissingInSource` problem (the first ten per system are listed) and is not written into the game list.
+Scraped and mixed media come with stages 6 to 9. **Differences from the old exporter**: it renamed every medium to `media/<tag>/<romBase>.<ext>` (`videos/` and `manuals/` for those two)
+and synthesised marquees and wheels; neither is done here (the source's own layout is kept, and the synthesis is a stage 8 matter).
+
+## The plan (`ExportPlanner`) and the execution
+
+```
+snapshot (main thread)  ->  gather (reads the sources)  ->  plan (pure)  ->  execute (workers)  ->  result (main thread)
+ExportSnapshotBuilder       ExportGatherer                ExportPlanner      ExportExecutor
+```
+
+- `ExportSnapshotBuilder::Build(document, ExportRequest{destination, mode}, table)`: the destination's settings, the sources (the import's `ImportSourceInfo`) and every included
+  system with at least one included game, with its included games (`ImportGameValues` plus `MakeFavorite` / `MakeKidGame`). Plain values.
+- `ExportGatherer::Gather`: per game the ROM set, the media that a source has (size and modification time from the source's listing) and the system's text files. Per system and source a
+  `MemFileTree` of the system's folder is read once.
+- `ExportPlanner::Plan(snapshot, wanted, manifest, view)`: the items (one per file: add, replace, keep, remove, forget or conflict, with size and reason), the game list work (the **merged text is
+  computed here**, so the plan shows what will be written), problems and totals. `ExportDestinationView` is what it may ask about the destination (what is at a path; the text of a game list);
+  `ExportFolderView` is the disk, with `Preload` listing `roms/<system>` of every system in play (and every system the manifest knows) once; `Everything` and `MetadataOnly` preload, `ChangesOnly` and
+  `GamelistsOnly` stat. Extra wanted files from other producers (BIOS) are passed to `ExportPlanBuilder::Build` / `ExportService::Plan` as `ExportWantedFile` records; the planner treats them like any other.
+- `ExportPlanBuilder::Build(snapshot, extra, cancel)` does manifest + gather + listing + plan on the calling thread; `ExportPlanTask` runs it on a worker.
+- `ExportExecutor(pool, plan, options)`: `Start`, `Cancel`, signals `ProgressChanged(ExportProgress)` and `Finished(ExportRunResult)`, all on the main thread.
+  - Start checks the root, applies the "adopt" items to the manifest, writes the `pending` list (the files about to be copied) into the manifest, saves it, and submits one `ExportCopyTask` per Add/Replace in order of
+    source and path (reads from an image go forward through the directories).
+  - Copying: `ExportFileCopier` (the same mechanism as the image tool's `FileExtractor`: `StagedFile` names `<name>.part-<random>`, `ExportFileSink`, `ExtractSink`; one temporary name, size check,
+    optional verify, set the modification time, rename): the bytes go to the part file in 4 MB blocks, the size must be the planned one, the time is set to the source's, then the part file is renamed over the target (an Add
+    that finds a file by then does not replace it). Any failure or cancel deletes the part file; an old file is untouched until the rename.
+  - **Threads**: one task per file on the pool; the service's pool has `ExportService::WorkerCount` = 4 threads. Each thread opens its **own reader** of each source it needs
+    (`ExportExecutorState::SourceForThisThread`), so an image is read by several threads without sharing a file handle. Four is a compromise between a mapped share (more parallel
+    requests help) and a spinning disk (they hurt); the count of the pool is the caller's.
+  - As each file is delivered the manifest gets its record, progress is emitted and the manifest is saved when due.
+  - Finishing (`ExportFinalizeTask`, one task): removals (each re-checked: still a regular file of the recorded size and time; otherwise it is kept and forgotten with a problem), `Forget` items, game lists, deleting folders that
+    became empty (never the root, `roms` or `bios`; only empty ones), the manifest (pending cleared when every copy ran) saved.
+  - Cancel: running copies stop at the next block and delete their part files, queued ones do not run, **no removal and no game list is done**, the manifest is saved with what was copied; the result is `cancelled`.
+  - Failures: each one is an `ExportFailure{path, message}` in the result (a source that cannot be opened or read, a destination that cannot be written, a game list that could not be written); the other files go on and the result is `failed`.
+- `ExportRunResult`: counts (added, replaced, kept, removed, forgotten, conflicts), bytes, game lists written and kept, entries added / updated / removed, failures, the plan's problems, seconds; `SummaryText()`;
+  `LastExportText(now)` is the one line for `Destination.LastExport` ("2026-12-26 14:30 Export Data: copied 7 file(s) (3.2 GB), ...").
+- `ExportService` (synchronous, for tests and tools): `Plan(document, request, table, extra)`, `Execute(plan, options, cancel)`, `Run(...)`. The shape for the dialog of step 4 is: plan, show `plan.SummaryText()` and
+  `plan.problems`, then `Execute` / `ExportExecutor` on **the same plan object**.
+
+### Interrupted exports
+
+Before the first copy the manifest is saved with the paths about to be written as `pending`. If the program dies, a file may be at the destination (complete: it is renamed into place only when finished) without a record. The next plan
+finds a file that is not recorded, is listed `pending`, and has the size and time of its source: that is the interrupted export's work and is taken as ours (kept, recorded). Anything else not in the manifest is a conflict. A cancelled export
+keeps the `pending` list; a finished one clears it.
+
+## The game list merge (`GameListMerger`)
+
+`<root>/roms/<system>/gamelist.xml` is **merged**, never regenerated (D11). The existing file is read with the library's `XmlDocument` and kept as a document (`XmlLoadOptions::keepComments` is new in the library: comments are kept,
+in place). Elements that RetroManager does not own, attributes, comments and the order of the entries survive. The file is written with the library's formatting (UTF-8, `<?xml version="1.0" encoding="UTF-8"?>`, two-space indent, LF), so the first
+merge into a file written by a front end re-indents it (and gives the user a backup); **the output is stable**: merging the same input into its own output changes nothing, and the planner compares the merged text with the file's and plans **keep**
+when they are equal, so a second export rewrites nothing.
+
+- Entries are found by `<path>` after the import's normalisation: `\` becomes `/`, a leading `./` or `/` is dropped, case is significant. The first entry of a path wins.
+- A project game with no entry gets a new `<game>` appended at the end. A game whose ROM is in no source is given an entry only when the destination already has the ROM (so an entry never points at nothing).
+- Elements the project **owns** and sets from its values, when the value is not empty / 0: `name`, `desc`, `rating` (shortest round-trip number text, e.g. `0.8`), `releasedate`, `developer`, `publisher`, `genre`, `genreid`, `players`, `lang`, `region`, `mode`, `family`,
+  `arcadesystemname`, `sortname` (**the old exporter lost it**), `tags`, `id` (ScreenScraper id), `crc32`, `md5`, `cheevosHash`, `cheevosId`, and, when the destination has `ExportMedia`, one element per medium that a source has (`image`, `thumbnail`, `marquee`, ... `video`, `manual`, and custom tags), with `./` and the path.
+  A value the project leaves empty never blanks an element the destination has (the old writer regenerated everything and simply omitted empty values). The `id` attribute of `<game>` is set when absent and the project has one.
+  Not written: `sha1`, `hash` (the old writer did not either).
+- **Device state** `favorite`, `hidden`, `kidgame`, `playcount`, `lastplayed`, `gametime`, `multidisk`: on an existing entry with `KeepDeviceState` (default) they are not touched (the device wins on favourite and kid game, D11; a project that says
+  `MakeKidGame` where the device has no `<kidgame>` does not change the device). On an entry new to the destination the project's values are written: `favorite` = `MakeFavorite`, `kidgame` = `MakeKidGame`, `hidden`, `playcount`, `lastplayed`, `gametime`, `multidisk` from
+  the game. With `KeepDeviceState` off, the same project values are written on existing entries too, and an element whose project value is false / 0 / empty is removed. Booleans are written as `true` and omitted when false, as the old writer did.
+- Entries and tags of **files an earlier export wrote and that are gone** (the manifest's removed ROM files, folders of folder games, media) are removed: an entry whose path is a removed `rom` file (or a folder with one below it) and that no project game claims; a tag whose path is a removed file. Every other entry (the device's own games, `<folder>` entries, anything RetroManager did not write) stays.
+  A removed file that was kept because it changed is not "gone": its entry stays.
+- A game list that exists and is not well-formed XML, or whose root is not `<gameList>`, is **not overwritten**: a `GameListUnreadable` problem (marked as a failure) says why, the export of that system's files goes on, and the result is `failed`.
+- Writing: the list that is there is first **copied to `gamelist.xml.retromanager.bak`** (one backup, replaced by the next change; a different name, `...bak2`, only when the name is taken by a file the manifest does not know; the name differs from the `gamelist.xml.bak` that
+  front ends write themselves), then the new text is written to a part file and renamed over the list. The executor writes only when the file is still the size and time the plan saw (otherwise the list is not written and the failure says so). The list and the backup are recorded in the manifest (`gamelist`,
+  `backup`, `generated`); a list that was not written (identical) is not touched.
+- A system the project no longer exports but an earlier export wrote files for is still visited, so that its entries for removed files go; the list itself stays (it may hold the device's own entries).
+
+Tags are matched by exact (lower-case) name when merging; the reader of the import is case-insensitive. A device list that writes `<Name>` would get a second `<name>`; none of the front ends does.
+
+## Safety rules (all tested)
+
+- Only temporary folders in tests; nothing writes to a source or into an image.
+- Replace and remove only for manifest files, only when the destination file is still as written; everything else at the destination is left alone and reported.
+- A manifest that is damaged or newer, or a destination folder that is not there, stops the export before anything is written.
+- Atomic everywhere: part file then rename for files, game lists and the manifest.
+- No removal while a source could not be read.
+- Cancel and failures never leave a part file.
+
+## Differences from the old tool
+
+| Old (BatoceraManager) | Here |
+|---|---|
+| Export Data deleted the contents of `<root>/roms` | nothing is deleted that the manifest does not list, and only when still as written |
+| Export New Data compared by size and deleted everything under `roms` it had not written in that run | size and modification time; removal only of manifest files; Export New Data trusts the manifest for unchanged files |
+| `gamelist.xml` regenerated, device play state overwritten | merged; device state kept; unknown elements, comments, order and the device's own entries kept; backup |
+| `SortName` lost | written |
+| copy failures ignored | recorded per file; the result is failed |
+| cancel only between systems | at the next block of any file; no partial file |
+| media renamed to `media/<tag>/<romBase>.<ext>`, marquees / wheels synthesised | the source's layout is kept; synthesis later |
+| empty folders and an empty list for every system that is not exported | not done |
+| a ROM set could mix sources | a set comes from the source that has the ROM |
+| `.cue` tracks via the sibling folder only | the tracks are named and copied; `.gdi` too |
+
+## Measurements
+
+Release, this machine (local SSD, a folder source and destination; `RETRO_PERF=1 RetroManagerTests -tc="plan time*,copy speed*"`):
+
+| What | Time |
+|---|---|
+| plan, 5,000 games (10,000 files), empty destination, merged game list of 757 KB included | 0.030 s |
+| plan, nothing changed, Export Data (in-memory destination) | 0.045 s |
+| plan, nothing changed, Export New Data | 0.042 s |
+| export of 32 files, 256 MB, 4 workers, verify off | 0.18 s (about 1.4 GB/s, from the file cache) |
+| the same with verify on (re-read, CRC-32 + MD5 + SHA-1) | 1.17 s (about 220 MB/s) |
+
+The plan figures exclude the gather (reading the sources' listings) and the destination listing, which depend on the source and the share; they are measured by the trial run of step 5.
+Verification costs about six times the plain copy, which is why it is off by default.
