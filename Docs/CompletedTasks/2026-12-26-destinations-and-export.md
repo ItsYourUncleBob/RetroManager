@@ -76,7 +76,7 @@ Rules that hold for every step:
 - [x] Step 4 - commands and dialogs
 - [x] Step 5 - trial run and measurements (optional test `RealExportTests.cpp`; numbers in `Docs/Design/Export.md`; no defect found; the trial folder holds a complete export of 2 systems)
 - [x] Step 6 - documentation (`Docs/Design/Export.md`, README; done 2026-12-27)
-- [ ] Exit: `Tools\Build.ps1 -Preset Win64-Debug -Test` passes here and in the library; the user has exported a project
+- [x] Exit (closed by the user 2026-12-27, see Outcome; the second destination was not reported): `Tools\Build.ps1 -Preset Win64-Debug -Test` passes here and in the library; the user has exported a project
   to a local folder, changed it, and updated the folder with Export New Data; the same project exported to a second
   destination. No export to a real device in this stage.
 
@@ -136,3 +136,32 @@ What changed (design in `Docs/Design/Export.md`, "Commands and dialogs" and "The
 - BIOS: the "no BIOS list entry" note and the per-file "not in any source" rows are gone (the real list has no required marks and many alternatives, so a missing listed file is normal). One Output line per system with a list entry ("psx: 4 of 7 listed BIOS files found"). A `Missing BIOS` problem (serious) only when none of a system's listed files is found, and one per arcade dependency set that no source has. `MameListXmlPath` missing or unusable with arcade games included is one `BIOS setup` problem that is counted but not serious. No BIOS message when `ExportBios` is off or the mode has no BIOS.
 - Tests: `ExportPlanReportTests`, `ExportManifestTests`, `ExportServiceTests`, `BiosExportTests`, `Ui/RetroExportCommandsTests`; screenshots `exportplan_remove` and `exportplan_many`.
 - Follow-up: the trial destination was exported before owners were recorded, so a removal would have shown an empty Game column. `ExportSnapshot` now also lists the games that are not exported (system, name, ROM path), and the planner names a Remove or changed-and-kept file from them by the path of the game's ROM (other files of the game stay unnamed). Tested with an old-shape manifest, a game left out, a ghost file of no game, and the Output panel's "removed:" line.
+
+## Outcome
+
+Closed 2026-12-27 at the user's request. The user exported a project, excluded a game and ran Export New Data, reported what
+the plan dialog lacked (see Trial feedback), and after the fix tested the dialog again: it shows the right information, and
+they consider the process a large improvement over the BatoceraManager it replaces.
+
+- Export to a folder: manifest at the destination, a plan shown before anything is written, copies under a temporary name,
+  merged game lists with a backup, removal and replacement only of files the manifest lists (`Docs/Design/Export.md`).
+- The plan dialog lists what will happen (removals, replacements, conflicts and problems always; additions one by one up to 25,
+  then per system); the manifest records the system and game of each file.
+- BIOS data is read from the user's own material (D27): console files from `bios/readme.txt`, arcade dependency sets from a
+  MAME `-listxml` file. A BIOS message appears only when a system that has a list entry has none of its files, or an arcade set
+  is missing.
+- Tests at the last code change: Debug 4 of 4 here, 14 of 14 in the library at its last change, headless checks unchanged.
+
+Not done or not verified:
+
+- Not exercised on real data: media export (the trial project's games carry no media paths), BIOS export, arcade dependency
+  sets (no real `-listxml` file was read). The user's report covers Export Data and Export New Data on one destination; a second
+  destination was not reported.
+- Undecided: imported media keeps the layout the source had (as built); the old tool renamed it to `media/<tag>/...`. The user
+  has not said which they want.
+- The "Missing BIOS" rule cannot tell that a system has some BIOS files but lacks the one an emulator needs; the Output panel's
+  found-of-listed line is the only hint. Console BIOS files are matched by name; MD5 values are not checked.
+- Copy verification by hash is an option in the code with no setting in the UI. Throughput to a network share is not measured.
+- The plan dialog is not resizable and long detail text is cut off. The image browser's older export types still exist beside the
+  new ones.
+- No export to a real device (stage 9).
