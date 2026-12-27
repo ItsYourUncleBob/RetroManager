@@ -28,7 +28,15 @@ struct WorkItem
 };
 
 // What every worker thread runs: takes the next slot until there are none left.
-void WorkLoop(const std::vector<WorkItem>& items, std::atomic<std::size_t>& next, ScrapeSlotProcessor& processor, ScrapeCacheAccess& cache)
+// What a worker does with a slot.
+enum class Work
+{
+    Scrape,
+    Reevaluate,
+    Alternatives
+};
+
+void WorkLoop(const std::vector<WorkItem>& items, std::atomic<std::size_t>& next, ScrapeSlotProcessor& processor, ScrapeCacheAccess& cache, Work work)
 {
     for (;;)
     {
@@ -37,7 +45,16 @@ void WorkLoop(const std::vector<WorkItem>& items, std::atomic<std::size_t>& next
             return;
         const WorkItem& item = items[index];
         if (item.game != nullptr)
-            processor.RunGameSlot(*item.system, *item.game, *item.slot);
+        {
+            if (work == Work::Reevaluate)
+                processor.RunReevaluateSlot(*item.system, *item.game, *item.slot);
+            else if (work == Work::Alternatives)
+                processor.FetchGameAlternatives(*item.system, *item.game, *item.slot);
+            else
+                processor.RunGameSlot(*item.system, *item.game, *item.slot);
+        }
+        else if (work == Work::Alternatives)
+            processor.FetchSystemAlternatives(*item.system, *item.slot);
         else
             processor.RunSystemSlot(*item.system, *item.slot);
         cache.SaveIfDue();
@@ -49,6 +66,22 @@ void WorkLoop(const std::vector<WorkItem>& items, std::atomic<std::size_t>& next
 ScrapeEngine::ScrapeEngine(ScrapeEngineInputs inputs, ScrapeEngineOptions options) : m_inputs(std::move(inputs)), m_options(options) {}
 
 std::expected<ScrapeRunResult, Error> ScrapeEngine::Run(const ScrapeSnapshot& snapshot, const std::atomic<bool>& cancel, ScrapeProgressSink* sink)
+{
+    return Execute(Kind::Scrape, snapshot, cancel, sink);
+}
+
+std::expected<ScrapeRunResult, Error> ScrapeEngine::RunReevaluate(const ScrapeSnapshot& snapshot, const std::atomic<bool>& cancel, ScrapeProgressSink* sink)
+{
+    return Execute(Kind::Reevaluate, snapshot, cancel, sink);
+}
+
+std::expected<ScrapeRunResult, Error> ScrapeEngine::RunAlternatives(const ScrapeSnapshot& snapshot, const std::atomic<bool>& cancel, ScrapeProgressSink* sink)
+{
+    return Execute(Kind::Alternatives, snapshot, cancel, sink);
+}
+
+std::expected<ScrapeRunResult, Error> ScrapeEngine::Execute(Kind kind, const ScrapeSnapshot& snapshot, const std::atomic<bool>& cancel,
+                                                            ScrapeProgressSink* sink)
 {
     const auto started = std::chrono::steady_clock::now();
     if (m_inputs.http == nullptr || m_inputs.mediaCache == nullptr || m_inputs.screenScraperCache == nullptr)
@@ -111,12 +144,13 @@ std::expected<ScrapeRunResult, Error> ScrapeEngine::Run(const ScrapeSnapshot& sn
     }
     state.SetTotals(items.size(), snapshot.GameCount());
 
+    const Work work = kind == Kind::Reevaluate ? Work::Reevaluate : (kind == Kind::Alternatives ? Work::Alternatives : Work::Scrape);
     std::atomic<std::size_t> next{0};
     const int threadCount = std::max(1, std::min<int>(m_options.workerThreads, static_cast<int>(items.size())));
     std::vector<std::thread> threads;
     for (int i = 1; i < threadCount; ++i)
-        threads.emplace_back(&WorkLoop, std::cref(items), std::ref(next), std::ref(processor), std::ref(cache));
-    WorkLoop(items, next, processor, cache);
+        threads.emplace_back(&WorkLoop, std::cref(items), std::ref(next), std::ref(processor), std::ref(cache), work);
+    WorkLoop(items, next, processor, cache, work);
     for (std::thread& thread : threads)
         thread.join();
 

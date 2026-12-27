@@ -24,6 +24,7 @@
 #include "GDSetPropertyCommand.h"
 #include "GDTransaction.h"
 #include "Scraper/Cache/CacheEnumNames.h"
+#include "Scraper/Scrape/ScrapedNodes.h"
 #include "Value.h"
 
 namespace RetroManager
@@ -79,45 +80,31 @@ private:
 
 RetroSystem* Session::FindRetroSystem(GDItem& systems, const std::string& systemId) const
 {
-    for (const auto& child : systems.Children())
-        if (auto* system = dynamic_cast<RetroSystem*>(child.get()))
-            if (system->System() == systemId || (system->System().empty() && system->Name() == systemId))
-                return system;
-    return nullptr;
+    return ScrapedNodes::FindRetroSystem(systems, systemId);
 }
 
 ScraperSystem* Session::ScraperSystemOf(GDItem& scrapedData, RetroSystem& system)
 {
-    for (const auto& child : scrapedData.Children())
-        if (auto* scraped = dynamic_cast<ScraperSystem*>(child.get()))
-            if (scraped->SystemRef().id == system.Id())
-                return scraped;
-    auto created = GDRegistry::Instance().Create<ScraperSystem>(CreateMode::New);
-    created->SetName(scrapedData.MakeUniqueChildName(system.Name()));
-    created->SetSystemRef(ObjectRef{system.Id(), nullptr});
-    ScraperSystem* raw = created.get();
-    GDCreateCompleters::Complete(*created, m_document, scrapedData);
-    if (!Add(scrapedData, std::move(created)))
-        return nullptr;
-    ++m_report.systemsCreated;
-    return raw;
+    bool created = false;
+    std::string problem;
+    ScraperSystem* node = ScrapedNodes::FindOrCreateScraperSystem(m_document, m_transaction, scrapedData, system, created, problem);
+    if (node == nullptr)
+        Note(problem);
+    if (created)
+        ++m_report.systemsCreated;
+    return node;
 }
 
 ScraperGame* Session::ScraperGameOf(ScraperSystem& system, const ScrapeSlotResult& result)
 {
-    for (const auto& child : system.Children())
-        if (auto* game = dynamic_cast<ScraperGame*>(child.get()))
-            if (game->GameRef().id == result.gameId)
-                return game;
-    auto created = GDRegistry::Instance().Create<ScraperGame>(CreateMode::New);
-    created->SetName(system.MakeUniqueChildName(result.gameName.empty() ? "Game" : result.gameName));
-    created->SetGameRef(ObjectRef{result.gameId, nullptr});
-    ScraperGame* raw = created.get();
-    GDCreateCompleters::Complete(*created, m_document, system);
-    if (!Add(system, std::move(created)))
-        return nullptr;
-    ++m_report.gamesCreated;
-    return raw;
+    bool created = false;
+    std::string problem;
+    ScraperGame* node = ScrapedNodes::FindOrCreateScraperGame(m_document, m_transaction, system, result.gameId, result.gameName, created, problem);
+    if (node == nullptr)
+        Note(problem);
+    if (created)
+        ++m_report.gamesCreated;
+    return node;
 }
 
 bool Session::Add(GDItem& parent, std::unique_ptr<GDItem> child)
@@ -255,7 +242,7 @@ void Session::Run(GDItem& scrapedData, GDItem& systems, const ScrapeRunResult& r
     // Group the results by system, then by game, in the order they were made.
     std::map<std::string, std::vector<const ScrapeSlotResult*>> bySystem;
     for (const ScrapeSlotResult& result : run.slots)
-        if (result.outcome != ScrapeOutcome::Skipped)
+        if (result.outcome != ScrapeOutcome::Skipped && result.outcome != ScrapeOutcome::Unchanged)
             bySystem[result.systemId].push_back(&result);
     std::map<std::string, std::vector<const ScrapeLearnedGameId*>> learnedBySystem;
     for (const ScrapeLearnedGameId& learned : run.learnedIds)

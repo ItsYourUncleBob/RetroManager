@@ -169,12 +169,24 @@ void ScrapeRunState::AddResult(ScrapeSlotResult result)
         case ScrapeOutcome::NotFound: ++m_counts.notFound; break;
         case ScrapeOutcome::Failed: ++m_counts.failed; break;
         case ScrapeOutcome::Skipped: ++m_counts.skipped; break;
+        case ScrapeOutcome::Unchanged: ++m_counts.unchanged; break;
         }
         counts = m_counts;
         m_results.push_back(result);
     }
     if (m_sink != nullptr)
         m_sink->OnSlotFinished(result, counts);
+}
+
+void ScrapeRunState::AddAlternative(const MediaRecord& record)
+{
+    {
+        const std::scoped_lock lock(m_mutex);
+        m_alternatives.push_back(record);
+        ++m_counts.alternativesAdded;
+    }
+    if (m_sink != nullptr)
+        m_sink->OnAlternativeAdded(record);
 }
 
 void ScrapeRunState::LearnGameId(const ScrapeLearnedGameId& learned)
@@ -196,6 +208,7 @@ ScrapeRunResult ScrapeRunState::Finish(bool cancelled, double seconds)
     ScrapeRunResult run;
     run.slots = std::move(m_results);
     run.learnedIds = std::move(m_learned);
+    run.alternatives = std::move(m_alternatives);
     run.counts = m_counts;
     run.screenScraper = m_status;
     run.screenScraper.enabled = !m_screenScraperOff.load() && m_status.enabled;

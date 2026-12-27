@@ -31,6 +31,7 @@
 #include "Data/Scraper/StaticFileFallback.h"
 #include "Path.h"
 #include "Scraper/Cache/ScrapeCachePaths.h"
+#include "Scraper/Scrape/ScrapeSlotCatalog.h"
 
 namespace RetroManager
 {
@@ -136,53 +137,7 @@ struct Reader
                 slot.chain.push_back(candidate);
         return slot;
     }
-
-    bool Covers(const ScraperSystemConfig& config, const std::string& systemId) const
-    {
-        const auto& list = config.SpecificSystems();
-        return list.empty() || std::find(list.begin(), list.end(), systemId) != list.end();
-    }
 };
-
-// The effective source of a layer: its own embedded source, else the one it refers to.
-const GDItem* LayerSource(const MixLayer& layer)
-{
-    for (const auto& child : layer.Children())
-        if (dynamic_cast<MixGameMediaSource*>(child.get()) != nullptr || dynamic_cast<MixSystemMediaSource*>(child.get()) != nullptr)
-            return child.get();
-    return dynamic_cast<const GDItem*>(layer.MediaConfig());
-}
-
-template <class SourceT>
-void CollectLayerSources(const MixLayer& layer, std::vector<const SourceT*>& out, std::unordered_set<const SourceT*>& seen)
-{
-    if (const auto* source = dynamic_cast<const SourceT*>(LayerSource(layer)); source != nullptr && seen.insert(source).second)
-        out.push_back(source);
-    for (const auto& child : layer.Children())
-        if (const auto* nested = dynamic_cast<const MixLayer*>(child.get()))
-            CollectLayerSources<SourceT>(*nested, out, seen);
-}
-
-// Every source of type SourceT the mixes need, level by level (the mix, then each of its fallback layouts).
-template <class SourceT>
-void CollectMixSources(const ScraperGameConfig& gameConfig, std::vector<const SourceT*>& out, std::unordered_set<const SourceT*>& seen)
-{
-    for (const auto& child : gameConfig.Children())
-    {
-        const auto* mixConfig = dynamic_cast<const ScraperGameMixConfig*>(child.get());
-        const MixImage* mix = mixConfig != nullptr ? mixConfig->Mix() : nullptr;
-        if (mix == nullptr)
-            continue;
-        std::vector<const GDItem*> levels{mix};
-        for (const auto& level : mix->Children())
-            if (dynamic_cast<const MixImageFallback*>(level.get()) != nullptr)
-                levels.push_back(level.get());
-        for (const GDItem* level : levels)
-            for (const auto& layer : level->Children())
-                if (const auto* mixLayer = dynamic_cast<const MixLayer*>(layer.get()))
-                    CollectLayerSources<SourceT>(*mixLayer, out, seen);
-    }
-}
 
 std::filesystem::path FileOf(const Reader& reader, const std::string& systemId, const std::string& location)
 {
@@ -236,9 +191,7 @@ std::expected<ScrapeSnapshot, Error> ScrapeSnapshotBuilder::Build(const GenericD
             reader.globalRegions.push_back(region);
     snapshot.globalRegionPriority = reader.globalRegions;
     reader.defaultSource = config->DefaultSource();
-    for (const auto& child : config->Children())
-        if (const auto* systemConfig = dynamic_cast<const ScraperSystemConfig*>(child.get()))
-            reader.configs.push_back(systemConfig);
+    reader.configs = ScrapeSlotCatalog::Configs(*config);
     for (const auto& child : scraped->Children())
     {
         const auto* scrapedSystem = dynamic_cast<const ScraperSystem*>(child.get());
@@ -293,32 +246,7 @@ std::expected<ScrapeSnapshot, Error> ScrapeSnapshotBuilder::Build(const GenericD
         }
 
         // The configurations that cover the system, and from them the slots (shared by every game of the system).
-        std::vector<const ScraperGameMediaConfig*> gameSlots;
-        std::vector<const MixGameMediaSource*> mixGameSources;
-        std::vector<const ScraperSystemMediaConfig*> systemSlots;
-        std::vector<const MixSystemMediaSource*> mixSystemSources;
-        {
-            std::unordered_set<const MixGameMediaSource*> seenGameSources;
-            std::unordered_set<const MixSystemMediaSource*> seenSystemSources;
-            for (const ScraperSystemConfig* systemConfig : reader.configs)
-            {
-                if (!reader.Covers(*systemConfig, tableId))
-                    continue;
-                for (const auto& sub : systemConfig->Children())
-                {
-                    if (const auto* gameConfig = dynamic_cast<const ScraperGameConfig*>(sub.get()))
-                    {
-                        for (const auto& slot : gameConfig->Children())
-                            if (const auto* gameSlot = dynamic_cast<const ScraperGameMediaConfig*>(slot.get()))
-                                gameSlots.push_back(gameSlot);
-                        CollectMixSources<MixGameMediaSource>(*gameConfig, mixGameSources, seenGameSources);
-                        CollectMixSources<MixSystemMediaSource>(*gameConfig, mixSystemSources, seenSystemSources);
-                    }
-                    else if (const auto* systemSlot = dynamic_cast<const ScraperSystemMediaConfig*>(sub.get()))
-                        systemSlots.push_back(systemSlot);
-                }
-            }
-        }
+        const ScrapeSlotCatalog::SystemSlots slots = ScrapeSlotCatalog::For(reader.configs, tableId);
 
         const ScraperSystem* scrapedSystem = nullptr;
         if (const auto found = reader.scrapedSystems.find(system->Id()); found != reader.scrapedSystems.end())
@@ -338,10 +266,17 @@ std::expected<ScrapeSnapshot, Error> ScrapeSnapshotBuilder::Build(const GenericD
                     work.existingSystemMedia.insert(media->MediaType());
             }
         }
-        if (work.known && purpose == Purpose::Scrape)
+        if (work.known && (purpose == Purpose::Scrape || (purpose == Purpose::Alternatives && !request.slotId.IsNull())))
         {
             std::set<SystemImageMediaType> covered;
             const auto addSystemSlot = [&](const MediaFallback& config, SystemImageMediaType type) {
+                // An alternatives run is for one slot, whatever the system already has.
+                if (purpose == Purpose::Alternatives)
+                {
+                    if (config.Id() == request.slotId)
+                        work.systemSlots.push_back(reader.SlotOf(config, true));
+                    return;
+                }
                 if (!covered.insert(type).second)
                     return;
                 ++snapshot.slotsInScope;
@@ -358,10 +293,8 @@ std::expected<ScrapeSnapshot, Error> ScrapeSnapshotBuilder::Build(const GenericD
                 }
                 work.systemSlots.push_back(std::move(slot));
             };
-            for (const ScraperSystemMediaConfig* slot : systemSlots)
-                addSystemSlot(*slot, slot->MediaType());
-            for (const MixSystemMediaSource* source : mixSystemSources)
-                addSystemSlot(*source, source->MediaType());
+            for (const ScrapeSlotCatalog::SystemSlot& slot : slots.systemSlots)
+                addSystemSlot(*slot.config, slot.config->MediaType());
         }
         if (systemImagesOnly)
         {
@@ -433,6 +366,13 @@ std::expected<ScrapeSnapshot, Error> ScrapeSnapshotBuilder::Build(const GenericD
             }
 
             const auto consider = [&](const GameMediaSourceConfig& config) {
+                if (purpose == Purpose::Alternatives)
+                {
+                    // One slot, whatever its node and file are.
+                    if (config.Id() == request.slotId)
+                        gameWork.slots.push_back(reader.SlotOf(config, false));
+                    return;
+                }
                 ++snapshot.slotsInScope;
                 const ScraperGameMedia* own = nullptr;
                 if (scrapedGame != nullptr)
@@ -446,6 +386,27 @@ std::expected<ScrapeSnapshot, Error> ScrapeSnapshotBuilder::Build(const GenericD
                             break;
                         }
                     }
+                }
+                if (purpose == Purpose::Reevaluate)
+                {
+                    // Only a slot that has its own unlocked node with a file to reconsider; the others are left to a normal scrape.
+                    if (own == nullptr || own->Locked() || !FileExists(FileOf(reader, tableId, own->StorageLocation())))
+                        return;
+                    ScrapeSlot slot = reader.SlotOf(config, false);
+                    if (slot.chain.empty() || slot.chain.front().kind != ScrapeCandidate::Kind::GameMedia)
+                        return;
+                    // Filled by a fallback: a node of another type, or a local file (a static file fallback made it; the user's own choices are locked).
+                    const bool fallbackFilled = own->MediaType() != config.MediaType() || own->Source() == MediaSource::Local;
+                    if (!fallbackFilled && !slot.chain.front().HasDimensionSearch())
+                        return;
+                    slot.fallbackFilled = fallbackFilled;
+                    slot.staleNodeId = own->Id();
+                    slot.current.present = true;
+                    slot.current.sourceUrl = own->SourceUrl();
+                    slot.current.crc = own->Crc();
+                    slot.current.mediaType = static_cast<std::int32_t>(own->MediaType());
+                    gameWork.slots.push_back(std::move(slot));
+                    return;
                 }
                 UniqueId stale;
                 if (own != nullptr)
@@ -476,10 +437,8 @@ std::expected<ScrapeSnapshot, Error> ScrapeSnapshotBuilder::Build(const GenericD
                 slot.staleNodeId = stale;
                 gameWork.slots.push_back(std::move(slot));
             };
-            for (const ScraperGameMediaConfig* slot : gameSlots)
-                consider(*slot);
-            for (const MixGameMediaSource* source : mixGameSources)
-                consider(*source);
+            for (const ScrapeSlotCatalog::GameSlot& slot : slots.gameSlots)
+                consider(*slot.config);
             if (!gameWork.slots.empty())
                 work.games.push_back(std::move(gameWork));
         }

@@ -50,8 +50,25 @@ public:
 
     [[nodiscard]] std::expected<ScrapeRunResult, GenericData::Error> Run(const ScrapeSnapshot& snapshot, const std::atomic<bool>& cancel,
                                                                         ScrapeProgressSink* sink);
+    // Re-evaluate Best Matches: `snapshot` is made with ScrapeSnapshotBuilder::Purpose::Reevaluate. Same rules as Run (lock, cancel, saving);
+    // the result goes to ScrapeResultApplier::Apply (the slots whose pick stays the best are `Unchanged`). Blocking: a worker thread.
+    [[nodiscard]] std::expected<ScrapeRunResult, GenericData::Error> RunReevaluate(const ScrapeSnapshot& snapshot, const std::atomic<bool>& cancel,
+                                                                                  ScrapeProgressSink* sink);
+    // Fetch alternatives: `snapshot` is made with Purpose::Alternatives. Every new record goes into the cache and to the sink's
+    // OnAlternativeAdded as it arrives, and into ScrapeRunResult::alternatives; the model is never read. Blocking: a worker thread.
+    [[nodiscard]] std::expected<ScrapeRunResult, GenericData::Error> RunAlternatives(const ScrapeSnapshot& snapshot, const std::atomic<bool>& cancel,
+                                                                                    ScrapeProgressSink* sink);
 
 private:
+    enum class Kind
+    {
+        Scrape,
+        Reevaluate,
+        Alternatives
+    };
+    [[nodiscard]] std::expected<ScrapeRunResult, GenericData::Error> Execute(Kind kind, const ScrapeSnapshot& snapshot, const std::atomic<bool>& cancel,
+                                                                            ScrapeProgressSink* sink);
+
     ScrapeEngineInputs m_inputs;
     ScrapeEngineOptions m_options;
 };

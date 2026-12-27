@@ -145,6 +145,15 @@ std::optional<std::pair<int, int>> ScrapeCacheAccess::FindKnownSize(std::string_
     return std::make_pair(record->imageWidth, record->imageHeight);
 }
 
+bool ScrapeCacheAccess::IsPinned(std::int32_t platform, std::string_view gameName, std::int32_t slotType)
+{
+    const std::scoped_lock lock(m_mutex);
+    for (const MediaRecord* record : m_media.RecordsForGame(platform, gameName))
+        if (!record->isSystemMedia && record->IsPreferredFor(slotType))
+            return true;
+    return false;
+}
+
 int ScrapeCacheAccess::CountForGameAndType(std::int32_t platform, std::string_view gameName, std::int32_t mediaType)
 {
     const std::scoped_lock lock(m_mutex);

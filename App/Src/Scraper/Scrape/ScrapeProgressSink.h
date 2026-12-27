@@ -28,6 +28,8 @@ public:
     virtual void OnBytes(std::uint64_t totalBytes) { (void)totalBytes; }
     // The ScreenScraper limits became known or changed, or ScreenScraper was switched off.
     virtual void OnScreenScraperStatus(const ScrapeScreenScraperStatus& status) { (void)status; }
+    // A fetch of alternatives added this record (with its file) to the cache; the first call is as soon as the first one is there.
+    virtual void OnAlternativeAdded(const MediaRecord& record) { (void)record; }
     // A message for the person (once per cause): ScreenScraper switched off, a missing file, ...
     virtual void OnNote(const std::string& text) { (void)text; }
 };

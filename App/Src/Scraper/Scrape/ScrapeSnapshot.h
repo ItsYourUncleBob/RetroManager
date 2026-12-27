@@ -43,6 +43,16 @@ struct ScrapeCandidate
     bool HasDimensionSearch() const { return preferredWidth != 0 || preferredHeight != 0; }
 };
 
+// What the slot's node holds now (Re-evaluate Best Matches): the identity of the picture, to tell "the same pick" from a different one.
+struct ScrapeCurrentMedia
+{
+    bool present = false;
+    std::string sourceUrl;
+    std::string crc;
+    // The node's own media type (GameImageMediaType as an integer).
+    std::int32_t mediaType = 0;
+};
+
 // One image to fill for one game (or, for a system slot, for one system): the ordered candidates, level 0 first.
 struct ScrapeSlot
 {
@@ -54,6 +64,9 @@ struct ScrapeSlot
     std::vector<ScrapeCandidate> chain;
     // A ScraperGameMedia (or ScraperSystemMedia) of this slot whose file is gone: treated as missing, removed when the result is applied.
     GenericData::UniqueId staleNodeId;
+    // Re-evaluate only: the node the slot has now, and whether a fallback filled it (then the primary is tried again).
+    ScrapeCurrentMedia current;
+    bool fallbackFilled = false;
 };
 
 // What the engine needs to know about one game. Games whose slots are all satisfied are not in a snapshot.
@@ -116,6 +129,8 @@ struct ScrapeScopeRequest
     std::string systemId;
     // Games: the ids of the RetroGames.
     std::vector<GenericData::UniqueId> gameIds;
+    // Alternatives only (Purpose::Alternatives): the id of the slot's configuration.
+    GenericData::UniqueId slotId;
     // Base folder of the ROMs (<romFolder>/<system>/<rom path>) to read file sizes from; empty: sizes are not known.
     std::filesystem::path romFolder;
 };

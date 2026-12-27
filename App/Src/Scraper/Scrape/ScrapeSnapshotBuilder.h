@@ -36,7 +36,13 @@ public:
         // The images of the slots (the normal scrape).
         Scrape,
         // Only the games (no slots): the ScreenScraper cache fill asks about every game in scope, whatever its images.
-        CacheFill
+        CacheFill,
+        // Re-evaluate Best Matches: only the slots that have their own unlocked node with a file and either use a dimension search or are filled by
+        // a fallback (the node is the slot's staleNodeId, so that the applier replaces it when a different image wins).
+        Reevaluate,
+        // The alternatives of ONE slot (request.slotId): Games scope with one game for a game slot, SystemImages scope with a system id for a
+        // system slot. The slot is in the snapshot whatever its node, its file or its lock say.
+        Alternatives
     };
 
     // An Error when the project has no scraper or games container, or a game or system of the request is not in the project.

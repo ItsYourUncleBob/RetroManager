@@ -44,6 +44,18 @@ public:
     void RunGameSlot(const ScrapeSystemWork& system, const ScrapeGameWork& game, const ScrapeSlot& slot);
     void RunSystemSlot(const ScrapeSystemWork& system, const ScrapeSlot& slot);
 
+    // Re-evaluate Best Matches (a slot of a snapshot made with Purpose::Reevaluate): a slot filled by a fallback tries its primary again the
+    // normal way; the others rank the candidates again with what the cache knows (no peeks: a candidate whose size nobody has measured ranks
+    // last), unless a record is pinned for the slot. A pick that is still the best, or a slot that finds nothing better, is `Unchanged`, `NotFound`
+    // or `Failed` with no node to replace; a better pick is a result like a scrape's whose staleNodeId is the node to replace.
+    void RunReevaluateSlot(const ScrapeSystemWork& system, const ScrapeGameWork& game, const ScrapeSlot& slot);
+    // Fetch alternatives (Purpose::Alternatives): for every media type of the slot's chain, every candidate the sources offer (at most
+    // options.maxAlternativesPerTypeAndSource per type and source) goes into the cache unless the cache has it for this game and type already
+    // (an image the cache holds for another game is copied into this game's folder). Each new record is reported through
+    // ScrapeRunState::AddAlternative. The project is not touched: the slot's result is `Unchanged` (or `Failed` when nothing could be fetched).
+    void FetchGameAlternatives(const ScrapeSystemWork& system, const ScrapeGameWork& game, const ScrapeSlot& slot);
+    void FetchSystemAlternatives(const ScrapeSystemWork& system, const ScrapeSlot& slot);
+
 private:
     // The game a slot is for.
     struct GameContext
@@ -86,6 +98,8 @@ private:
         ScrapeOutcome outcome = ScrapeOutcome::Downloaded;
         MediaRecord record;
         bool hasRecord = false;
+        // The record was made by this step (downloaded, or copied into the game's folder), not found in the cache as it was.
+        bool created = false;
     };
 
     ScrapeSlotResult NewResult(const GameContext& context) const;
@@ -102,6 +116,17 @@ private:
     Step TryPicks(const GameContext& context, const ScrapeCandidate& candidate, const std::vector<Pick>& picks, Found& found, std::vector<std::string>& failures);
     Step TryPick(const GameContext& context, const ScrapeCandidate& candidate, const Pick& pick, Found& found, std::vector<std::string>& failures);
     Step DimensionSearch(const GameContext& context, const ScrapeCandidate& candidate, Found& found, std::vector<std::string>& failures);
+    // The candidates of a dimension search, their sizes (the cache's, and when `peek` the first bytes of the file) and their order, best first.
+    // Found: `picks` and `order` are filled (order holds indices into picks); Missing: there is no candidate.
+    Step RankedPicks(const GameContext& context, const ScrapeCandidate& candidate, bool peek, std::vector<Pick>& picks, std::vector<std::size_t>& order,
+                     std::vector<std::string>& failures);
+    // The download of one image of the system's media list into the cache (or the record the cache has for the same CRC). `stop`: the loop over
+    // the candidates should end (the cache folder cannot be written, ScreenScraper was switched off).
+    Step DownloadSystemImage(const ScrapeSystemWork& system, SystemImageMediaType type, const std::string& screenScraperSystemId,
+                             const ScreenScraperMediaEntry& media, Found& found, std::vector<std::string>& failures, bool& stop);
+    // The same picture: same source URL or same CRC (an empty value never matches).
+    static bool SamePicture(std::string_view urlA, std::string_view crcA, std::string_view urlB, std::string_view crcB);
+    void Finish(ScrapeSlotResult result, ScrapeOutcome outcome, const std::string& failure = {});
 
     MediaRecord NewRecord(const GameContext& context, const ScrapeCandidate& candidate, const Pick& pick) const;
     void LearnId(const GameContext& context, const ScreenScraperAnswer& answer) const;

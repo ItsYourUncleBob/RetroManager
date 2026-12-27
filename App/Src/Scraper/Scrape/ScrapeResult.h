@@ -30,7 +30,9 @@ enum class ScrapeOutcome
     // An error stopped the slot (the failure text says which).
     Failed,
     // Not run (cancelled, or the source of the slot is not supported yet).
-    Skipped
+    Skipped,
+    // Re-evaluate Best Matches: the slot's current image is still the best; nothing is to be changed (appended: never reorder).
+    Unchanged
 };
 
 [[nodiscard]] const char* ScrapeOutcomeName(ScrapeOutcome outcome);
@@ -88,6 +90,9 @@ struct ScrapeCounts
     std::size_t notFound = 0;
     std::size_t failed = 0;
     std::size_t skipped = 0;
+    std::size_t unchanged = 0;
+    // A fetch of alternatives: the records it added to the cache.
+    std::size_t alternativesAdded = 0;
 
     std::size_t httpRequests = 0;
     std::size_t screenScraperGameInfoRequests = 0;
@@ -120,6 +125,8 @@ struct ScrapeRunResult
     ScrapeCounts counts;
     ScrapeScreenScraperStatus screenScraper;
     bool cancelled = false;
+    // A fetch of alternatives: the records it added to the cache, in the order they arrived (with their ids).
+    std::vector<MediaRecord> alternatives;
     // Notes for the report (ScreenScraper switched off, LaunchBox missing, a referenced file that is missing, ...).
     std::vector<std::string> notes;
     double seconds = 0.0;

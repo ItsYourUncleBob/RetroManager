@@ -53,6 +53,8 @@ public:
                                                      int& removedStale, std::vector<std::string>& notes);
     // The size of an image the cache knows (a real record or a peek), when it does.
     [[nodiscard]] std::optional<std::pair<int, int>> FindKnownSize(std::string_view url, std::string_view crc, std::int32_t platform);
+    // True when a record of this game is pinned as the choice for the slot `slotType` (SetPreferredForSlot, or the old tool's flag).
+    [[nodiscard]] bool IsPinned(std::int32_t platform, std::string_view gameName, std::int32_t slotType);
     [[nodiscard]] int CountForGameAndType(std::int32_t platform, std::string_view gameName, std::int32_t mediaType);
     [[nodiscard]] std::optional<ScreenScraperCacheGame> FindShardEntry(std::string_view systemId, std::string_view gameName);
 

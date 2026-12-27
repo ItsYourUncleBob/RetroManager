@@ -22,7 +22,10 @@ struct ScrapeEngineOptions
     std::uint64_t peekBytes = 262144;
     // The candidates of one source a slot tries before it goes on to the next source, and the candidates a dimension search looks at.
     int maxCandidatesPerSource = 5;
-    int maxDimensionCandidates = 16;
+    static constexpr int DefaultDimensionCandidates = 16;
+    int maxDimensionCandidates = DefaultDimensionCandidates;
+    // A fetch of alternatives looks at this many candidates of each media type of the slot's chain, per source (the same cap a dimension search has).
+    int maxAlternativesPerTypeAndSource = DefaultDimensionCandidates;
     // The cache stores are saved after this many changes or seconds.
     int saveEveryChanges = 200;
     int saveEverySeconds = 60;

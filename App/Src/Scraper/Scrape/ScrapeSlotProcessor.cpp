@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <set>
 
 #include "Scraper/Cache/CacheEnumNames.h"
 #include "Scraper/Cache/CacheFileIo.h"
@@ -275,6 +276,7 @@ ScrapeSlotProcessor::Step ScrapeSlotProcessor::TryPick(const GameContext& contex
                         state.CountNewRecord();
                         found.outcome = ScrapeOutcome::FromCache;
                         found.hasRecord = true;
+                        found.created = true;
                         return Step::Found;
                     }
                     cache.Release(context.system->systemId, location);
@@ -332,6 +334,7 @@ ScrapeSlotProcessor::Step ScrapeSlotProcessor::TryPick(const GameContext& contex
     state.CountNewRecord();
     found.outcome = ScrapeOutcome::Downloaded;
     found.hasRecord = true;
+    found.created = true;
     return Step::Found;
 }
 
@@ -352,12 +355,11 @@ ScrapeSlotProcessor::Step ScrapeSlotProcessor::TryPicks(const GameContext& conte
     return Step::Missing;
 }
 
-ScrapeSlotProcessor::Step ScrapeSlotProcessor::DimensionSearch(const GameContext& context, const ScrapeCandidate& candidate, Found& found,
-                                                               std::vector<std::string>& failures)
+ScrapeSlotProcessor::Step ScrapeSlotProcessor::RankedPicks(const GameContext& context, const ScrapeCandidate& candidate, bool peek, std::vector<Pick>& picks,
+                                                           std::vector<std::size_t>& order, std::vector<std::string>& failures)
 {
     ScrapeRunState& state = *m_services.state;
     ScrapeCacheAccess& cache = *m_services.cache;
-    std::vector<Pick> picks;
     for (const MediaSource source : ScrapeSourceOrder::ForDimensionSearch(candidate.source))
     {
         if (source == MediaSource::LaunchBox)
@@ -370,7 +372,7 @@ ScrapeSlotProcessor::Step ScrapeSlotProcessor::DimensionSearch(const GameContext
     if (picks.empty())
         return Step::Missing;
 
-    // Sizes: from the cache, else from the first bytes of the image (what was peeked is remembered as a peeked-only record).
+    // Sizes: from the cache, else (when asked) from the first bytes of the image (what was peeked is remembered as a peeked-only record).
     for (Pick& pick : picks)
     {
         if (state.Cancelled())
@@ -381,6 +383,8 @@ ScrapeSlotProcessor::Step ScrapeSlotProcessor::DimensionSearch(const GameContext
             pick.height = known->second;
             continue;
         }
+        if (!peek)
+            continue;
         std::string url;
         if (pick.source == MediaSource::ScreenScraper)
         {
@@ -412,8 +416,18 @@ ScrapeSlotProcessor::Step ScrapeSlotProcessor::DimensionSearch(const GameContext
     wish.mode = candidate.dimensionMatch;
     wish.regionPriority = candidate.regionPriority;
     wish.sourcePreference = candidate.source;
-    const std::vector<std::size_t> order = ScrapeDimensionRanker::Rank(measured, wish);
+    order = ScrapeDimensionRanker::Rank(measured, wish);
+    return Step::Found;
+}
 
+ScrapeSlotProcessor::Step ScrapeSlotProcessor::DimensionSearch(const GameContext& context, const ScrapeCandidate& candidate, Found& found,
+                                                               std::vector<std::string>& failures)
+{
+    std::vector<Pick> picks;
+    std::vector<std::size_t> order;
+    const Step ranked = RankedPicks(context, candidate, true, picks, order, failures);
+    if (ranked != Step::Found)
+        return ranked;
     int tried = 0;
     for (const std::size_t index : order)
     {
@@ -581,70 +595,88 @@ ScrapeSlotProcessor::Step ScrapeSlotProcessor::ResolveSystemImage(const ScrapeSy
     {
         if (tried++ >= m_services.options.maxCandidatesPerSource)
             break;
-        if (state.Cancelled())
+        bool stop = false;
+        const Step step = DownloadSystemImage(system, candidate.systemType, (*info)->systemId, *media, found, failures, stop);
+        if (step == Step::Found)
+        {
+            m_systemImages[key] = found.record;
+            found.outcome = ScrapeOutcome::SystemImage;
+            return Step::Found;
+        }
+        if (step == Step::Cancelled)
             return Step::Cancelled;
-        if (!media->crc.empty())
-        {
-            int hitRemoved = 0;
-            std::vector<std::string> hitNotes;
-            const auto hit = m_services.cache->FindHit({}, media->crc, system.platform, system.systemId, hitRemoved, hitNotes);
-            state.CountStaleRemoved(hitRemoved);
-            if (hit && hit->isSystemMedia && hit->systemMediaType == systemType)
-            {
-                m_systemImages[key] = *hit;
-                found.outcome = ScrapeOutcome::SystemImage;
-                found.record = *hit;
-                found.hasRecord = true;
-                return Step::Found;
-            }
-        }
-        const std::string url = m_services.screenScraper->BuildSystemMediaUrl((*info)->systemId, media->type, media->region);
-        auto image = m_services.downloader->Fetch(MediaSource::ScreenScraper, url, media->format, {});
-        if (!image)
-        {
-            if (image.error().cancelled)
-                return Step::Cancelled;
-            if (!image.error().noMedia)
-                NoteFailure(failures, "ScreenScraper: " + image.error().text);
-            if (!state.ScreenScraperEnabled())
-                break;
-            continue;
-        }
-        const std::string location = m_services.cache->ReserveLocation(system.systemId, ScrapeCachePaths::SystemMediaFolderName,
-                                                                       CacheEnumNames::SystemMediaType(systemType), image->extension);
-        if (location.empty())
-        {
-            NoteFailure(failures, "the cache folder of the system cannot be written");
+        if (stop)
             break;
-        }
-        if (auto written = m_services.cache->WriteReserved(system.systemId, location, image->bytes); !written)
-        {
-            m_services.cache->Release(system.systemId, location);
-            NoteFailure(failures, "the image cannot be written to the cache: " + std::string(written.error().Message()));
-            continue;
-        }
-        state.CountFileWritten();
-        MediaRecord record;
-        record.platform = system.platform;
-        record.isSystemMedia = true;
-        record.SetSystemMediaType(candidate.systemType);
-        record.SetSource(MediaSource::ScreenScraper);
-        record.crc = Str(media->crc);
-        record.md5 = Str(media->md5);
-        record.sha1 = Str(media->sha1);
-        record.region = Str(media->region);
-        record.storageLocation = CacheString(location);
-        record.fileSize = image->bytes.size();
-        record.imageWidth = image->width;
-        record.imageHeight = image->height;
-        found.record = m_services.cache->AddRecord(record);
-        state.CountNewRecord();
-        m_systemImages[key] = found.record;
-        found.outcome = ScrapeOutcome::SystemImage;
-        found.hasRecord = true;
-        return Step::Found;
     }
     return Step::Missing;
+}
+
+ScrapeSlotProcessor::Step ScrapeSlotProcessor::DownloadSystemImage(const ScrapeSystemWork& system, SystemImageMediaType type,
+                                                                   const std::string& screenScraperSystemId, const ScreenScraperMediaEntry& media,
+                                                                   Found& found, std::vector<std::string>& failures, bool& stop)
+{
+    ScrapeRunState& state = *m_services.state;
+    const std::int32_t systemType = static_cast<std::int32_t>(type);
+    if (state.Cancelled())
+        return Step::Cancelled;
+    if (!media.crc.empty())
+    {
+        int hitRemoved = 0;
+        std::vector<std::string> hitNotes;
+        const auto hit = m_services.cache->FindHit({}, media.crc, system.platform, system.systemId, hitRemoved, hitNotes);
+        state.CountStaleRemoved(hitRemoved);
+        if (hit && hit->isSystemMedia && hit->systemMediaType == systemType)
+        {
+            found.record = *hit;
+            found.hasRecord = true;
+            return Step::Found;
+        }
+    }
+    const std::string url = m_services.screenScraper->BuildSystemMediaUrl(screenScraperSystemId, media.type, media.region);
+    auto image = m_services.downloader->Fetch(MediaSource::ScreenScraper, url, media.format, {});
+    if (!image)
+    {
+        if (image.error().cancelled)
+            return Step::Cancelled;
+        if (!image.error().noMedia)
+            NoteFailure(failures, "ScreenScraper: " + image.error().text);
+        if (!state.ScreenScraperEnabled())
+            stop = true;
+        return Step::Missing;
+    }
+    const std::string location = m_services.cache->ReserveLocation(system.systemId, ScrapeCachePaths::SystemMediaFolderName,
+                                                                   CacheEnumNames::SystemMediaType(systemType), image->extension);
+    if (location.empty())
+    {
+        NoteFailure(failures, "the cache folder of the system cannot be written");
+        stop = true;
+        return Step::Missing;
+    }
+    if (auto written = m_services.cache->WriteReserved(system.systemId, location, image->bytes); !written)
+    {
+        m_services.cache->Release(system.systemId, location);
+        NoteFailure(failures, "the image cannot be written to the cache: " + std::string(written.error().Message()));
+        return Step::Missing;
+    }
+    state.CountFileWritten();
+    MediaRecord record;
+    record.platform = system.platform;
+    record.isSystemMedia = true;
+    record.SetSystemMediaType(type);
+    record.SetSource(MediaSource::ScreenScraper);
+    record.crc = Str(media.crc);
+    record.md5 = Str(media.md5);
+    record.sha1 = Str(media.sha1);
+    record.region = Str(media.region);
+    record.storageLocation = CacheString(location);
+    record.fileSize = image->bytes.size();
+    record.imageWidth = image->width;
+    record.imageHeight = image->height;
+    found.record = m_services.cache->AddRecord(record);
+    state.CountNewRecord();
+    found.hasRecord = true;
+    found.created = true;
+    return Step::Found;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------
@@ -815,6 +847,219 @@ void ScrapeSlotProcessor::RunSystemSlot(const ScrapeSystemWork& system, const Sc
     else
         result.outcome = ScrapeOutcome::NotFound;
     state.AddResult(std::move(result));
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------
+// Re-evaluate and alternatives
+
+bool ScrapeSlotProcessor::SamePicture(std::string_view urlA, std::string_view crcA, std::string_view urlB, std::string_view crcB)
+{
+    return (!urlA.empty() && urlA == urlB) || (!crcA.empty() && crcA == crcB);
+}
+
+void ScrapeSlotProcessor::Finish(ScrapeSlotResult result, ScrapeOutcome outcome, const std::string& failure)
+{
+    result.outcome = outcome;
+    result.failure = failure;
+    m_services.state->AddResult(std::move(result));
+}
+
+void ScrapeSlotProcessor::RunReevaluateSlot(const ScrapeSystemWork& system, const ScrapeGameWork& game, const ScrapeSlot& slot)
+{
+    ScrapeRunState& state = *m_services.state;
+    const GameContext context{&system, &game, &slot};
+    ScrapeSlotResult result = NewResult(context);
+    state.SlotStarted(system.systemId, game.name, slot.slotName);
+    // Only a replacement carries the node: every other end leaves the node alone.
+    const GenericData::UniqueId nodeToReplace = result.staleNodeId;
+    result.staleNodeId = GenericData::UniqueId();
+    if (state.Cancelled())
+    {
+        Finish(std::move(result), ScrapeOutcome::Skipped, "cancelled");
+        return;
+    }
+    if (slot.chain.empty() || slot.chain.front().kind != ScrapeCandidate::Kind::GameMedia || !slot.current.present)
+    {
+        Finish(std::move(result), ScrapeOutcome::Unchanged);
+        return;
+    }
+    const ScrapeCandidate& candidate = slot.chain.front();
+    if (ScrapeSourceOrder::IsUnsupported(candidate.source))
+    {
+        Finish(std::move(result), ScrapeOutcome::Skipped, "Pixelcade is not supported yet");
+        return;
+    }
+
+    std::vector<std::string> failures;
+    Found found;
+    Step step = Step::Missing;
+    if (slot.fallbackFilled)
+        step = ResolveGameMedia(context, candidate, 0, found, failures);
+    else
+    {
+        if (m_services.cache->IsPinned(system.platform, game.cacheName, static_cast<std::int32_t>(candidate.gameType)))
+        {
+            Finish(std::move(result), ScrapeOutcome::Unchanged, "a record is pinned for this slot");
+            return;
+        }
+        std::vector<Pick> picks;
+        std::vector<std::size_t> order;
+        step = RankedPicks(context, candidate, false, picks, order, failures);
+        if (step == Step::Found)
+        {
+            step = Step::Missing;
+            int tried = 0;
+            for (const std::size_t index : order)
+            {
+                if (tried++ >= m_services.options.maxCandidatesPerSource)
+                    break;
+                // The best candidate is what the node holds already: nothing to do.
+                if (SamePicture(picks[index].url, picks[index].crc, slot.current.sourceUrl, slot.current.crc))
+                {
+                    Finish(std::move(result), ScrapeOutcome::Unchanged);
+                    return;
+                }
+                step = TryPick(context, candidate, picks[index], found, failures);
+                if (step != Step::Missing)
+                    break;
+            }
+        }
+    }
+    if (step == Step::Missing && state.Cancelled())
+        step = Step::Cancelled;
+    if (step == Step::Cancelled)
+    {
+        Finish(std::move(result), ScrapeOutcome::Skipped, "cancelled");
+        return;
+    }
+    if (step == Step::Found && found.hasRecord &&
+        !(found.record.mediaType == slot.current.mediaType &&
+          SamePicture(found.record.sourceUrl.text, found.record.crc.text, slot.current.sourceUrl, slot.current.crc)))
+    {
+        result.outcome = found.outcome;
+        result.level = 0;
+        result.hasRecord = true;
+        result.record = found.record;
+        result.staleNodeId = nodeToReplace;
+        state.AddResult(std::move(result));
+        return;
+    }
+    if (step == Step::Found)
+        Finish(std::move(result), ScrapeOutcome::Unchanged);
+    else if (!failures.empty())
+        Finish(std::move(result), ScrapeOutcome::Failed, Joined(failures));
+    else
+        Finish(std::move(result), ScrapeOutcome::Unchanged);
+}
+
+void ScrapeSlotProcessor::FetchGameAlternatives(const ScrapeSystemWork& system, const ScrapeGameWork& game, const ScrapeSlot& slot)
+{
+    ScrapeRunState& state = *m_services.state;
+    const GameContext context{&system, &game, &slot};
+    ScrapeSlotResult result = NewResult(context);
+    result.staleNodeId = GenericData::UniqueId();
+    state.SlotStarted(system.systemId, game.name, slot.slotName);
+    std::vector<std::string> failures;
+    std::set<GameImageMediaType> done;
+    const std::size_t addedBefore = state.Counts().alternativesAdded;
+    for (const ScrapeCandidate& candidate : slot.chain)
+    {
+        if (candidate.kind != ScrapeCandidate::Kind::GameMedia || !done.insert(candidate.gameType).second)
+            continue;
+        for (const MediaSource source : ScrapeSourceOrder::ForDimensionSearch(candidate.source))
+        {
+            std::vector<Pick> picks;
+            if (source == MediaSource::LaunchBox)
+                GatherLaunchBox(context, candidate, false, picks, failures);
+            else
+                GatherScreenScraper(context, candidate, picks, failures);
+            int looked = 0;
+            for (const Pick& pick : picks)
+            {
+                if (state.Cancelled())
+                    break;
+                if (looked++ >= m_services.options.maxAlternativesPerTypeAndSource)
+                    break;
+                Found found;
+                const Step step = TryPick(context, candidate, pick, found, failures);
+                if (step == Step::Cancelled)
+                    break;
+                if (step == Step::Found && found.created)
+                    state.AddAlternative(found.record);
+                if (pick.source == MediaSource::ScreenScraper && !state.ScreenScraperEnabled())
+                    break;
+            }
+        }
+    }
+    if (state.Cancelled())
+        Finish(std::move(result), ScrapeOutcome::Skipped, "cancelled");
+    else if (state.Counts().alternativesAdded == addedBefore && !failures.empty())
+        Finish(std::move(result), ScrapeOutcome::Failed, Joined(failures));
+    else
+        Finish(std::move(result), ScrapeOutcome::Unchanged);
+}
+
+void ScrapeSlotProcessor::FetchSystemAlternatives(const ScrapeSystemWork& system, const ScrapeSlot& slot)
+{
+    ScrapeRunState& state = *m_services.state;
+    const GameContext context{&system, nullptr, &slot};
+    ScrapeSlotResult result = NewResult(context);
+    result.staleNodeId = GenericData::UniqueId();
+    state.SlotStarted(system.systemId, std::string(), slot.slotName);
+    std::vector<std::string> failures;
+    std::set<SystemImageMediaType> done;
+    const std::size_t addedBefore = state.Counts().alternativesAdded;
+    for (const ScrapeCandidate& candidate : slot.chain)
+    {
+        if (candidate.kind != ScrapeCandidate::Kind::SystemMedia || !done.insert(candidate.systemType).second)
+            continue;
+        // Only ScreenScraper has images of systems.
+        if (ScrapeSourceOrder::IsUnsupported(candidate.source) || candidate.source == ImageSource::LaunchBoxOnly)
+            continue;
+        if (m_services.catalog == nullptr || m_services.screenScraper == nullptr || !state.ScreenScraperEnabled())
+        {
+            NoteFailure(failures, "ScreenScraper is not available for system images");
+            continue;
+        }
+        if (system.screenScraperId <= 0)
+        {
+            NoteFailure(failures, "ScreenScraper has no id for this system");
+            continue;
+        }
+        auto info = m_services.catalog->GetSystem(system.screenScraperId);
+        if (!info)
+        {
+            if (info.error().error != ScreenScraperError::Cancelled)
+                NoteFailure(failures, "ScreenScraper: " + info.error().text);
+            continue;
+        }
+        const std::string_view wantedType = ScreenScraperSystemMap::TypeStringForSystemMedia(candidate.systemType);
+        std::vector<const ScreenScraperMediaEntry*> matches;
+        for (const ScreenScraperMediaEntry& media : (*info)->medias)
+            if (!wantedType.empty() && media.parent == "systeme" && media.type == wantedType)
+                matches.push_back(&media);
+        int looked = 0;
+        for (const ScreenScraperMediaEntry* media : OrderByRegion(matches, candidate.regionPriority))
+        {
+            if (state.Cancelled() || looked++ >= m_services.options.maxAlternativesPerTypeAndSource)
+                break;
+            Found found;
+            bool stop = false;
+            const Step step = DownloadSystemImage(system, candidate.systemType, (*info)->systemId, *media, found, failures, stop);
+            if (step == Step::Cancelled)
+                break;
+            if (step == Step::Found && found.created)
+                state.AddAlternative(found.record);
+            if (stop)
+                break;
+        }
+    }
+    if (state.Cancelled())
+        Finish(std::move(result), ScrapeOutcome::Skipped, "cancelled");
+    else if (state.Counts().alternativesAdded == addedBefore && !failures.empty())
+        Finish(std::move(result), ScrapeOutcome::Failed, Joined(failures));
+    else
+        Finish(std::move(result), ScrapeOutcome::Unchanged);
 }
 
 } // namespace RetroManager
