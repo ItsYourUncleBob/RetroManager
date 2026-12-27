@@ -72,3 +72,18 @@ Nothing is written to a real collection.
   - Progress comes from a thread that reads atomic counters, once a second; nothing for a run shorter than a second.
   - Not done / not verified: Ctrl+C in a real console (the cancel path is tested with the flag set in process and in the middle of a file);
     the long-path `\\?\` prefix is tested in process only; images on a UNC share were not tried (the real image was on a mapped drive).
+
+## Outcome
+
+Closed 2026-12-26; the user accepted the tool for use on another machine.
+
+- `RetroImageTool.exe` (`App/Src/ImageTool`, design `Docs/Design/ImageTool.md`): `partitions`, `list`, `hash`, `cat`, `extract`,
+  `extract-tree`, `help`, `--version`; JSON lines on standard output; exit codes 0 to 3. The preset `Win64-Release-Static` builds it
+  alone with the static runtime; the result is one file of about 0.8 MB that imports only `KERNEL32.dll`.
+- Verified: Debug tests 4 of 4 and the headless check after the last code change; the static exe run alone in an empty folder
+  (`--version`, `help`, exit codes 2 and 3); the import table read directly. The Release test run and the timings on a real image
+  (read only, one small file written to a scratch folder) are in the design document.
+- Not verified: Ctrl+C in a real console (cancelling is tested in process), an image on a UNC path (a mapped drive was used), long
+  destination paths in a real run, any image other than the one tried.
+- Limits: GPT disks with 512-byte sectors and an ext4 SHARE partition; names that are not valid UTF-8 cannot be addressed;
+  `extract` does not rename.
