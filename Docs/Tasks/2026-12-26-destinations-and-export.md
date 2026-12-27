@@ -122,3 +122,16 @@ Design: `Docs/Design/Export.md` (BIOS, Commands and dialogs). Code: `App/Src/Bio
 - The recorded UI output did not change: the Collection menu and the properties are not in the recordings (`HeadlessCheck` matches with no re-record).
 
 Not done: a trial run against the real share (step 5); the browser's old `ExportPlan`/`ExportResult` types are still there; no png from `SaveScreenshot` (bmp, converted outside).
+
+## Trial feedback (2026-12-27)
+
+The user exported, set one game's `IsIncluded` off and ran Export New Data. The game's file was deleted, but the plan dialog showed only the line "1 file(s) written by an earlier export are no longer wanted and will be removed" and a table "Problems and files in the way (1)" whose one row was the note "no BIOS list entry ...". They expected to see the game that was going to be deleted, and a note counted as a problem was confusing. A second round (BIOS): BIOS messages are wanted only when an action is plausibly needed; additions matter less than changes to an existing install.
+
+What changed (design in `Docs/Design/Export.md`, "Commands and dialogs" and "The manifest"):
+
+- The manifest records the system and game of each file (optional fields, format version unchanged; an old manifest loads, shows the system of the path and no game, and is refreshed by the next export). `ExportWantedFile` and the plan items carry them too, from the gatherer and the BIOS planner.
+- `ExportPlanReport` makes table rows (Action, Kind, System, Game, Path, Size, Detail) for removals, replacements, files in the way, problems, additions, game lists and notes; the dialog (`RetroExportPlanDialog`, 1280 x 680) shows them in a sortable table. Notes are rows of their own and are not problems.
+- Additions: 25 or fewer are listed; more are totals per system, one for media and one for BIOS. Removals, replacements, conflicts and problems are always listed (2000 rows, the rest in the Output panel).
+- The Output panel names the files an export removed (system, game, path; the first 200).
+- BIOS: the "no BIOS list entry" note and the per-file "not in any source" rows are gone (the real list has no required marks and many alternatives, so a missing listed file is normal). One Output line per system with a list entry ("psx: 4 of 7 listed BIOS files found"). A `Missing BIOS` problem (serious) only when none of a system's listed files is found, and one per arcade dependency set that no source has. `MameListXmlPath` missing or unusable with arcade games included is one `BIOS setup` problem that is counted but not serious. No BIOS message when `ExportBios` is off or the mode has no BIOS.
+- Tests: `ExportPlanReportTests`, `ExportManifestTests`, `ExportServiceTests`, `BiosExportTests`, `Ui/RetroExportCommandsTests`; screenshots `exportplan_remove` and `exportplan_many`.

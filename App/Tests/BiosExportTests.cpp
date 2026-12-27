@@ -157,16 +157,72 @@ TEST_CASE("console BIOS: the files the list names for the exported systems are c
     CHECK(manifest->Find("bios/example_gba.bin")->origin.sharePath == "/bios/example_gba.bin");
 }
 
-TEST_CASE("console BIOS: a listed file in no source is counted, not an error; hashes are noted and not checked; systems without a heading are one line")
+bool HasKind(const ExportRunPlan& plan, ExportProblemKind kind)
+{
+    for (const ExportProblem& problem : plan.problems)
+    {
+        if (problem.kind == kind)
+            return true;
+    }
+    return false;
+}
+
+TEST_CASE("console BIOS: a listed file in no source is normal and says nothing; each system with a list entry gets a count for the Output panel")
 {
     Scenario s("BiosConsoleMissing");
     const ExportRunPlan plan = s.t.Plan(s.dest);
-    CHECK(HasProblem(plan, "BIOS file not in any source: bios/example/not_anywhere.rom (gba)"));
-    CHECK(HasProblem(plan, "MD5 values for 2 of the files"));
-    CHECK(HasProblem(plan, "no BIOS list entry for 1 system(s): snes"));
+    CHECK_FALSE(HasProblem(plan, "BIOS file not in any source"));
+    CHECK_FALSE(HasProblem(plan, "MD5"));
+    // snes has no heading in the list: nothing is said about it, anywhere
+    CHECK_FALSE(HasProblem(plan, "no BIOS list entry"));
+    CHECK_FALSE(HasKind(plan, ExportProblemKind::MissingBios));
+    REQUIRE(plan.biosCounts.size() == 2);
+    CHECK(plan.biosCounts[0].Text() == "gba: 2 of 3 listed BIOS files found");
+    CHECK(plan.biosCounts[1].Text() == "ps2: 1 of 1 listed BIOS files found");
     // a file whose content does not match the listed hashes is copied all the same
     CHECK(BiosItem(plan, "bios/example_gba.bin") != nullptr);
+    // a console BIOS file belongs to the system the list gave it under, and to no game
+    CHECK(BiosItem(plan, "bios/example_gba.bin")->system == "gba");
+    CHECK(BiosItem(plan, "bios/example_gba.bin")->game.empty());
+    CHECK(BiosItem(plan, "bios/example_ps2.bin")->system == "ps2");
     CHECK_FALSE(ExportService::Execute(plan).failed);
+}
+
+TEST_CASE("console BIOS: a system whose list entry has files and none of them is in a source is one Missing BIOS problem")
+{
+    Scenario s("BiosConsoleNone");
+    WriteShareFile(s.t, "share", "bios/readme.txt", "PS2:\n bios/nothing_here.bin\n bios/nothing_there.bin\n bios/third.bin\n\nGBA:\n bios/example_gba.bin\n");
+    const ExportRunPlan plan = s.t.Plan(s.dest);
+    std::size_t missing = 0;
+    for (const ExportProblem& problem : plan.problems)
+    {
+        if (problem.kind != ExportProblemKind::MissingBios)
+            continue;
+        ++missing;
+        CHECK(problem.system == "ps2");
+        CHECK(problem.message.find("none of its 3 listed BIOS files") != std::string::npos);
+        CHECK(problem.message.find("bios/nothing_here.bin, bios/nothing_there.bin") != std::string::npos);
+    }
+    CHECK(missing == 1);
+    CHECK(plan.biosCounts.size() == 2);
+    CHECK(BiosItem(plan, "bios/example_gba.bin") != nullptr);
+}
+
+TEST_CASE("console BIOS: a list without any heading, or naming no exported system, says nothing")
+{
+    Scenario s("BiosNoHeadings");
+    WriteShareFile(s.t, "share", "bios/readme.txt", "just a few words that name no system and no file\n");
+    const ExportRunPlan plan = s.t.Plan(s.dest);
+    CHECK_FALSE(HasProblem(plan, "no BIOS list entry"));
+    CHECK(BiosItems(plan).empty());
+    CHECK(plan.biosCounts.empty());
+
+    Scenario other("BiosOnlyUnknown");
+    WriteShareFile(other.t, "share", "bios/readme.txt", Readme.substr(Readme.find("Unknown Machine")));
+    const ExportRunPlan unknown = other.t.Plan(other.dest);
+    CHECK_FALSE(HasProblem(unknown, "no BIOS list entry"));
+    CHECK_FALSE(HasKind(unknown, ExportProblemKind::MissingBios));
+    CHECK(unknown.biosCounts.empty());
 }
 
 TEST_CASE("console BIOS: no list at all is one warning and the export still succeeds")
@@ -371,6 +427,15 @@ TEST_CASE("arcade: the parent, BIOS and device sets of mame games go to bios/mam
     CHECK(s.Text("bios/mame/biosz.zip") == "bios set z");
     // the device set in a sub folder of another source (the index of a second source)
     CHECK(s.Text("bios/mame/devrom.zip") == "device set found by the folder index");
+    // an arcade dependency set belongs to the system of the game that needs it, and is named by its set
+    for (const ExportRunPlanItem& item : plan.items)
+    {
+        if (item.path == "bios/mame/devrom.zip")
+        {
+            CHECK(item.system == "mame");
+            CHECK(item.game == "devrom");
+        }
+    }
     // only a BIOS set's CHD folder is copied, whole
     CHECK(s.Text("bios/mame/biosz/zdisk.chd") == "bios disk");
     CHECK(s.Text("bios/mame/biosz/sub/more.bin") == "more of the disk folder");
@@ -409,7 +474,18 @@ TEST_CASE("arcade: a dependency set no source has is counted and listed once")
     ArcadeScenario s("BiosArcadeMissing");
     fs::remove(s.t.Project().FilesRoot() / "extra/roms/mame/sub/devrom.zip");
     const ExportRunPlan plan = s.t.Plan(s.dest);
-    CHECK(HasProblem(plan, "arcade dependency set not in any source: 'Example Clone' (mame) needs the set 'devrom'"));
+    bool found = false;
+    for (const ExportProblem& problem : plan.problems)
+    {
+        if (problem.kind == ExportProblemKind::MissingBios && problem.message.find("'devrom' is in no source") != std::string::npos)
+        {
+            found = true;
+            CHECK(problem.system == "mame");
+            CHECK(problem.game == "Example Clone");
+            CHECK(problem.message.find("needed by 1 game(s)") != std::string::npos);
+        }
+    }
+    CHECK(found);
     CHECK(BiosItem(plan, "bios/mame/devrom.zip") == nullptr);
     CHECK(BiosItem(plan, "bios/mame/parenty.zip") != nullptr);
     CHECK_FALSE(ExportService::Execute(plan).failed);

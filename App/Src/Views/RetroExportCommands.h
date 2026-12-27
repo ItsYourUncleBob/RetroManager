@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "Export/ExportMode.h"
+#include "Export/ExportPlanReport.h"
 #include "Export/ExportRunPlan.h"
 #include "Export/ExportRunResult.h"
 #include "Signals.h"
@@ -53,6 +54,8 @@ public:
     static constexpr std::string_view MenuTitle = "E&xport";
     // The most lines of problems written to the Output panel per export; the rest is counted.
     static constexpr std::size_t MaxLoggedProblems = 200;
+    // The most deleted files named in the Output panel per export; the rest is counted.
+    static constexpr std::size_t MaxLoggedRemovals = 200;
 
     // Registers the commands and the project tree's context entries.
     RetroExportCommands(GenericData::GDEEditorApplication& editor, RetroServiceCommands& services);
@@ -83,6 +86,8 @@ public:
     GenericData::GDEMessageDialog* MessageDialog() const { return m_message; }
     // The result of the last export that ran (also one that was cancelled or failed).
     const ExportRunResult& LastResult() const { return m_lastResult; }
+    // The most removals, replacements, files in the way and problems the plan dialog lists (ExportPlanReport::DefaultChangeLimit unless set; tests set it).
+    void SetChangeLimit(std::size_t limit) { m_changeLimit = limit; }
     // How many exports have run to their end (tests wait for it).
     [[nodiscard]] std::size_t RunCount() const { return m_runCount; }
 
@@ -108,6 +113,7 @@ private:
     void OnMessageClosed(GenericData::GDEDialogResult result);
     void OnPickerClosed(GenericData::GDEDialogResult result);
     void OnPlanFinished(const std::shared_ptr<const ExportRunPlan>& plan, const std::string& error);
+    void LogPlanDetails(const ExportRunPlan& plan, const ExportPlanReport& report) const;
     void OnPlanDialogClosed(GenericData::GDEDialogResult result);
     void OnRunFinished(const ExportRunResult& result);
     void Report(const ExportRunResult& result);
@@ -123,6 +129,7 @@ private:
     std::shared_ptr<const ExportRunPlan> m_plan;
     ExportRunResult m_lastResult;
     std::size_t m_runCount = 0;
+    std::size_t m_changeLimit = ExportPlanReport::DefaultChangeLimit;
     RetroDestinationPickerDialog* m_picker = nullptr;
     RetroExportPlanDialog* m_planDialog = nullptr;
     GenericData::GDEMessageDialog* m_message = nullptr;

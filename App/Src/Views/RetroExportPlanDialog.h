@@ -7,7 +7,7 @@
 #include "Dialogs/GDEDialog.h"
 #include "Export/ExportPlanReport.h"
 #include "Export/ExportRunPlan.h"
-#include "Views/RetroTextTableModel.h"
+#include "Views/RetroExportPlanTableModel.h"
 
 namespace GenericData
 {
@@ -20,9 +20,11 @@ namespace RetroManager
 {
 
 // What an export is going to do, shown before anything is written: the destination and its folder, the mode, the files to add, replace,
-// remove and keep (by ROMs, media and BIOS) with sizes, the game lists, the free space against the bytes to write, and a scrollable table of
-// the problems and conflicts. Buttons: Export and Cancel; Cancel is the default (Return and Escape) when the plan removes files, has serious
-// problems or does not fit. A plan with nothing to do says so and offers only Close. Nothing is written by this dialog: the owner starts the
+// remove and keep (by ROMs, media and BIOS) with sizes, the game lists, the free space against the bytes to write, and a scrollable table
+// of what will happen: one row per file removed, replaced or added, per game list written, per file in the way, problem and note (action,
+// kind, system, game, path, size, detail; click a header to sort). More than a few additions are shown as totals per system, not one by
+// one. Buttons: Export and Cancel; Cancel is the default (Return and Escape) when the plan removes files, has serious problems or does
+// not fit; notes never do. A plan with nothing to do says so and offers only Close. Nothing is written by this dialog: the owner starts the
 // export when it closes with Ok. Asynchronous like every dialog of the library: add it with GDEApplication::AddWindow, connect to Closed and Open.
 class RetroExportPlanDialog : public GenericData::GDEDialog
 {
@@ -38,13 +40,20 @@ public:
     GenericData::GDEButton* CancelButton() const { return m_cancel; }
     // The Close button of a plan with nothing to do, else null.
     GenericData::GDEButton* CloseButton() const { return m_close; }
-    GenericData::GDETableView* ProblemsTable() const { return m_table; }
-    const RetroTextTableModel& ProblemsModel() const { return *m_model; }
+    // The table of rows and the model under it.
+    GenericData::GDETableView* ItemsTable() const { return m_table; }
+    const RetroExportPlanTableModel& ItemsModel() const { return *m_model; }
+    // The line that says how many rows are not listed; null when every row is.
+    GenericData::GDELabel* HiddenLabel() const { return m_hidden; }
+    // The headline above the table ("Problems and files in the way (1)" or "No problems").
+    GenericData::GDELabel* ProblemsLabel() const { return m_problems; }
 
 private:
     std::shared_ptr<const ExportRunPlan> m_plan;
     ExportPlanReport m_report;
-    std::unique_ptr<RetroTextTableModel> m_model;
+    std::unique_ptr<RetroExportPlanTableModel> m_model;
+    GenericData::GDELabel* m_hidden = nullptr;
+    GenericData::GDELabel* m_problems = nullptr;
     GenericData::GDETableView* m_table = nullptr;
     GenericData::GDEButton* m_export = nullptr;
     GenericData::GDEButton* m_cancel = nullptr;

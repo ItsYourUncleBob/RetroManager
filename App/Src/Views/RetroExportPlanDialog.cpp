@@ -13,11 +13,9 @@ namespace RetroManager
 using namespace GenericData;
 
 RetroExportPlanDialog::RetroExportPlanDialog(GDEWindow& parent, std::shared_ptr<const ExportRunPlan> plan, ExportPlanReport report)
-    : GDEDialog(parent, report.title, {780.0f, 620.0f}), m_plan(std::move(plan)), m_report(std::move(report))
+    : GDEDialog(parent, report.title, {1280.0f, 680.0f}), m_plan(std::move(plan)), m_report(std::move(report))
 {
-    m_model = std::make_unique<RetroTextTableModel>(std::vector<GDETableColumn>{{"Kind", 130.0f, false}, {"Where", 250.0f, false}, {"What", 360.0f, false}});
-    for (const ExportPlanReport::ProblemRow& row : m_report.problems)
-        m_model->AddRow({row.kind, row.where, row.message});
+    m_model = std::make_unique<RetroExportPlanTableModel>(m_report);
 
     auto body = std::make_unique<GDEWidget>("retroExportPlanBody");
     auto bodyLayout = std::make_unique<GDEBoxLayout>(GDEOrientation::Vertical);
@@ -30,8 +28,14 @@ RetroExportPlanDialog::RetroExportPlanDialog(GDEWindow& parent, std::shared_ptr<
             line->SetColorToken("@TextMuted");
         column->AddWidget(line, 0.0f);
     }
-    GDELabel* title = body->AddChild(std::make_unique<GDELabel>(std::format("Problems and files in the way ({})", m_report.problems.size())));
-    column->AddWidget(title, 0.0f);
+    m_problems = body->AddChild(std::make_unique<GDELabel>(m_report.ProblemsHeadline()));
+    column->AddWidget(m_problems, 0.0f);
+    if (!m_report.hiddenRows.empty())
+    {
+        m_hidden = body->AddChild(std::make_unique<GDELabel>(m_report.HiddenRowsText()));
+        m_hidden->SetColorToken("@TextMuted");
+        column->AddWidget(m_hidden, 0.0f);
+    }
     m_table = body->AddChild(std::make_unique<GDETableView>());
     m_table->SetModel(m_model.get());
     m_table->SetSelectionMode(GDESelectionMode::Single);

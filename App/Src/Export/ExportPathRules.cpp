@@ -69,6 +69,13 @@ std::string ExportPathRules::FileName(std::string_view path)
     return std::string(slash == std::string_view::npos ? path : path.substr(slash + 1));
 }
 
+std::string ExportPathRules::SystemOf(std::string_view path)
+{
+    const std::optional<std::string> rest = RelativeTo(path, "roms");
+    const std::size_t slash = rest ? rest->find('/') : std::string::npos;
+    return slash == std::string::npos ? std::string() : rest->substr(0, slash);
+}
+
 std::optional<std::string> ExportPathRules::RelativeTo(std::string_view path, std::string_view directory)
 {
     if (directory.empty())

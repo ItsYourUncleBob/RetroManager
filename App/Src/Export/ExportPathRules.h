@@ -31,6 +31,8 @@ public:
     [[nodiscard]] static std::string FileName(std::string_view path);
     // The path relative to `directory` ("roms/snes/a/b" under "roms/snes" gives "a/b"); nothing when it is not below it.
     [[nodiscard]] static std::optional<std::string> RelativeTo(std::string_view path, std::string_view directory);
+    // The system a clean path below "roms/<system>/" is in; empty for any other path.
+    [[nodiscard]] static std::string SystemOf(std::string_view path);
     // ASCII lower case: the key under which two names count as clashing on a case-insensitive destination.
     [[nodiscard]] static std::string CaseKey(std::string_view path);
     // The path on disk for a clean relative path.

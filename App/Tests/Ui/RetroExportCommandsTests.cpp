@@ -29,6 +29,7 @@
 #include "Views/RetroServiceCommands.h"
 #include "Views/Jobs/RetroRunnerJob.h"
 #include "Widgets/GDEButton.h"
+#include "Widgets/GDELabel.h"
 #include "Widgets/GDETableView.h"
 
 using namespace GenericData;
@@ -403,6 +404,150 @@ TEST_CASE("The plan dialog makes Cancel the default when the plan removes files"
     CHECK(fs::exists(RootOf(*destination) / "roms/snes/Folder Quest.sfc"));
 }
 
+namespace
+{
+
+// The row of the dialog's table with this action, game and path (-1 when there is none).
+int FindItemRow(const RetroExportPlanDialog& dialog, const std::string& action, const std::string& game, const std::string& path)
+{
+    const RetroExportPlanTableModel& model = dialog.ItemsModel();
+    for (int row = 0; row < model.RowCount(); ++row)
+    {
+        if (model.CellText(row, RetroExportPlanTableModel::ActionColumn) == action && model.CellText(row, RetroExportPlanTableModel::GameColumn) == game &&
+            model.CellText(row, RetroExportPlanTableModel::PathColumn) == path)
+            return row;
+    }
+    return -1;
+}
+
+int CountItemRows(const RetroExportPlanDialog& dialog, const std::string& action)
+{
+    int count = 0;
+    for (int row = 0; row < dialog.ItemsModel().RowCount(); ++row)
+        count += dialog.ItemsModel().CellText(row, RetroExportPlanTableModel::ActionColumn) == action ? 1 : 0;
+    return count;
+}
+
+// Exports everything, excludes "Other Game", and opens the plan of `mode`.
+RetroExportPlanDialog& PlanWithOneGameLeftOut(UiImportFixture& f, Destination& destination, ExportMode mode)
+{
+    SelectDestination(f, destination);
+    PressExport(f, PlanOf(f, ExportMode::Everything), 1);
+    REQUIRE(f.ui.Find("Games/Systems/snes/Other Game").SetProperty("IsIncluded", Value::From(false)).has_value());
+    return PlanOf(f, mode);
+}
+
+} // namespace
+
+TEST_CASE("Export New Data after a game was left out: the dialog lists the game's file as a Remove row, counts no problem, and the Output panel names what was deleted")
+{
+    UiImportFixture f;
+    ImportGames(f);
+    Destination* destination = AddDestination(f, "Staging");
+    TestLogCapture log;
+    RetroExportPlanDialog& dialog = PlanWithOneGameLeftOut(f, *destination, ExportMode::ChangesOnly);
+    const ExportPlanReport& report = dialog.Report();
+    CHECK(report.removeCount == 1);
+    CHECK(report.ProblemCount() == 0);
+    CHECK(HasLine(report.lines, "1 file(s) written by an earlier export are no longer wanted and will be removed"));
+    CHECK(dialog.ProblemsLabel()->Text().starts_with("No problems"));
+    const int row = FindItemRow(dialog, "Remove", "Other Game", "roms/snes/Other Game.sfc");
+    REQUIRE(row >= 0);
+    CHECK(dialog.ItemsModel().CellText(row, RetroExportPlanTableModel::SystemColumn) == "snes");
+    CHECK(dialog.ItemsModel().CellText(row, RetroExportPlanTableModel::KindColumn) == "ROM");
+    CHECK(CountItemRows(dialog, "Remove") == 1);
+    CHECK(CountItemRows(dialog, "Problem") == 0);
+    CHECK(CountItemRows(dialog, "Conflict") == 0);
+    // no BIOS source in this project: nothing is said about BIOS files except at most notes, which are rows of their own
+    CHECK(CountItemRows(dialog, "Note") == static_cast<int>(report.noteCount));
+    CHECK(dialog.DefaultButton() == dialog.CancelButton());
+
+    PressExport(f, dialog, 2);
+    CHECK_FALSE(fs::exists(RootOf(*destination) / "roms/snes/Other Game.sfc"));
+    CHECK(f.extensions->Export().LastResult().removedFiles.size() == 1);
+    CHECK(log.Count(LogLevel::Info, "removed: roms/snes/Other Game.sfc (snes, Other Game)") == 1);
+}
+
+TEST_CASE("Export Data after a game was left out lists the same Remove row")
+{
+    UiImportFixture f;
+    ImportGames(f);
+    Destination* destination = AddDestination(f, "Staging");
+    TestLogCapture log;
+    RetroExportPlanDialog& dialog = PlanWithOneGameLeftOut(f, *destination, ExportMode::Everything);
+    CHECK(FindItemRow(dialog, "Remove", "Other Game", "roms/snes/Other Game.sfc") >= 0);
+    CHECK(dialog.Report().ProblemCount() == 0);
+    PressExport(f, dialog, 2);
+    CHECK_FALSE(fs::exists(RootOf(*destination) / "roms/snes/Other Game.sfc"));
+    CHECK(log.Count(LogLevel::Info, "removed: roms/snes/Other Game.sfc (snes, Other Game)") == 1);
+}
+
+TEST_CASE("The plan dialog of every command lists its items: Export Gamelists lists the game lists to write, Export Data the ROMs and the game list")
+{
+    UiImportFixture f;
+    ImportGames(f);
+    Destination* destination = AddDestination(f, "Staging");
+    SelectDestination(f, *destination);
+    RetroExportPlanDialog& lists = PlanOf(f, ExportMode::GamelistsOnly);
+    CHECK(CountItemRows(lists, "Add") == 1);
+    const RetroExportPlanTableModel& model = lists.ItemsModel();
+    int found = -1;
+    for (int row = 0; row < model.RowCount(); ++row)
+    {
+        if (model.CellText(row, RetroExportPlanTableModel::KindColumn) == "game list")
+            found = row;
+    }
+    REQUIRE(found >= 0);
+    CHECK(model.CellText(found, RetroExportPlanTableModel::PathColumn) == "roms/snes/gamelist.xml");
+    CHECK(model.CellText(found, RetroExportPlanTableModel::SystemColumn) == "snes");
+    CHECK(model.CellText(found, RetroExportPlanTableModel::DetailColumn).find("entries: 2 added") != std::string::npos);
+    lists.CancelButton()->Click();
+    REQUIRE(WaitForIdle(f));
+    RetroExportPlanDialog& data = PlanOf(f, ExportMode::Everything);
+    CHECK(CountItemRows(data, "Add") == 3);
+    CHECK(FindItemRow(data, "Add", "Folder Quest", "roms/snes/Folder Quest.sfc") >= 0);
+    // a header click sorts the rows
+    data.ItemsTable()->SortBy(RetroExportPlanTableModel::PathColumn, false);
+    CHECK(data.ItemsModel().CellText(0, RetroExportPlanTableModel::PathColumn) == "roms/snes/gamelist.xml");
+    data.CancelButton()->Click();
+    REQUIRE(WaitForIdle(f));
+}
+
+TEST_CASE("More removals than the limit: the dialog lists the first ones, says how many are not listed, and the Output panel has all of them")
+{
+    UiImportFixture f;
+    ImportGames(f);
+    Destination* destination = AddDestination(f, "Staging");
+    SelectDestination(f, *destination);
+    PressExport(f, PlanOf(f, ExportMode::Everything), 1);
+    REQUIRE(f.ui.Find("Games/Systems/snes/Other Game").SetProperty("IsIncluded", Value::From(false)).has_value());
+    REQUIRE(f.ui.Find("Games/Systems/snes/Folder Quest").SetProperty("IsIncluded", Value::From(false)).has_value());
+    f.extensions->Export().SetChangeLimit(1);
+    TestLogCapture log;
+    RetroExportPlanDialog& dialog = PlanOf(f, ExportMode::Everything);
+    CHECK(dialog.Report().removeCount == 2);
+    CHECK(CountItemRows(dialog, "Remove") == 1);
+    REQUIRE(dialog.HiddenLabel() != nullptr);
+    CHECK(dialog.HiddenLabel()->Text().starts_with("and 2 more removals"));
+    CHECK(log.Count(LogLevel::Info, "the plan dialog does not list") == 1);
+    CHECK(log.Count(LogLevel::Info, "Remove: roms/snes/Other Game.sfc") == 1);
+    dialog.CancelButton()->Click();
+    REQUIRE(WaitForIdle(f));
+}
+
+TEST_CASE("A plan with few changes has no line about hidden rows")
+{
+    UiImportFixture f;
+    ImportGames(f);
+    Destination* destination = AddDestination(f, "Staging");
+    SelectDestination(f, *destination);
+    RetroExportPlanDialog& dialog = PlanOf(f, ExportMode::Everything);
+    CHECK(dialog.HiddenLabel() == nullptr);
+    CHECK(CountItemRows(dialog, "Add") == 3);
+    dialog.CancelButton()->Click();
+    REQUIRE(WaitForIdle(f));
+}
+
 TEST_CASE("With two destinations and none selected a picker asks which; OK goes on, Cancel stops")
 {
     UiImportFixture f;
@@ -592,12 +737,12 @@ TEST_CASE("The plan dialog lists problems, and conflicts make Cancel the default
     RetroExportPlanDialog& dialog = PlanOf(f, ExportMode::Everything);
     CHECK(dialog.Report().hasSeriousProblems);
     CHECK(dialog.Report().CancelIsDefault());
-    REQUIRE(dialog.ProblemsModel().RowCount() >= 1);
+    REQUIRE(dialog.ItemsModel().RowCount() >= 1);
     bool found = false;
-    for (int row = 0; row < dialog.ProblemsModel().RowCount(); ++row)
-        found = found || dialog.ProblemsModel().CellText(row, 0) == "file in the way";
+    for (int row = 0; row < dialog.ItemsModel().RowCount(); ++row)
+        found = found || dialog.ItemsModel().CellText(row, 0) == "Conflict";
     CHECK(found);
-    CHECK(dialog.ProblemsTable() != nullptr);
+    CHECK(dialog.ItemsTable() != nullptr);
     PressExport(f, dialog, 1);
     CHECK(ReadText(RootOf(*destination) / "roms/snes/Folder Quest.sfc") == "the device's own file");
     CHECK(ReadText(RootOf(*destination) / "roms/snes/Other Game.sfc") == "made-up content");

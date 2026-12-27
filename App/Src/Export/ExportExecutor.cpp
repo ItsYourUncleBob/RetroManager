@@ -87,10 +87,27 @@ void ExportExecutor::Start()
         recorded.path = item.path;
         recorded.role = item.role;
         recorded.origin = item.origin;
+        recorded.system = item.system;
+        recorded.game = item.game;
         recorded.size = fs::file_size(native, ec);
         recorded.time = ExportFileTimes::Of(native).value_or(0);
         if (!ec)
             m_manifest.Set(std::move(recorded));
+    }
+
+    // A file that is kept and whose record does not say what it belongs to (or says something else now): the record is refreshed. The file
+    // itself is not touched; the manifest is saved with the next save.
+    for (const ExportRunPlanItem& item : m_plan->items)
+    {
+        if (item.action != ExportAction::Keep || item.adopt || (item.system.empty() && item.game.empty()))
+            continue;
+        const ExportManifestFile* known = m_manifest.Find(item.path);
+        if (known == nullptr || (known->system == item.system && known->game == item.game))
+            continue;
+        ExportManifestFile refreshed = *known;
+        refreshed.system = item.system;
+        refreshed.game = item.game;
+        m_manifest.Set(std::move(refreshed));
     }
 
     std::vector<std::size_t> jobs;
@@ -135,6 +152,8 @@ void ExportExecutor::RecordCopied(std::size_t itemIndex, const ExportCopyOutcome
     recorded.path = item.path;
     recorded.role = item.role;
     recorded.origin = item.origin;
+    recorded.system = item.system;
+    recorded.game = item.game;
     recorded.size = outcome.size;
     recorded.time = outcome.time;
     m_manifest.Set(std::move(recorded));
@@ -245,6 +264,7 @@ void ExportExecutor::Finish()
         m_result.failures.push_back(std::move(failure));
     for (ExportProblem& problem : m_finalize.problems)
         m_result.problems.push_back(std::move(problem));
+    m_result.removedFiles = std::move(m_finalize.removedFiles);
     if (!m_result.failures.empty() || m_plan->HasFailureProblem())
         m_result.failed = true;
     m_result.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - m_start).count();

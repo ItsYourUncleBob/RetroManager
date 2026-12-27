@@ -25,7 +25,7 @@ mounted is an error, not a folder to create).
 ## The manifest
 
 `<root>/.retromanager/Manifest.json`: `{"$format":"RetroManager.ExportManifest","$formatVersion":1,"application":"RetroManager","files":[...],"pending":[...]}`.
-A file record is `{"path","size","time","role", and either "generated":true or "source","sourceId","share","sourceSize","sourceTime"}`:
+A file record is `{"path","size","time","role", optionally "system" and "game", and either "generated":true or "source","sourceId","share","sourceSize","sourceTime"}`:
 
 | Field | Meaning |
 |---|---|
@@ -33,6 +33,7 @@ A file record is `{"path","size","time","role", and either "generated":true or "
 | `size`, `time` | what the file at the destination looked like right after it was written (seconds since 1970) |
 | `role` | `rom` (the file a game's `<path>` names, or every file below a folder game), `artifact` (discs, tracks, the rest of a ROM set), `media`, `text`, `bios`, `gamelist`, `backup` |
 | `source`, `sourceId`, `share`, `sourceSize`, `sourceTime` | the origin: the source's name and id in the project, the share path in it, the size and time the source file had when it was copied |
+| `system`, `game` | what the file belongs to: the system's id and the game's name in the project (optional; the game is absent for a system's own files such as text files, game lists and the BIOS of a console; a BIOS file of an arcade set names the set as its game). Only shown to the user (the plan dialog and the Output panel); nothing decides on them |
 | `generated` | the file was made by the export (a game list or its backup) |
 | `pending` | the files of an export that was started and not finished (see "Interrupted exports") |
 
@@ -42,6 +43,7 @@ A file record is `{"path","size","time","role", and either "generated":true or "
   for a manifest to make an export delete something outside the root.
 - Written atomically (`<name>.tmp`, then rename, by the library's `FileUtil::WriteTextFileAtomic`); a failed save leaves the old file. While files
   land it is saved every 500 files or 5 seconds (`ExportOptions`) and at the end.
+- **Old manifests.** The format version stays 1: `system` and `game` are optional, a manifest written before they existed loads as it is and works the same. Its records show the system taken from the path (`roms/<system>/...`) and no game name. When a file is kept and the plan knows its system and game, the record is refreshed when the next export saves the manifest (no file is rewritten for it; a plan with nothing to do does not start an export, so an old manifest is refreshed by the first export that has something to do).
 - It is the only authority for "RetroManager wrote this": **only files in the manifest are ever replaced or removed.**
 
 ## What counts as unchanged
@@ -197,16 +199,18 @@ Nothing is shipped: the lists come from the user's own material at run time. Pla
 
 - Read from every source marked `UseForBios`, in order (`BiosListReader`, at most 8 MB; a BOM, CRLF and trailing spaces are accepted). A heading line starts a system; a line with a 32-digit MD5 and a path, or an indented path, is a file; a blank line ends the system. The first list that has a heading wins (`BiosList::MergeFrom`).
 - A heading maps to a system by the optional `BiosListNames` of `Systems.json`, then by `DisplayName` or `Id` (`RetroSystemTable::FindByBiosListHeading`, trimmed and case-insensitive). 32 of the 67 systems have list names.
-- Only systems that have games in the project are planned. A listed file is looked up by name in the `UseForBios` sources in order and wanted at `<root>/<same path>` (only paths under `bios/`; others are ignored with one note). The MD5 is not checked; one note says that hashes were listed.
-- A listed file found in no source is counted and the first ten are listed (`MissingInSource`, not an error). A system with games and no heading gets one "no BIOS list entry for N system(s)" note.
-- Warnings (notes): no source is marked `UseForBios`; no source has a list; a list that could not be read (this also stops removals).
+- Only systems that have games in the project are planned. A listed file is looked up by name in the `UseForBios` sources in order and wanted at `<root>/<same path>` (only paths under `bios/`; others are ignored with one note). The MD5 is not checked and not mentioned.
+- The real list has no required/optional marks; a system names 1 to 36 files, many of them regional or per-emulator alternatives, and a path can repeat with several MD5 values. So **a listed file that no source has is normal and is not reported.**
+- Per system with games and a heading that has files, the plan keeps a count of distinct listed files and how many a source has (`ExportBiosCount`); the Output panel gets one line per system when the plan is made ("psx: 4 of 7 listed BIOS files found"). **Only when none is found** is there one problem, kind `Missing BIOS` (serious: Cancel becomes the default). A system with no heading in any list says nothing at all.
+- Notes: no source is marked `UseForBios`, or no source has a list. Both are one note, only when a system that is not an arcade one is exported, and nothing at all when `ExportBios` is off or the mode does not export BIOS (the planner is not run then). A list that could not be read also stops removals.
 
 ### Arcade dependencies: `MameListXmlPath`
 
 - The new `GamesConfig` setting (group Export) is the output of `mame -listxml`. `MameDependencyReader` streams it with the XML tokenizer that the DAT reader uses (`XmlTagScanner`, extracted from `DatXmlReader`; memory does not grow with the file) and keeps, per machine, `isbios`, `romof`, the ROMs and disks that are not marked nodump and the ROM-bearing `device_ref`s. The result is cached per path, size and time.
 - `MameDependencies::Closure(machine)` is the set of parent, BIOS and device sets (an iterative walk, in the order of the old exporter); `BiosHasDisk` decides whether a BIOS set's CHD folder is copied.
 - Planning is a port of section C of the old exporter. The machine is the lower-cased base name of the ROM. System `mame` goes to `bios/mame` with devices; `fbneo` and `neogeo` go to `bios/fbneo` without devices. For each set, per source (the `UseForBios` sources first, then the ROM sources): `/<target>/<set>.zip|.7z`, then `/bios/<set>.zip|.7z`, then an index of the system's folder (archives by stem, folders by name, media folders skipped, depth 12). Only a BIOS set that has a disk gets its CHD folder, whole.
-- Without the setting, or when the file cannot be read, there is one warning and no dependency sets (the games still export).
+- A dependency set that an included game needs and no source has is one `Missing BIOS` problem per set (system, the first game that needs it, how many games need it); serious. With no arcade games included nothing is said.
+- Without the setting, or when the file cannot be read, there is one problem of kind `BIOS setup` and no dependency sets (the games still export). It is counted with the problems, so it is clearly visible, but it is not serious: it does not make Cancel the default.
 
 ## Commands and dialogs
 
@@ -216,9 +220,13 @@ Flow:
 
 1. **Check.** `RootPath` must be set, exist and be a folder (it is never created); it may not be the project folder, inside a folder source or contain one (a case-insensitive comparison on Windows). A problem is shown in a message dialog that names the destination and nothing starts.
 2. **Plan** under the modal progress dialog. Cancel stops the gather too (`ExportPlanTask` takes a cancel flag).
-3. **Plan dialog.** Destination, root, mode; add/replace/remove/keep with sizes for ROMs, media and BIOS; game lists; bytes to write against the free space (a warning when it does not fit); a list of problems and conflicts. Buttons Export and Cancel; Cancel is the default when the plan removes files, does not fit, or has a serious problem (conflict, changed or unreadable file, failed source, invalid path; notes and files missing in the source are not serious). An empty plan says "Nothing to do" and has only Close. Nothing is written before Export.
+3. **Plan dialog.** Summary lines on top: destination, root, mode; add/replace/remove/keep with sizes for ROMs, media and BIOS; game lists; bytes to write against the free space (a warning when it does not fit). Then a headline and **one table of what will happen** (`ExportPlanReport` makes the rows, `RetroExportPlanTableModel` shows them; click a header to sort): Action (`Remove`, `Replace`, `Conflict`, `Problem`, `Add`, `Note`), Kind, System, Game, Path (relative to the root), Size and Detail (the reason). The order is removals, replacements, files in the way, problems, additions, notes; within a group by system, game and path. Files that are kept are counted in the lines and have no row. A game list to write is a row (Add or Replace, with the entries added, updated and removed in the detail), so Export Gamelists lists the lists. The game and system come from the manifest (removals) or from the gatherer (additions); a record from an old manifest shows the system of its path and no game.
+   - **Notes are not problems.** The headline "Problems and files in the way (K)" counts only conflicts and problems (K is the number of rows with the action Conflict or Problem); with none it says "No problems"; notes are listed last and counted separately ("; 1 note(s) at the end of the list"). A note never makes Cancel the default.
+   - **Additions** matter less than changes to what is already installed. Up to 25 added files are listed one by one. Above that they are shown as totals, never as thousands of rows: one `Add` row per system for its ROMs (Path "N files", Size the total), one for the media and one for the BIOS files. A row's count is in its text, and the headline counts are those of the files, not of the rows.
+   - **Removals, replacements, conflicts and problems** are always listed, up to 2000 rows; if there are more the dialog says how many are not listed and the Output panel gets all of them when the plan is made.
+   - Buttons Export and Cancel; Cancel is the default when the plan removes files, does not fit, or has a serious problem (conflict, changed or unreadable file, failed source, invalid path, a `Missing BIOS`; notes, `BIOS setup` and files missing in the source are not serious). An empty plan says "Nothing to do" and has only Close (with its notes if there are any). Nothing is written before Export. The table is virtual: 50,000 rows are no problem for the view (see the measurements).
 4. **Run** of the same plan object under the progress dialog (files and KB done, current file). Cancel stops at file level: no part file, the files copied so far are in the manifest, nothing is removed and no game list is written.
-5. **Afterwards:** the summary and every failure and problem (the first 200) go to the Output panel, the status bar shows the summary, and `Destination.LastExport` is set through the command stack (one undo step, also after a failed or cancelled export). The export itself is files on disk and is not undone.
+5. **Afterwards:** the summary, **the files that were removed** (path, system and game; the first 200 and a count of the rest) and every failure and problem (the first 200) go to the Output panel, the status bar shows the summary, and `Destination.LastExport` is set through the command stack (one undo step, also after a failed or cancelled export). The export itself is files on disk and is not undone.
 
 Tests: `App/Tests/Ui/RetroExportCommandsTests.cpp` (each command end to end, Cancel everywhere, validation, picker, disabled states, BIOS), `ExportDestinationCheckTests`, `ExportPlanReportTests`. Screenshots: `RetroExportScreenshotTests.cpp` (`RETRO_SHOT_DIR`).
 
@@ -282,3 +290,7 @@ Release, same machine, `RealExportTests.cpp` (optional; see below). Scope: 2 con
 Checks that held: every manifest file is there with its recorded size; no file is under the root that is neither in the manifest nor in `.retromanager`; each game list has one entry per exported game and every `<path>` resolves; the source ROM folders had the same file count and total size before and after (listing only); no name had a character or ending Windows cannot hold. The only problem the plan reported was one note: no BIOS list entry for the 2 systems (neither needs a BIOS). The console BIOS planning found the project's folder source marked for BIOS files; a project without arcade systems gives no MAME-list note (the text when arcade systems are present and `MameListXmlPath` is empty is "MameListXmlPath is not set in the Games Config, so arcade games are exported without their parent, BIOS and device sets").
 
 Repeat it: set `RETRO_REAL_PROJECT` (a project folder, loaded and imported in memory, never saved) and `RETRO_REAL_EXPORT_ROOT` (an existing folder that is empty or was written by an export) and run `RetroManagerTests -tc="A real project can be exported*"`. `RETRO_REAL_EXPORT_SYSTEMS` (comma separated system ids; default: the first two console or handheld systems with included games) and `RETRO_REAL_EXPORT_MAX_GB` (default 20; a larger first plan is printed and nothing is written) are optional. Only counts, sizes and times are printed. The sources are read only; the test lists the source ROM folders before and after.
+
+### Plan dialog rows (trial feedback, 2026-12-27)
+
+`ExportPlanReport::Build` for a plan of 50,000 additions and 50,000 removals (100,000 items; the additions become three summary rows, the removals 2000 rows plus 48,000 kept for the Output panel): 0.10 s in Release, 3.4 s in Debug (`ExportPlanReportTests`, `[perf]`). The table shows at most about 2000 rows, and the view is virtual.

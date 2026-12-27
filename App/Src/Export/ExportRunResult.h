@@ -8,6 +8,7 @@
 #include "Export/ExportFailure.h"
 #include "Export/ExportMode.h"
 #include "Export/ExportProblem.h"
+#include "Export/ExportRemovedFile.h"
 
 namespace RetroManager
 {
@@ -38,6 +39,8 @@ struct ExportRunResult
     std::size_t entriesRemoved = 0;
     std::vector<ExportFailure> failures;
     std::vector<ExportProblem> problems;
+    // The files deleted from the destination, in plan order (the log names them).
+    std::vector<ExportRemovedFile> removedFiles;
     double seconds = 0.0;
 
     // "Copied 12 file(s) (3.2 GB), replaced 1, removed 4; 2 game list(s) written; 2 failed" and the like.

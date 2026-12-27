@@ -6,6 +6,7 @@
 
 #include "Export/ExportFailure.h"
 #include "Export/ExportProblem.h"
+#include "Export/ExportRemovedFile.h"
 
 namespace RetroManager
 {
@@ -23,6 +24,8 @@ struct ExportFinalizeResult
     std::size_t entriesRemoved = 0;
     std::vector<ExportFailure> failures;
     std::vector<ExportProblem> problems;
+    // The files deleted, in plan order.
+    std::vector<ExportRemovedFile> removedFiles;
 };
 
 } // namespace RetroManager

@@ -19,6 +19,10 @@ struct ExportManifestFile
     std::int64_t time = 0;
     ExportFileRole role = ExportFileRole::Artifact;
     ExportOrigin origin;
+    // The system's id and the game's name the file belongs to; empty when not known (a record written before they were recorded, or a
+    // file that belongs to no game). Only shown to the user: nothing decides on them.
+    std::string system;
+    std::string game;
 };
 
 } // namespace RetroManager

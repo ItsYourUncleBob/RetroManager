@@ -21,6 +21,7 @@ namespace
 {
 
 constexpr int MaxIndexDepth = 12;
+constexpr std::size_t MaxNamedFiles = 2;
 
 bool IsSkippedFolder(const std::string& name)
 {
@@ -110,7 +111,7 @@ private:
     }
 
     // Adds a wanted file (once per destination path).
-    bool AddWanted(const std::string& destination, std::size_t sourceIndex, const std::string& sharePath, const FileEntry& entry)
+    bool AddWanted(const std::string& destination, std::size_t sourceIndex, const std::string& sharePath, const FileEntry& entry, const std::string& system, const std::string& game)
     {
         const std::optional<std::string> clean = ExportPathRules::CleanRelative(destination);
         if (!clean || *clean != destination)
@@ -120,6 +121,8 @@ private:
         ExportWantedFile file;
         file.path = destination;
         file.role = ExportFileRole::Bios;
+        file.system = system;
+        file.game = game;
         file.sourceIndex = sourceIndex;
         file.origin.sourceName = m_snapshot.sources[sourceIndex].name;
         file.origin.sourceId = m_snapshot.sources[sourceIndex].id.ToString();
@@ -134,7 +137,11 @@ private:
 
     void PlanConsole()
     {
-        if (m_snapshot.systems.empty())
+        // Only systems that are not arcade ones use the lists; with none nothing is said.
+        bool anyConsole = false;
+        for (const ExportSystemSnapshot& system : m_snapshot.systems)
+            anyConsole = anyConsole || !system.info.usesMameDeps;
+        if (!anyConsole)
             return;
         if (m_biosSources.empty())
         {
@@ -172,24 +179,20 @@ private:
         if (!list.notes.empty())
             Note(ExportProblemKind::Note, {}, "bios/readme.txt", std::format("{} line(s) of the BIOS list were not understood and were skipped (first: {})", list.notes.size(), list.notes.front()));
 
-        std::vector<std::string> withoutEntry;
-        std::set<std::string> listed;
-        std::set<std::string> hashed;
-        std::vector<std::string> missing;
-        std::size_t missingCount = 0;
         for (const ExportSystemSnapshot& system : m_snapshot.systems)
         {
             if (system.info.usesMameDeps)
                 continue;
-            bool any = false;
             const std::string tableKey = BiosHeadingMatch::Key(system.tableId);
             const std::string folderKey = BiosHeadingMatch::Key(system.folderName);
+            std::set<std::string> listed;
+            std::vector<std::string> names;
+            std::size_t foundCount = 0;
             for (const BiosListSystem& entry : list.systems)
             {
                 const std::string key = BiosHeadingMatch::Key(entry.heading);
                 if (!(BiosHeadingMatch::Matches(system.info, key) || key == tableKey || key == folderKey))
                     continue;
-                any = true;
                 for (const BiosListFile& file : entry.files)
                 {
                     if (Cancelled())
@@ -206,41 +209,32 @@ private:
                     }
                     if (!listed.insert(*clean).second)
                         continue;
-                    if (!file.md5.empty())
-                        hashed.insert(file.path);
-                    ++m_plan.consoleListed;
-                    if (FindConsoleFile(file.path))
-                        ++m_plan.consoleFound;
-                    else
-                    {
-                        ++m_plan.consoleMissing;
-                        ++missingCount;
-                        if (missing.size() < BiosPlanner::MaxListedMissing)
-                            missing.push_back(std::format("{} ({})", file.path, system.folderName));
-                    }
+                    names.push_back(*clean);
+                    if (FindConsoleFile(file.path, system.folderName))
+                        ++foundCount;
                 }
             }
-            if (!any)
-                withoutEntry.push_back(system.folderName);
-        }
-        m_plan.listedWithHashes = hashed.size();
-        if (!hashed.empty())
-            Note(ExportProblemKind::Note, {}, {}, std::format("the BIOS list gives MD5 values for {} of the files it names for these systems; they are not checked (files are found by name)", hashed.size()));
-        for (const std::string& line : missing)
-            Note(ExportProblemKind::MissingInSource, {}, {}, "BIOS file not in any source: " + line);
-        if (missingCount > missing.size())
-            Note(ExportProblemKind::MissingInSource, {}, {}, std::format("{} more BIOS file(s) the list names are not in any source", missingCount - missing.size()));
-        if (!withoutEntry.empty())
-        {
-            std::string names;
-            for (const std::string& name : withoutEntry)
-                names += (names.empty() ? "" : ", ") + name;
-            Note(ExportProblemKind::Note, {}, {}, std::format("no BIOS list entry for {} system(s): {}", withoutEntry.size(), names));
+            // A system the lists do not name, or name with no file, says nothing: the lists are what a user's collection can use, and which
+            // systems need a BIOS is not known here.
+            if (listed.empty())
+                continue;
+            m_plan.consoleCounts.push_back({system.folderName, listed.size(), foundCount});
+            if (foundCount == 0)
+            {
+                std::string first;
+                for (std::size_t i = 0; i < names.size() && i < MaxNamedFiles; ++i)
+                    first += (first.empty() ? "" : ", ") + names[i];
+                ExportProblem problem;
+                problem.kind = ExportProblemKind::MissingBios;
+                problem.system = system.folderName;
+                problem.message = std::format("none of its {} listed BIOS files is in a UseForBios source (first: {})", listed.size(), first);
+                m_plan.problems.push_back(std::move(problem));
+            }
         }
     }
 
     // The first UseForBios source that has the file (a path relative to the share); wanted at the same path. False when none has it.
-    bool FindConsoleFile(const std::string& listed)
+    bool FindConsoleFile(const std::string& listed, const std::string& system)
     {
         const std::optional<std::string> clean = ExportPathRules::CleanRelative(listed);
         if (!clean)
@@ -254,7 +248,7 @@ private:
             const std::expected<FileEntry, GenericData::Error> entry = source->Stat(sharePath);
             if (!entry || entry->kind != FileKind::File)
                 continue;
-            AddWanted(*clean, index, sharePath, *entry);
+            AddWanted(*clean, index, sharePath, *entry, system, {});
             return true;
         }
         return false;
@@ -290,14 +284,14 @@ private:
             return;
         if (m_snapshot.mameListXml.empty())
         {
-            Note(ExportProblemKind::Note, {}, {}, "MameListXmlPath is not set in the Games Config, so arcade games are exported without their parent, BIOS and device sets");
+            Note(ExportProblemKind::BiosSetup, {}, {}, "MameListXmlPath is not set in the Games Config, so arcade games are exported without their parent, BIOS and device sets");
             return;
         }
         const std::expected<std::shared_ptr<const MameDependencies>, GenericData::Error> read = MameDependencyReader::ReadCached(m_snapshot.mameListXml, m_cancel);
         if (!read)
         {
             if (!Cancelled())
-                Note(ExportProblemKind::Note, {}, {}, std::format("the MAME list '{}' cannot be used ({}), so arcade games are exported without their parent, BIOS and device sets",
+                Note(ExportProblemKind::BiosSetup, {}, {}, std::format("the MAME list '{}' cannot be used ({}), so arcade games are exported without their parent, BIOS and device sets",
                                                                   m_snapshot.mameListXml.generic_string(), read.error().ToString()));
             return;
         }
@@ -306,7 +300,15 @@ private:
             Note(ExportProblemKind::Note, {}, {}, "MAME list: " + note);
 
         std::set<std::string> foundSets;
-        std::map<std::string, std::string> firstNeed;
+        // A set no source has: who needs it first and how many games need it.
+        struct Need
+        {
+            std::string system;
+            std::string set;
+            std::string firstGame;
+            std::size_t games = 0;
+        };
+        std::map<std::string, Need> needs;
         std::set<std::string> allSets;
         for (const ExportSystemSnapshot* system : arcade)
         {
@@ -324,29 +326,31 @@ private:
                     const std::string key = target + "/" + set;
                     allSets.insert(key);
                     if (Locate(system->folderName, set, target).haveFile)
+                    {
                         foundSets.insert(key);
-                    else
-                        firstNeed.emplace(key, std::format("'{}' ({}) needs the set '{}'", game.values.name, system->folderName, set));
+                        continue;
+                    }
+                    Need& need = needs.try_emplace(key, Need{system->folderName, set, game.values.name, 0}).first->second;
+                    ++need.games;
                 }
             }
         }
-        std::vector<std::string> missingLines;
         std::size_t missingCount = 0;
-        for (const auto& [key, line] : firstNeed)
+        for (const auto& [key, need] : needs)
         {
             if (foundSets.contains(key))
                 continue;
             ++missingCount;
-            if (missingLines.size() < BiosPlanner::MaxListedMissing)
-                missingLines.push_back(line);
+            ExportProblem problem;
+            problem.kind = ExportProblemKind::MissingBios;
+            problem.system = need.system;
+            problem.game = need.firstGame;
+            problem.message = std::format("the arcade dependency set '{}' is in no source (needed by {} game(s), the first is shown)", need.set, need.games);
+            m_plan.problems.push_back(std::move(problem));
         }
         m_plan.arcadeSets = allSets.size();
         m_plan.arcadeMissing = missingCount;
         m_plan.arcadeFound = allSets.size() - missingCount;
-        for (const std::string& line : missingLines)
-            Note(ExportProblemKind::MissingInSource, {}, {}, "arcade dependency set not in any source: " + line);
-        if (missingCount > missingLines.size())
-            Note(ExportProblemKind::MissingInSource, {}, {}, std::format("{} more arcade dependency set(s) are not in any source", missingCount - missingLines.size()));
     }
 
     const SetIndex& IndexFor(std::size_t sourceIndex, const std::string& folderName)
@@ -419,12 +423,12 @@ private:
                 break;
         }
         if (location.haveFile)
-            AddWanted(target + "/" + set + "." + location.extension, location.fileSource, location.filePath, location.fileEntry);
+            AddWanted(target + "/" + set + "." + location.extension, location.fileSource, location.filePath, location.fileEntry, folderName, set);
         if (m_mame->BiosHasDisk(set))
         {
             FindDirectory(location, folderName, set, target);
             if (location.haveDir)
-                AddDirectory(location, target + "/" + set);
+                AddDirectory(location, target + "/" + set, folderName, set);
             else if (m_notedChd.insert(target + "/" + set).second)
                 Note(ExportProblemKind::MissingInSource, {}, {}, std::format("the CHD folder of the BIOS set '{}' is not in any source", set));
         }
@@ -469,13 +473,13 @@ private:
         }
     }
 
-    void AddDirectory(const SetLocation& location, const std::string& destination)
+    void AddDirectory(const SetLocation& location, const std::string& destination, const std::string& system, const std::string& game)
     {
         if (const std::shared_ptr<const FileSource> source = m_sources.Get(location.dirSource))
-            AddDirectoryTree(*source, location.dirSource, location.dirPath, destination, 0);
+            AddDirectoryTree(*source, location.dirSource, location.dirPath, destination, 0, system, game);
     }
 
-    void AddDirectoryTree(const FileSource& source, std::size_t index, const std::string& directory, const std::string& destination, int depth)
+    void AddDirectoryTree(const FileSource& source, std::size_t index, const std::string& directory, const std::string& destination, int depth, const std::string& system, const std::string& game)
     {
         if (depth > MaxIndexDepth || Cancelled())
             return;
@@ -490,9 +494,9 @@ private:
             const std::string path = SharePath::Join(directory, entry.name);
             const std::string target = destination + "/" + entry.name;
             if (entry.kind == FileKind::Directory)
-                AddDirectoryTree(source, index, path, target, depth + 1);
+                AddDirectoryTree(source, index, path, target, depth + 1, system, game);
             else if (entry.kind == FileKind::File)
-                AddWanted(target, index, path, entry);
+                AddWanted(target, index, path, entry, system, game);
         }
     }
 

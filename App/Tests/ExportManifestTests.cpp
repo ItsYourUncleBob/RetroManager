@@ -148,3 +148,39 @@ TEST_CASE("paths in a manifest that could reach outside the destination are reje
     // The pending list is checked the same way.
     CHECK(!ExportManifest::FromText(R"({"$format":"RetroManager.ExportManifest","$formatVersion":1,"files":[],"pending":["../x"]})").has_value());
 }
+
+TEST_CASE("a manifest records the system and game of a file, and one written before they were recorded still loads")
+{
+    ExportManifest manifest;
+    ExportManifestFile rom = SourceFile("roms/snes/Example Quest.sfc");
+    rom.system = "snes";
+    rom.game = "Example Quest";
+    manifest.Set(rom);
+    manifest.Set(SourceFile("roms/snes/readme.txt", ExportFileRole::Text));
+    const std::string text = manifest.ToText();
+    // the fields are written only when they are known
+    CHECK(text.find("\"system\"") != std::string::npos);
+    CHECK(text.find("\"game\"") != std::string::npos);
+    CHECK(text.find("\"game\"") == text.rfind("\"game\""));
+    CHECK(text.find("\"system\"") == text.rfind("\"system\""));
+
+    const std::expected<ExportManifest, GenericData::Error> loaded = ExportManifest::FromText(text);
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->Find("roms/snes/Example Quest.sfc")->system == "snes");
+    CHECK(loaded->Find("roms/snes/Example Quest.sfc")->game == "Example Quest");
+    CHECK(loaded->Find("roms/snes/readme.txt")->game.empty());
+    CHECK(loaded->ToText() == text);
+
+    // the shape of a manifest of the first stage 5 build: no "system" or "game"
+    const std::string old = Manifest(
+        R"({"path":"roms/snes/Old Game.sfc","size":10,"time":1700000000,"role":"rom","source":"Example Source","sourceId":"abc","share":"/roms/snes/Old Game.sfc","sourceSize":10,"sourceTime":1700000000})");
+    const std::expected<ExportManifest, GenericData::Error> before = ExportManifest::FromText(old);
+    REQUIRE(before.has_value());
+    REQUIRE(before->Count() == 1);
+    CHECK(before->Find("roms/snes/Old Game.sfc")->system.empty());
+    CHECK(before->Find("roms/snes/Old Game.sfc")->game.empty());
+    CHECK(before->Find("roms/snes/Old Game.sfc")->origin.sourceName == "Example Source");
+    CHECK(ExportPathRules::SystemOf("roms/snes/Old Game.sfc") == "snes");
+    CHECK(ExportPathRules::SystemOf("bios/example.bin").empty());
+    CHECK(ExportPathRules::SystemOf("roms/readme.txt").empty());
+}

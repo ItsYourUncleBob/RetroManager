@@ -110,7 +110,8 @@ folder that holds (or will hold) `roms` and `bios`: a staging folder, or a devic
 application never writes into a disk image and never creates the root folder. `Collection > Export` (or the context menu
 of the destination): **Export Data** checks every file, **Export New Data** writes what changed since the last export,
 **Export Metadata Only** and **Export Gamelists** leave the ROMs alone. A summary dialog shows what will be added,
-replaced and removed, the free space and any problems before anything is written. The export records what it wrote in
+replaced and removed (a table with the system, game and path of each file), the free space and any problems before
+anything is written. The export records what it wrote in
 `<root>/.retromanager/Manifest.json` and only ever replaces or removes files listed there, so saves, play state and
 files it does not know stay; a file in the way is reported, not replaced. `gamelist.xml` is merged (a backup is kept
 beside it), and with `KeepDeviceState` the device's play counts, favourites and kid-game flags win. BIOS files: mark a

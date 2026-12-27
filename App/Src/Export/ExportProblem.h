@@ -21,6 +21,12 @@ enum class ExportProblemKind
     ChangedAtDestination,
     // The destination's gamelist.xml cannot be read as XML: it is not overwritten.
     GameListUnreadable,
+    // A system with included games has a BIOS list entry and none of its files is in a source, or an arcade dependency set a game needs is in
+    // no source. Rare and meaningful: serious.
+    MissingBios,
+    // BIOS files cannot be planned for arcade games (MameListXmlPath not set or not usable). Shown with the problems, but it does not make
+    // Cancel the default.
+    BiosSetup,
     // Anything else worth telling.
     Note,
 };
@@ -31,6 +37,8 @@ struct ExportProblem
     ExportProblemKind kind = ExportProblemKind::Note;
     // The folder name of the system; empty when it is not about one.
     std::string system;
+    // The name of the game the problem is about, when it is about one.
+    std::string game;
     // The path at the destination, when it is about one.
     std::string path;
     std::string message;
@@ -42,6 +50,8 @@ struct ExportProblem
         std::string text;
         if (!system.empty())
             text += system + ": ";
+        if (!game.empty())
+            text += game + ": ";
         if (!path.empty())
             text += path + ": ";
         return text + message;

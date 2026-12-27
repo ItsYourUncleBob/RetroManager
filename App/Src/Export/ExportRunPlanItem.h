@@ -25,6 +25,10 @@ struct ExportRunPlanItem
     // Add and Replace: where the bytes come from. Keep with `adopt`: the record to put in the manifest.
     ExportOrigin origin;
     std::size_t sourceIndex = ExportWantedFile::NoSource;
+    // The system and game the file belongs to (see ExportWantedFile); for a Remove the ones the manifest recorded (empty for a record made
+    // before they were recorded).
+    std::string system;
+    std::string game;
     // Keep only: the file is at the destination as wanted but the manifest does not say so (an export that was interrupted, or the
     // destination changed in a way that leaves it identical to the source): the manifest records it as written by RetroManager.
     bool adopt = false;

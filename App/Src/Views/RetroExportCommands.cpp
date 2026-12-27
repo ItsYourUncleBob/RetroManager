@@ -10,6 +10,7 @@
 #include "Dialogs/GDEMessageDialog.h"
 #include "Documents/GDEDocumentManager.h"
 #include "Export/ExportDestinationCheck.h"
+#include "Export/ExportPathRules.h"
 #include "Export/ExportPlanReport.h"
 #include "Export/ExportSnapshotBuilder.h"
 #include "GDCommandStack.h"
@@ -211,11 +212,28 @@ void RetroExportCommands::OnPlanFinished(const std::shared_ptr<const ExportRunPl
     }
     m_plan = plan;
     RetroJobLog::WriteSummary(std::format("{} to '{}': plan: {}", ExportRunResult::ModeName(plan->mode), plan->destinationName, plan->SummaryText()));
-    ExportPlanReport report = ExportPlanReport::Build(*plan, ExportPlanReport::FreeSpaceAt(plan->root));
+    ExportPlanReport report = ExportPlanReport::Build(*plan, ExportPlanReport::FreeSpaceAt(plan->root), m_changeLimit);
+    LogPlanDetails(*plan, report);
     m_stage = Stage::Reviewing;
     m_planDialog = m_editor.Application().AddWindow(std::make_unique<RetroExportPlanDialog>(m_editor.MainWindow(), plan, std::move(report)));
     m_planClosed = m_planDialog->Closed.Connect(this, &RetroExportCommands::OnPlanDialogClosed);
     m_planDialog->Open();
+}
+
+void RetroExportCommands::LogPlanDetails(const ExportRunPlan& plan, const ExportPlanReport& report) const
+{
+    std::string text;
+    for (const ExportBiosCount& count : plan.biosCounts)
+        text += (text.empty() ? "" : "\n") + count.Text();
+    if (!report.hiddenRows.empty())
+    {
+        text += (text.empty() ? "" : "\n") + std::format("{} to '{}': the removals, replacements, files in the way and problems that the plan dialog does not list:", ExportRunResult::ModeName(plan.mode),
+                                                         plan.destinationName);
+        for (const std::string& line : report.HiddenRowLines())
+            text += "\n" + line;
+    }
+    if (!text.empty())
+        RetroJobLog::WriteSummary(text);
 }
 
 void RetroExportCommands::OnPlanDialogClosed(GDEDialogResult result)
@@ -254,6 +272,18 @@ void RetroExportCommands::OnRunFinished(const ExportRunResult& result)
 void RetroExportCommands::Report(const ExportRunResult& result)
 {
     std::string text = std::format("{} to '{}': {}", ExportRunResult::ModeName(result.mode), m_destinationName, result.SummaryText());
+    std::size_t removals = 0;
+    for (const ExportRemovedFile& removed : result.removedFiles)
+    {
+        if (++removals > MaxLoggedRemovals)
+            break;
+        std::string what = removed.system.empty() ? ExportPathRules::SystemOf(removed.path) : removed.system;
+        if (!removed.game.empty())
+            what += (what.empty() ? "" : ", ") + removed.game;
+        text += "\n  removed: " + removed.path + (what.empty() ? std::string() : " (" + what + ")");
+    }
+    if (result.removedFiles.size() > MaxLoggedRemovals)
+        text += std::format("\n  removed: ... and {} more", result.removedFiles.size() - MaxLoggedRemovals);
     std::size_t lines = 0;
     for (const ExportFailure& failure : result.failures)
     {

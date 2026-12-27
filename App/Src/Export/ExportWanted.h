@@ -2,6 +2,7 @@
 
 #include <vector>
 
+#include "Export/ExportBiosCount.h"
 #include "Export/ExportProblem.h"
 #include "Export/ExportSystemWanted.h"
 #include "Export/ExportWantedFile.h"
@@ -17,6 +18,7 @@ struct ExportWanted
     // Files other producers want (the BIOS step); not tied to a system.
     std::vector<ExportWantedFile> extra;
     std::vector<ExportProblem> problems;
+    std::vector<ExportBiosCount> biosCounts;
     // A source could not be opened or read, so "not found" may only mean "not available": the plan removes nothing.
     bool sourceFailure = false;
 };

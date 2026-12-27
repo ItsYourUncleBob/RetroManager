@@ -42,6 +42,7 @@ std::expected<ExportRunPlan, Error> ExportPlanBuilder::Build(const ExportSnapsho
         wanted.sourceFailure = wanted.sourceFailure || bios.sourceFailure;
         for (ExportProblem& problem : bios.problems)
             wanted.problems.push_back(std::move(problem));
+        wanted.biosCounts = std::move(bios.consoleCounts);
         for (ExportWantedFile& file : bios.files)
             wanted.extra.push_back(std::move(file));
     }

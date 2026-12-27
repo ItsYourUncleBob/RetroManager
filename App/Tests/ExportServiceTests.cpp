@@ -15,6 +15,7 @@
 #include "Export/ExportFileTimes.h"
 #include "Export/ExportFolderView.h"
 #include "Export/ExportManifest.h"
+#include "Export/ExportPlanReport.h"
 #include "Export/ExportPlanTask.h"
 #include "Export/ExportSnapshotBuilder.h"
 #include "Export/ExportService.h"
@@ -257,6 +258,95 @@ TEST_CASE("a game taken out of the project loses its files and its entry, and no
     CHECK_FALSE(Contains(list, "Quest.sfc"));
     CHECK(Contains(list, "Racer.sfc"));
     CHECK_FALSE(ExportManifest::Load(root)->Find("roms/snes/Quest.sfc") != nullptr);
+}
+
+TEST_CASE("the manifest records the system and game of each file; the plan and the result name them for a removal")
+{
+    TestExportProject t("ExportOwners");
+    MakeBasicProject(t);
+    Destination* dest = t.AddDestination("a");
+    const fs::path root = t.DestinationRoot("a");
+    REQUIRE_FALSE(t.Export(dest).failed);
+    auto manifest = ExportManifest::Load(root);
+    REQUIRE(manifest.has_value());
+    CHECK(manifest->Find("roms/snes/Quest.sfc")->system == "snes");
+    CHECK(manifest->Find("roms/snes/Quest.sfc")->game == "Example Quest");
+    CHECK(manifest->Find("roms/snes/media/images/Quest.png")->game == "Example Quest");
+    CHECK(manifest->Find("roms/ps2/Saga (Disc 2).chd")->game == "Disc Saga");
+    CHECK(manifest->Find("roms/snes/readme.txt")->system == "snes");
+    CHECK(manifest->Find("roms/snes/readme.txt")->game.empty());
+    CHECK(manifest->Find("roms/snes/gamelist.xml")->system == "snes");
+
+    t.Project().Game("snes", "Example Quest")->SetIsIncluded(false);
+    const ExportRunPlan plan = t.Plan(dest, ExportMode::ChangesOnly);
+    const ExportPlanReport report = ExportPlanReport::Build(plan, std::nullopt);
+    CHECK(report.removeCount == 2);
+    REQUIRE(report.rows.size() >= 2);
+    for (std::size_t i = 0; i < 2; ++i)
+    {
+        CHECK(report.rows[i].action == ExportPlanRowAction::Remove);
+        CHECK(report.rows[i].system == "snes");
+        CHECK(report.rows[i].game == "Example Quest");
+    }
+    CHECK(report.ProblemCount() == 0);
+    const ExportRunResult result = ExportService::Execute(plan);
+    REQUIRE(result.removedFiles.size() == 2);
+    CHECK(result.removedFiles[0].game == "Example Quest");
+    CHECK(result.removedFiles[0].system == "snes");
+    CHECK(result.removedFiles[0].path == "roms/snes/Quest.sfc");
+}
+
+TEST_CASE("a manifest from before systems and games were recorded still works: the display falls back to the path, and the next export refreshes the records")
+{
+    TestExportProject t("ExportOldManifest");
+    MakeBasicProject(t);
+    Destination* dest = t.AddDestination("a");
+    const fs::path root = t.DestinationRoot("a");
+    REQUIRE_FALSE(t.Export(dest).failed);
+    // the shape of the older manifest: the fields are not there
+    {
+        auto manifest = ExportManifest::Load(root);
+        REQUIRE(manifest.has_value());
+        ExportManifest old;
+        for (const auto& [path, file] : manifest->Files())
+        {
+            ExportManifestFile copy = file;
+            copy.system.clear();
+            copy.game.clear();
+            old.Set(std::move(copy));
+        }
+        REQUIRE(old.Save(root).has_value());
+        CHECK(old.ToText().find("\"game\"") == std::string::npos);
+    }
+    // nothing changed: the plan is empty (an old manifest is as good as a new one) and the old records are refreshed by the export
+    CHECK(t.Plan(dest, ExportMode::ChangesOnly).IsEmpty());
+    const std::int64_t questTime = TimeOf(root / "roms/snes/Quest.sfc");
+    REQUIRE_FALSE(t.Export(dest, ExportMode::ChangesOnly).failed);
+    CHECK(TimeOf(root / "roms/snes/Quest.sfc") == questTime);
+    auto refreshed = ExportManifest::Load(root);
+    REQUIRE(refreshed.has_value());
+    CHECK(refreshed->Find("roms/snes/Quest.sfc")->game == "Example Quest");
+    CHECK(refreshed->Find("roms/snes/Quest.sfc")->system == "snes");
+    CHECK(refreshed->Find("roms/snes/media/images/Quest.png")->game == "Example Quest");
+
+    // a removal from an old record: the system comes from the path, the game is unknown
+    {
+        ExportManifest old;
+        for (const auto& [path, file] : refreshed->Files())
+        {
+            ExportManifestFile copy = file;
+            copy.system.clear();
+            copy.game.clear();
+            old.Set(std::move(copy));
+        }
+        REQUIRE(old.Save(root).has_value());
+    }
+    t.Project().Game("snes", "Example Quest")->SetIsIncluded(false);
+    const ExportPlanReport report = ExportPlanReport::Build(t.Plan(dest, ExportMode::ChangesOnly), std::nullopt);
+    REQUIRE(report.removeCount == 2);
+    CHECK(report.rows[0].system == "snes");
+    CHECK(report.rows[0].game.empty());
+    CHECK(report.rows[0].path == "roms/snes/Quest.sfc");
 }
 
 TEST_CASE("a ROM that changed in the source is replaced; the old file stays until the new one is complete")

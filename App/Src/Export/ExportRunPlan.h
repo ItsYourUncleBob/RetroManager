@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "Export/ExportAction.h"
+#include "Export/ExportBiosCount.h"
 #include "Export/ExportGameListWork.h"
 #include "Export/ExportManifest.h"
 #include "Export/ExportMode.h"
@@ -33,6 +34,8 @@ struct ExportRunPlan
     std::vector<ExportRunPlanItem> items;
     std::vector<ExportGameListWork> gameLists;
     std::vector<ExportProblem> problems;
+    // Per system with a BIOS list entry: how many of the listed files a source has (for the Output panel).
+    std::vector<ExportBiosCount> biosCounts;
 
     std::size_t added = 0;
     std::size_t replaced = 0;

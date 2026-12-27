@@ -134,11 +134,13 @@ private:
         return order;
     }
 
-    ExportWantedFile MakeFile(std::size_t sourceIndex, const MemFileTree& tree, const std::string& relative, const MemFileNode& node, ExportFileRole role) const
+    ExportWantedFile MakeFile(std::size_t sourceIndex, const MemFileTree& tree, const std::string& relative, const MemFileNode& node, ExportFileRole role, const std::string& game = {}) const
     {
         ExportWantedFile file;
         file.path = ExportPathRules::Join("roms/" + m_system.folderName, relative);
         file.role = role;
+        file.system = m_system.folderName;
+        file.game = game;
         file.sourceIndex = sourceIndex;
         file.origin.sourceName = m_snapshot.sources[sourceIndex].name;
         file.origin.sourceId = m_snapshot.sources[sourceIndex].id.ToString();
@@ -149,25 +151,25 @@ private:
     }
 
     // Adds a file, or all files below a folder; the role is Rom for what is at or below the primary path.
-    void AddArtifact(std::size_t sourceIndex, const MemFileTree& tree, const RomArtifactSet& set, const RomArtifact& artifact)
+    void AddArtifact(std::size_t sourceIndex, const MemFileTree& tree, const RomArtifactSet& set, const RomArtifact& artifact, const std::string& game)
     {
         const MemFileNode* node = tree.Find(SharePath::Join(tree.RootPath(), artifact.path));
         if (node == nullptr)
             return;
-        AddNode(sourceIndex, tree, set, artifact.path, *node);
+        AddNode(sourceIndex, tree, set, artifact.path, *node, game);
     }
 
-    void AddNode(std::size_t sourceIndex, const MemFileTree& tree, const RomArtifactSet& set, const std::string& relative, const MemFileNode& node)
+    void AddNode(std::size_t sourceIndex, const MemFileTree& tree, const RomArtifactSet& set, const std::string& relative, const MemFileNode& node, const std::string& game)
     {
         if (node.entry.kind == FileKind::File)
         {
             const bool isRom = relative == set.primaryPath || relative.starts_with(set.primaryPath + "/");
-            AddWanted(MakeFile(sourceIndex, tree, relative, node, isRom ? ExportFileRole::Rom : ExportFileRole::Artifact));
+            AddWanted(MakeFile(sourceIndex, tree, relative, node, isRom ? ExportFileRole::Rom : ExportFileRole::Artifact, game));
         }
         else if (node.entry.kind == FileKind::Directory && !node.entry.isSymlink)
         {
             for (const auto& child : node.children)
-                AddNode(sourceIndex, tree, set, ExportPathRules::Join(relative, child->entry.name), *child);
+                AddNode(sourceIndex, tree, set, ExportPathRules::Join(relative, child->entry.name), *child, game);
         }
     }
 
@@ -237,7 +239,7 @@ private:
             output.romPath = romPath;
             const MemFileTree* tree = TreeOf(romSource);
             for (const RomArtifact& artifact : set.artifacts)
-                AddArtifact(romSource, *tree, set, artifact);
+                AddArtifact(romSource, *tree, set, artifact, game.values.name);
             for (const std::string& note : set.notes)
                 AddProblem(ExportProblemKind::MissingInSource, {}, note);
         }
@@ -276,7 +278,7 @@ private:
             if (node == nullptr || node->entry.kind != FileKind::File)
                 continue;
             output.media.emplace_back(tag, "./" + relative);
-            AddWanted(MakeFile(sourceIndex, *tree, relative, *node, ExportFileRole::Media));
+            AddWanted(MakeFile(sourceIndex, *tree, relative, *node, ExportFileRole::Media, game.values.name));
             return;
         }
         if (++m_missingMedia <= MaxMediaProblemsPerSystem)

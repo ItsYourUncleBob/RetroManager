@@ -27,6 +27,10 @@ JsonValue ToJson(const ExportManifestFile& file)
     members.emplace_back("size", JsonValue::Number(static_cast<std::int64_t>(file.size)));
     members.emplace_back("time", JsonValue::Number(file.time));
     members.emplace_back("role", JsonValue::String(std::string(ExportFileRoles::Name(file.role))));
+    if (!file.system.empty())
+        members.emplace_back("system", JsonValue::String(file.system));
+    if (!file.game.empty())
+        members.emplace_back("game", JsonValue::String(file.game));
     if (file.origin.generated)
     {
         members.emplace_back("generated", JsonValue::Bool(true));
@@ -80,6 +84,8 @@ std::expected<ExportManifestFile, std::string> FromJson(const JsonValue& value)
     if (!role)
         return std::unexpected(std::format("the record of '{}' has an unknown role", file.path));
     file.role = *role;
+    file.system = StringOr(value, "system");
+    file.game = StringOr(value, "game");
     const JsonValue* generated = value.Find("generated");
     if (generated != nullptr && generated->IsBool() && generated->AsBool())
     {

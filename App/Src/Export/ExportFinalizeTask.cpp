@@ -80,6 +80,7 @@ void ExportFinalizeTask::RemoveFiles()
         m_manifest.Erase(item.path);
         ++m_result.removed;
         m_result.bytesRemoved += item.size;
+        m_result.removedFiles.push_back({item.system, item.game, item.path, item.size});
         m_touchedFolders.insert(ExportPathRules::Parent(item.path));
     }
 }
@@ -143,6 +144,7 @@ void ExportFinalizeTask::WriteGameList(const ExportGameListWork& work)
         ExportManifestFile recorded;
         recorded.path = work.backupPath;
         recorded.role = ExportFileRole::Backup;
+        recorded.system = work.system;
         recorded.origin.generated = true;
         recorded.size = fs::file_size(backup, ec);
         recorded.time = ExportFileTimes::Of(backup).value_or(0);
@@ -172,6 +174,7 @@ void ExportFinalizeTask::WriteGameList(const ExportGameListWork& work)
     ExportManifestFile recorded;
     recorded.path = work.path;
     recorded.role = ExportFileRole::GameList;
+    recorded.system = work.system;
     recorded.origin.generated = true;
     recorded.size = fs::file_size(list, ec);
     recorded.time = ExportFileTimes::Of(list).value_or(0);

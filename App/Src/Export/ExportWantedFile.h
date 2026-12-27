@@ -21,6 +21,11 @@ struct ExportWantedFile
     ExportOrigin origin;
     // The index in ExportSnapshot::sources (the file is read from there at origin.sharePath).
     std::size_t sourceIndex = NoSource;
+    // What the file belongs to, for the plan dialog and the manifest: the system's id (the roms folder name) and the game's name in the
+    // project. Both empty when the file is not tied to a system; the game is empty for a system's own files (text files, the BIOS of a
+    // console). A BIOS file of an arcade set names the set as its game.
+    std::string system;
+    std::string game;
 };
 
 } // namespace RetroManager

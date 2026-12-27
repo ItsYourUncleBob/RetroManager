@@ -53,6 +53,7 @@ public:
         m_plan.sources = m_snapshot.sources;
         m_plan.manifest = m_manifest;
         m_plan.problems = m_wanted.problems;
+        m_plan.biosCounts = m_wanted.biosCounts;
 
         CollectWanted();
         PlanWanted();
@@ -164,6 +165,8 @@ private:
         item.reason = std::move(reason);
         item.origin = wanted.origin;
         item.sourceIndex = wanted.sourceIndex;
+        item.system = wanted.system;
+        item.game = wanted.game;
         return item;
     }
 
@@ -249,6 +252,8 @@ private:
             item.path = path;
             item.role = recorded.role;
             item.size = recorded.size;
+            item.system = recorded.system;
+            item.game = recorded.game;
             const ExportDestinationFile found = m_view.Find(path);
             if (!found.exists)
             {
