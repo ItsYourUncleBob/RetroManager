@@ -14,11 +14,13 @@
 #include "Scraper/Cache/MediaCacheStore.h"
 #include "Scraper/Cache/ScreenScraperCacheStore.h"
 #include "Scraper/LaunchBox/LaunchBoxResolver.h"
+#include "Scraper/Scrape/ScrapeCacheNames.h"
 #include "Scraper/Scrape/ScrapeEngine.h"
 #include "Scraper/Scrape/ScreenScraperCacheFill.h"
 #include "Scraper/ScreenScraper/ScreenScraperClient.h"
 #include "Scraper/ScreenScraper/ScreenScraperClock.h"
 #include "Scraper/ScreenScraper/ScreenScraperThrottle.h"
+#include "Systems/RetroSystemTable.h"
 
 namespace RetroManager
 {
@@ -41,6 +43,7 @@ public:
     // An Error when the project has no scrape cache folder, or it does not exist. `loginStore` may be null (anonymous ScreenScraper).
     // `cancel` may be null. `clock` must outlive the object.
     [[nodiscard]] static std::expected<std::unique_ptr<ScrapeServices>, GenericData::Error> Create(const GenericData::GDDocument& document,
+                                                                                                   const RetroSystemTable& table,
                                                                                                    GenericData::GDHttpClient& http,
                                                                                                    GenericData::GDLoginStore* loginStore,
                                                                                                    ScreenScraperClock& clock,
@@ -53,6 +56,10 @@ public:
     bool ScreenScraperOn() const { return m_client != nullptr; }
     // The account's limits as read (valid only when ScreenScraperOn).
     const ScreenScraperUserInfo& UserInfo() const { return m_userInfo; }
+
+    // The names the cache already holds, read when the services were made (a read-only look, before any run takes the lock). Pass its address to
+    // ScrapeSnapshotBuilder::Build so that a game is stored under the name the cache knows it by. Empty when the cache could not be read.
+    const ScrapeCacheNames& CacheNames() const { return m_cacheNames; }
 
     // The inputs of a scrape and of a cache fill, pointing into this object.
     [[nodiscard]] ScrapeEngineInputs EngineInputs();
@@ -72,6 +79,7 @@ private:
     std::unique_ptr<LaunchBoxResolver> m_launchBox;
     std::unique_ptr<ScreenScraperClient> m_client;
     ScreenScraperThrottle m_throttle;
+    ScrapeCacheNames m_cacheNames;
     ScreenScraperUserInfo m_userInfo;
 };
 

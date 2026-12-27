@@ -17,7 +17,7 @@ namespace RetroManager
 
 using GenericData::Error;
 
-std::expected<std::unique_ptr<ScrapeServices>, Error> ScrapeServices::Create(const GenericData::GDDocument& document, GenericData::GDHttpClient& http,
+std::expected<std::unique_ptr<ScrapeServices>, Error> ScrapeServices::Create(const GenericData::GDDocument& document, const RetroSystemTable& table, GenericData::GDHttpClient& http,
                                                                             GenericData::GDLoginStore* loginStore, ScreenScraperClock& clock,
                                                                             const std::atomic<bool>* cancel, Options options)
 {
@@ -39,6 +39,18 @@ std::expected<std::unique_ptr<ScrapeServices>, Error> ScrapeServices::Create(con
     services->m_cacheRoot = root;
     services->m_mediaCache = std::make_unique<MediaCacheStore>(root);
     services->m_screenScraperCache = std::make_unique<ScreenScraperCacheStore>(root);
+
+    // The names the cache holds (separate stores, read only; the run loads its own under the lock).
+    {
+        MediaCacheStore media(root);
+        if (const auto mediaLoaded = media.Load(); !mediaLoaded)
+            services->m_notes.push_back("The existing cache names are not used: " + std::string(mediaLoaded.error().Message()));
+        else
+        {
+            ScreenScraperCacheStore shards(root);
+            services->m_cacheNames = ScrapeCacheNames::Build(table, media, shards);
+        }
+    }
 
     // The project's region priority (for LaunchBox's own ranking).
     std::vector<RegionEnum> regions;

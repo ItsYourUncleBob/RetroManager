@@ -27,6 +27,22 @@ Jobs, commands and dialogs (step 7) are built on the classes below; they add no 
 3. **Apply** (`ScrapeResultApplier::Apply`, main thread): one `GDTransaction`, so one undo step.
 4. **Report** (`ScrapeReport::Text`, `ScrapeReport::Write`).
 
+## CacheName
+
+A game's `CacheName` is chosen once, at its first scrape, and never changes after. The snapshot builder gets a read-only `ScrapeCacheNames`
+(`ScrapeServices::CacheNames()`, built from the media cache and the ScreenScraper shards when the services are made) and applies
+`ScrapeCacheNames::Choose`:
+
+1. The name the cache holds exactly as the game is called now (media records of the platform, or an entry of the system's shard).
+2. Else a cache name of the same system that is the same title once bracketed groups are removed and case, accents and punctuation are ignored
+   (`TitleText::RemoveBrackets` and `TitleText::NormalizeName`). One match: that name. Several: the one equal, ignoring case, to the game's name
+   without brackets; then the one with the most media records; then the first alphabetically.
+3. Else the game's own name.
+
+An empty key never matches. Arcade systems only match exactly (the old cache holds MAME descriptions such as "1942 (Revision B)", where the
+brackets are part of the title). Two project games (regional variants of one title) may share a `CacheName`: they share records and the folder,
+as in the old tool, and the applier makes one `ScraperGame` for each. Without a `ScrapeCacheNames` (tests) rule 3 applies.
+
 ## The engine
 
 Per slot the chain is walked lazily: level 0 first, a fallback only when the level before gave nothing.
@@ -107,5 +123,8 @@ classify and the exhaustive mode.
 * LaunchBox peeks and downloads share the one-download gate.
 
 ## Measurements
+
+Trial project in memory, working copy of the cache, typical configuration, no network: of 196 included snes games 178 map to a name the cache
+holds (150 of them only through rule 2), of 50 nes games 47; 475 slots of 225 games were answered by the cache in 1.9 s with no request.
 
 See the task document (`Docs/Tasks/2026-12-27-scraper-core-and-cache.md`) for the figures of the real-data check.

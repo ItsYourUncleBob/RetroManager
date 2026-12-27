@@ -21,6 +21,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <map>
 #include <mutex>
 #include <set>
@@ -54,6 +55,7 @@
 #include "Scraper/Scrape/ScrapeReport.h"
 #include "Scraper/Scrape/ScrapeResultApplier.h"
 #include "Scraper/Scrape/ScrapeServices.h"
+#include "Scraper/Scrape/ScreenScraperCacheFill.h"
 #include "Scraper/Scrape/ScrapeSnapshotBuilder.h"
 #include "Scraper/ScreenScraper/ScreenScraperSystemClock.h"
 #include "Scraper/Cache/MediaCacheStore.h"
@@ -285,6 +287,9 @@ TEST_CASE("A real project scrapes against a working copy of the cache: the cache
     // something to show); the network run prefers games it does not know (so that it has something to fetch). RETRO_REAL_SCRAPE_PICK=cached|uncached.
     MediaCacheStore knownCache(cacheRoot);
     REQUIRE(knownCache.Load().has_value());
+    ScreenScraperCacheStore shardStore(cacheRoot);
+    const ScrapeCacheNames cacheNames = ScrapeCacheNames::Build(*table, knownCache, shardStore);
+    std::printf("RETRO_REAL_SCRAPE: the cache holds %zu names\n", cacheNames.NameCount());
     std::string pick = Env("RETRO_REAL_SCRAPE_PICK");
     if (pick.empty())
         pick = network ? "uncached" : "cached";
@@ -294,6 +299,8 @@ TEST_CASE("A real project scrapes against a working copy of the cache: the cache
         bool known;
     };
     std::vector<Candidate> candidates;
+    std::map<std::string, std::size_t> mappedToCache;
+    std::map<std::string, std::size_t> renamedByRule;
     std::size_t excluded = 0;
     for (const auto& child : systems->Children())
     {
@@ -316,16 +323,22 @@ TEST_CASE("A real project scrapes against a working copy of the cache: the cache
                 continue;
             }
             bool known = false;
-            for (const MediaRecord* record : knownCache.RecordsForGame(info->cacheId, game->Name()))
+            const std::string mapped = cacheNames.Choose(info->id, game->Name(), info->isArcade);
+            for (const MediaRecord* record : knownCache.RecordsForGame(info->cacheId, mapped))
                 if (!record->storageLocation.text.empty())
                     known = true;
+            if (cacheNames.Has(info->id, mapped))
+                ++mappedToCache[system->Name()];
+            if (mapped != game->Name())
+                ++renamedByRule[system->Name()];
             candidates.push_back({game, known});
             ++systemIncluded;
             if (known)
                 ++systemKnown;
         }
         if (chosen && systemIncluded > 0)
-            std::printf("  system %-14s %5zu included games, %5zu known to the cache\n", std::string(system->Name()).c_str(), systemIncluded, systemKnown);
+            std::printf("  system %-14s %5zu included games: %5zu map to a name the cache holds (%zu of them by the tag rule), %5zu of those have image files\n",
+                        std::string(system->Name()).c_str(), systemIncluded, mappedToCache[system->Name()], renamedByRule[system->Name()], systemKnown);
     }
     std::stable_sort(candidates.begin(), candidates.end(), [&](const Candidate& a, const Candidate& b) { return (pick == "cached") ? (a.known && !b.known) : (!a.known && b.known); });
     std::size_t included = 0;
@@ -387,13 +400,15 @@ TEST_CASE("A real project scrapes against a working copy of the cache: the cache
 
     ScrapeScopeRequest request;
     request.scope = ScrapeScope::Project;
-    auto built = ScrapeSnapshotBuilder::Build(document, request, *table);
+    auto built = ScrapeSnapshotBuilder::Build(document, request, *table, ScrapeSnapshotBuilder::Purpose::Scrape, &cacheNames);
     REQUIRE_MESSAGE(built.has_value(), (built ? "" : built.error().ToString()));
     if (!network)
     {
         // The cache run shows what the cache answers by itself: slots whose game has no cached image of the slot's first type, and system
         // images the cache lacks, are taken out (they would need the network, which is what the network run is for).
         std::size_t removed = 0;
+        std::map<std::string, std::size_t> haveByType;
+        std::map<std::string, std::size_t> missingByType;
         for (ScrapeSystemWork& system : built->systems)
         {
             const RetroSystemInfo* info = table->Find(system.systemId);
@@ -402,6 +417,8 @@ TEST_CASE("A real project scrapes against a working copy of the cache: the cache
                 std::erase_if(game.slots, [&](const ScrapeSlot& slot) {
                     const bool has = info != nullptr && !slot.chain.empty() && slot.chain[0].kind == ScrapeCandidate::Kind::GameMedia &&
                                      knownCache.CountForGameAndType(info->cacheId, game.cacheName, static_cast<std::int32_t>(slot.chain[0].gameType)) > 0;
+                    if (!slot.chain.empty())
+                        ++(has ? haveByType : missingByType)[slot.slotName];
                     if (!has)
                         ++removed;
                     return !has;
@@ -411,6 +428,10 @@ TEST_CASE("A real project scrapes against a working copy of the cache: the cache
             removed += system.systemSlots.size();
             system.systemSlots.clear();
         }
+        for (const auto& [name, count] : haveByType)
+            std::printf("  slot %-24s in the cache %5zu\n", name.c_str(), count);
+        for (const auto& [name, count] : missingByType)
+            std::printf("  slot %-24s missing      %5zu\n", name.c_str(), count);
         std::printf("RETRO_REAL_SCRAPE: cache run: %zu slots that would need the network are taken out\n", removed);
     }
     const auto snapshot = std::expected<ScrapeSnapshot, Error>(std::move(*built));
@@ -434,13 +455,18 @@ TEST_CASE("A real project scrapes against a working copy of the cache: the cache
 
     ScreenScraperSystemClock clock;
     std::atomic<bool> cancel{false};
+    std::size_t recordsBefore = knownCache.Records().size();
+    std::size_t peekedBefore = 0;
+    for (const auto& [id, record] : knownCache.Records())
+        if (record.storageLocation.text.empty() && !record.isSystemMedia)
+            ++peekedBefore;
     ScrapeRunResult first;
     bool ran = false;
     {
         GDWinHttpClient real;
         GDWindowsLoginStore logins;
         CountingHttp http(network ? static_cast<GDHttpClient*>(&real) : nullptr, network ? maxRequests : 0);
-        auto services = ScrapeServices::Create(document, http, network ? &logins : nullptr, clock, &cancel);
+        auto services = ScrapeServices::Create(document, *table, http, network ? &logins : nullptr, clock, &cancel);
         REQUIRE_MESSAGE(services.has_value(), (services ? "" : services.error().ToString()));
         for (const std::string& note : (*services)->Notes())
             std::printf("RETRO_REAL_SCRAPE services note: %s\n", note.substr(0, 160).c_str());
@@ -457,6 +483,39 @@ TEST_CASE("A real project scrapes against a working copy of the cache: the cache
         CHECK_FALSE(first.cancelled);
     }
     REQUIRE(ran);
+
+    // New records, real and peeked-only, and the ranking of the first dimension searches (sizes only).
+    if (network)
+    {
+        MediaCacheStore after(cacheRoot);
+        REQUIRE(after.Load().has_value());
+        std::size_t peekedAfter = 0;
+        for (const auto& [id, record] : after.Records())
+            if (record.storageLocation.text.empty() && !record.isSystemMedia)
+                ++peekedAfter;
+        std::printf("RETRO_REAL_SCRAPE records: %zu -> %zu; peeked-only %zu -> %zu; real %zu -> %zu\n", recordsBefore, after.Records().size(), peekedBefore, peekedAfter,
+                    recordsBefore - peekedBefore - 171, after.Records().size() - peekedAfter - 171);
+        std::map<UniqueId, const ScrapeSlot*> slotsById;
+        for (const ScrapeSystemWork& system : snapshot->systems)
+            for (const ScrapeGameWork& game : system.games)
+                for (const ScrapeSlot& slot : game.slots)
+                    slotsById[slot.slotId] = &slot;
+        int shown = 0;
+        for (const ScrapeSlotResult& result : first.slots)
+        {
+            const auto found = slotsById.find(result.slotId);
+            if (found == slotsById.end() || !result.hasRecord || !found->second->chain[0].HasDimensionSearch() || result.isSystemSlot || shown >= 3)
+                continue;
+            const ScrapeCandidate& wish = found->second->chain[0];
+            std::printf("  ranking %d: wish %dx%d (tolerance %.2f, mode %d); winner %dx%d level %d, source %d; candidates known for the game and type:", shown + 1, wish.preferredWidth,
+                        wish.preferredHeight, wish.dimensionTolerance, static_cast<int>(wish.dimensionMatch), result.record.imageWidth, result.record.imageHeight, result.level,
+                        result.record.source);
+            for (const MediaRecord* record : after.RecordsForGameAndType(result.record.platform, result.cacheName, result.record.mediaType))
+                std::printf(" %dx%d%s", record->imageWidth, record->imageHeight, record->storageLocation.text.empty() ? "(peeked)" : "");
+            std::printf("\n");
+            ++shown;
+        }
+    }
 
     // Apply in memory, as one undo step, then undo it again.
     {
@@ -475,12 +534,12 @@ TEST_CASE("A real project scrapes against a working copy of the cache: the cache
     // cache stay open by design.)
     if (network)
     {
-        const auto again = ScrapeSnapshotBuilder::Build(document, request, *table);
+        const auto again = ScrapeSnapshotBuilder::Build(document, request, *table, ScrapeSnapshotBuilder::Purpose::Scrape, &cacheNames);
         REQUIRE(again.has_value());
         GDWinHttpClient real;
         GDWindowsLoginStore logins;
         CountingHttp http(&real, maxRequests);
-        auto services = ScrapeServices::Create(document, http, &logins, clock, &cancel);
+        auto services = ScrapeServices::Create(document, *table, http, &logins, clock, &cancel);
         REQUIRE(services.has_value());
         http.Reset();
         ScrapeEngine engine((*services)->EngineInputs());
@@ -494,4 +553,197 @@ TEST_CASE("A real project scrapes against a working copy of the cache: the cache
     // The report text for the first run (no names).
     const std::string text = ScrapeReport::Text(first, "Trial", "now");
     std::printf("RETRO_REAL_SCRAPE report: %zu bytes of text\n", text.size());
+}
+
+namespace
+{
+
+class CancelAfterSink : public ScreenScraperCacheFillSink
+{
+public:
+    CancelAfterSink(std::atomic<bool>* cancel, std::size_t after) : m_cancel(cancel), m_after(after) {}
+    void OnFillProgress(const ScreenScraperCacheFillCounts& counts) override
+    {
+        if (m_cancel != nullptr && counts.done >= m_after)
+            m_cancel->store(true);
+    }
+
+private:
+    std::atomic<bool>* m_cancel;
+    std::size_t m_after;
+};
+
+void PrintFill(const char* label, const ScreenScraperCacheFillResult& result, const CountingHttp& http)
+{
+    const ScreenScraperCacheFillCounts& c = result.counts;
+    std::printf("RETRO_REAL_FILL %s: in scope %zu, already known %zu, to fetch %zu, done %zu: found %zu, not found %zu, failed %zu; requests (counted by the run) %zu, attempted by the client %zu; "
+                "daily remaining %lld; %.2f s; cancelled %d, stopped early %d %s\n",
+                label, c.gamesInScope, c.alreadyKnown, c.toFetch, c.done, c.found, c.notFound, c.failed, c.requests, http.Attempts(), c.dailyRemaining, result.seconds,
+                result.cancelled ? 1 : 0, result.stoppedEarly ? 1 : 0, result.stopReason.substr(0, 80).c_str());
+    for (const std::string& note : result.notes)
+        std::printf("  note: %s\n", note.substr(0, 160).c_str());
+}
+
+} // namespace
+
+TEST_CASE("A real cache fill asks ScreenScraper about a few games, resumes after a cancel and then asks nothing (only with RETRO_REAL_PROJECT, RETRO_REAL_SCRAPE_CACHE and RETRO_REAL_FILL=1)")
+{
+    const std::string folder = Env("RETRO_REAL_PROJECT");
+    const std::string cacheText = Env("RETRO_REAL_SCRAPE_CACHE");
+    if (folder.empty() || cacheText.empty() || Env("RETRO_REAL_FILL") != "1")
+        return;
+    const fs::path cacheRoot = fs::path(cacheText);
+    REQUIRE(fs::is_directory(cacheRoot));
+    std::size_t maxGames = 15;
+    if (!Env("RETRO_REAL_FILL_MAX_GAMES").empty())
+        maxGames = static_cast<std::size_t>(std::atoi(Env("RETRO_REAL_FILL_MAX_GAMES").c_str()));
+    std::size_t maxRequests = 20;
+    if (!Env("RETRO_REAL_FILL_MAX_REQUESTS").empty())
+        maxRequests = static_cast<std::size_t>(std::atoi(Env("RETRO_REAL_FILL_MAX_REQUESTS").c_str()));
+    std::size_t cancelAfter = 5;
+    std::vector<std::string> systemIds = Split(Env("RETRO_REAL_SCRAPE_SYSTEMS"));
+    if (systemIds.empty())
+        systemIds = {"snes", "nes"};
+
+    const fs::path assets = RETRO_ASSETS_DIR;
+    std::expected<RetroSystemTable, Error> table = RetroSystemTable::Load(assets / "Data" / "Systems.json");
+    REQUIRE(table.has_value());
+    GDDocument document("RealProject");
+    GDLoader loader(GDDescription::Instance());
+    REQUIRE(loader.LoadProject(document, fs::path(folder)).has_value());
+    auto* project = dynamic_cast<RetroProject*>(document.Root());
+    REQUIRE(project != nullptr);
+    project->SetScrapeCacheRoot(cacheRoot.generic_string());
+    GamesData* games = FindChild<GamesData>(*project);
+    REQUIRE(games != nullptr);
+    RetroSystems* systems = FindChild<RetroSystems>(*games);
+    REQUIRE(systems != nullptr);
+
+    // The first games, of the chosen systems, that have no shard entry under the name the cache would give them.
+    MediaCacheStore media(cacheRoot);
+    REQUIRE(media.Load().has_value());
+    ScreenScraperCacheStore shards(cacheRoot);
+    const ScrapeCacheNames names = ScrapeCacheNames::Build(*table, media, shards);
+    std::size_t picked = 0;
+    std::size_t withoutEntry = 0;
+    std::size_t withEntry = 0;
+    for (const auto& child : systems->Children())
+    {
+        auto* system = dynamic_cast<RetroSystem*>(child.get());
+        if (system == nullptr)
+            continue;
+        const bool chosen = std::find(systemIds.begin(), systemIds.end(), std::string(system->Name())) != systemIds.end();
+        const RetroSystemInfo* info = table->Find(std::string(system->Name()));
+        for (const auto& gameChild : system->Children())
+        {
+            auto* game = dynamic_cast<RetroGame*>(gameChild.get());
+            if (game == nullptr || !game->IsIncluded())
+                continue;
+            bool wanted = false;
+            if (chosen && info != nullptr)
+            {
+                const auto shard = shards.Shard(info->id);
+                const std::string cacheName = names.Choose(info->id, game->Name(), info->isArcade);
+                const bool has = shard && (*shard)->Find(cacheName) != nullptr;
+                (has ? withEntry : withoutEntry) += 1;
+                if (!has && picked < maxGames)
+                {
+                    wanted = true;
+                    ++picked;
+                }
+            }
+            if (!wanted)
+                game->SetIsIncluded(false);
+        }
+    }
+    std::printf("RETRO_REAL_FILL: %zu included games of the chosen systems have a shard entry under their mapped name, %zu have none; %zu picked\n", withEntry, withoutEntry, picked);
+    REQUIRE(picked > 0);
+
+    ScrapeScopeRequest request;
+    request.scope = ScrapeScope::Project;
+    const auto snapshot = ScrapeSnapshotBuilder::Build(document, request, *table, ScrapeSnapshotBuilder::Purpose::CacheFill, &names);
+    REQUIRE(snapshot.has_value());
+
+    const fs::path rawFolder = cacheRoot / "ScreenScraperCache" / "Raw";
+    std::set<fs::path> rawBefore;
+    if (fs::exists(rawFolder))
+        for (const auto& entry : fs::recursive_directory_iterator(rawFolder))
+            if (entry.is_regular_file())
+                rawBefore.insert(entry.path());
+
+    GDWinHttpClient real;
+    GDWindowsLoginStore logins;
+    CountingHttp http(&real, maxRequests);
+    ScreenScraperSystemClock clock;
+    std::atomic<bool> noCancel{false};
+    auto services = ScrapeServices::Create(document, *table, http, &logins, clock, &noCancel);
+    REQUIRE_MESSAGE(services.has_value(), (services ? "" : services.error().ToString()));
+    REQUIRE((*services)->ScreenScraperOn());
+    std::printf("RETRO_REAL_FILL: account allows %d threads at once\n", (*services)->UserInfo().maxThreads);
+
+    // Run 1: cancelled after a few results.
+    {
+        std::atomic<bool> cancel{false};
+        CancelAfterSink sink(&cancel, cancelAfter);
+        http.Reset();
+        ScreenScraperCacheFill fill((*services)->CacheFillInputs());
+        const auto result = fill.Run(*snapshot, cancel, &sink);
+        REQUIRE_MESSAGE(result.has_value(), (result ? "" : result.error().ToString()));
+        PrintFill("run 1 (cancelled after ~5)", *result, http);
+        CHECK(result->cancelled);
+        // The shards on disk load and hold what was answered.
+        ScreenScraperCacheStore reloaded(cacheRoot);
+        std::size_t entries = 0;
+        for (const RetroSystemInfo& info : table->Systems())
+        {
+            auto shard = reloaded.Shard(info.id);
+            REQUIRE(shard.has_value());
+            CHECK((*shard)->LoadError() == nullptr);
+        }
+        for (const std::string& id : systemIds)
+            entries += (*reloaded.Shard(id))->Size();
+        std::printf("RETRO_REAL_FILL: after the cancel the shards of the chosen systems load, %zu entries\n", entries);
+    }
+    // Run 2: resumes with the rest.
+    {
+        http.Reset();
+        ScreenScraperCacheFill fill((*services)->CacheFillInputs());
+        const auto result = fill.Run(*snapshot, noCancel, nullptr);
+        REQUIRE_MESSAGE(result.has_value(), (result ? "" : result.error().ToString()));
+        PrintFill("run 2 (resumed)", *result, http);
+        CHECK_FALSE(result->cancelled);
+    }
+    // Run 3: nothing left.
+    {
+        http.Reset();
+        ScreenScraperCacheFill fill((*services)->CacheFillInputs());
+        const auto result = fill.Run(*snapshot, noCancel, nullptr);
+        REQUIRE_MESSAGE(result.has_value(), (result ? "" : result.error().ToString()));
+        PrintFill("run 3 (again)", *result, http);
+        CHECK(result->counts.toFetch == 0);
+        CHECK(http.Attempts() == 0);
+    }
+
+    // The raw answers that were saved: sizes, and that the dropped lists are not in them.
+    std::size_t files = 0;
+    std::uint64_t total = 0;
+    std::uint64_t biggest = 0;
+    std::size_t withDropped = 0;
+    if (fs::exists(rawFolder))
+        for (const auto& entry : fs::recursive_directory_iterator(rawFolder))
+        {
+            if (!entry.is_regular_file() || rawBefore.contains(entry.path()))
+                continue;
+            ++files;
+            const std::uint64_t size = entry.file_size();
+            total += size;
+            biggest = std::max(biggest, size);
+            std::ifstream in(entry.path(), std::ios::binary);
+            const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            if (text.find("\"hacks\"") != std::string::npos || text.find("\"roms\"") != std::string::npos)
+                ++withDropped;
+        }
+    std::printf("RETRO_REAL_FILL raw files saved: %zu, %llu bytes in all, biggest %llu bytes, %zu still hold hacks or roms\n", files, static_cast<unsigned long long>(total),
+                static_cast<unsigned long long>(biggest), withDropped);
+    CHECK(withDropped == 0);
 }

@@ -4,6 +4,7 @@
 
 #include "Error.h"
 #include "GDDocument.h"
+#include "Scraper/Scrape/ScrapeCacheNames.h"
 #include "Scraper/Scrape/ScrapeSnapshot.h"
 #include "Systems/RetroSystemTable.h"
 
@@ -17,6 +18,9 @@ namespace RetroManager
 // all), and the MixGameMediaSources of the mixes those configurations publish (the layer's own embedded source, else the one it refers to;
 // every MixImageFallback level counts). System images: the ScraperSystemMediaConfigs of the configurations and the MixSystemMediaSources
 // of their mixes, one per media type.
+//
+// `cacheNames` (optional) is what the cache already holds: a game without a CacheName gets the name the cache knows it by (ScrapeCacheNames::Choose);
+// without it the game's own name is used.
 //
 // A slot is left out when its own ScraperGameMedia (ConfigRef = the slot) has a file on disk, or is Locked (never touched). A node whose
 // file is gone does not count: the slot is in the snapshot with that node as `staleNodeId`. A node that refers to a file outside the cache
@@ -38,7 +42,8 @@ public:
     // An Error when the project has no scraper or games container, or a game or system of the request is not in the project.
     [[nodiscard]] static std::expected<ScrapeSnapshot, GenericData::Error> Build(const GenericData::GDDocument& document,
                                                                                  const ScrapeScopeRequest& request, const RetroSystemTable& table,
-                                                                                 Purpose purpose = Purpose::Scrape);
+                                                                                 Purpose purpose = Purpose::Scrape,
+                                                                                 const ScrapeCacheNames* cacheNames = nullptr);
 };
 
 } // namespace RetroManager

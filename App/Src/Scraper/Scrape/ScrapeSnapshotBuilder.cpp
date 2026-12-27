@@ -200,7 +200,7 @@ bool FileExists(const std::filesystem::path& file)
 } // namespace
 
 std::expected<ScrapeSnapshot, Error> ScrapeSnapshotBuilder::Build(const GenericData::GDDocument& document, const ScrapeScopeRequest& request,
-                                                                   const RetroSystemTable& table, Purpose purpose)
+                                                                   const RetroSystemTable& table, Purpose purpose, const ScrapeCacheNames* cacheNames)
 {
     const GDItem* root = document.Root();
     const auto* project = dynamic_cast<const RetroProject*>(root);
@@ -399,7 +399,12 @@ std::expected<ScrapeSnapshot, Error> ScrapeSnapshotBuilder::Build(const GenericD
             ScrapeGameWork gameWork;
             gameWork.gameId = game->Id();
             gameWork.name = game->Name();
-            gameWork.cacheName = scrapedGame != nullptr && !scrapedGame->CacheName().empty() ? scrapedGame->CacheName() : game->Name();
+            if (scrapedGame != nullptr && !scrapedGame->CacheName().empty())
+                gameWork.cacheName = scrapedGame->CacheName();
+            else if (cacheNames != nullptr)
+                gameWork.cacheName = cacheNames->Choose(tableId, game->Name(), work.isArcade);
+            else
+                gameWork.cacheName = game->Name();
             gameWork.cacheNameIsNew = scrapedGame == nullptr || scrapedGame->CacheName().empty();
             gameWork.romPath = game->RomPath();
             gameWork.romFileName = FileNameOf(game->RomPath());
