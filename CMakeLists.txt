@@ -69,13 +69,13 @@ file(GLOB_RECURSE RetroCoreSources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Export/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Bios/*.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Bios/*.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Scraper/Cache/*.h"
-    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Scraper/Cache/*.cpp")
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Scraper/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Scraper/*.cpp")
 # The program's own file is not part of the library.
 list(FILTER RetroCoreSources EXCLUDE REGEX "/App/Src/ImageTool/Main[.]cpp$")
 add_library(RetroManagerCore STATIC ${RetroCoreSources})
 target_include_directories(RetroManagerCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/App/Src)
-target_link_libraries(RetroManagerCore PUBLIC GDSerialization GDFormats PRIVATE GDWarnings)
+target_link_libraries(RetroManagerCore PUBLIC GDSerialization GDFormats GDNet PRIVATE GDWarnings)
 
 # RetroImageTool: a console program that reads a disk image in place (App/Src/ImageTool, Docs/Design/ImageTool.md). No UI, no SDL. Built
 # with the static runtime by the preset Win64-Release-Static (Tools\Build.ps1 -Preset Win64-Release-Static -Target RetroImageTool).

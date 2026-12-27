@@ -61,7 +61,7 @@ for included games (D24). After this stage the scraped tree of a project is fill
 - [x] Developer credentials file in place and ignored
 - [x] 1 Library HTTP additions and login store
 - [x] 2 Cache format, stores, `CacheDump`, byte-for-byte check on the real cache (2026-12-27; `Docs/Design/ScrapeCache.md`)
-- [ ] 3 ScreenScraper client, tables, credentials, throttle
+- [x] 3 ScreenScraper client, tables, credentials, throttle (design: `Docs/Design/ScreenScraper.md`)
 - [ ] 4 LaunchBox download, unpack, image index
 - [ ] 5 Scrape job
 - [ ] 6 Cache-fill job
@@ -86,3 +86,9 @@ for included games (D24). After this stage the scraped tree of a project is fill
   `QHash`); an older shard version is dropped as the old tool does, every other unreadable file is an Error and is never overwritten.
 - Step 2, left for later steps: the LaunchBox index (`lbindex.dat`), `ScreenScraperCache/Raw/`, the `CacheMigration` of the old `.gdeprj`
   (not ported, not needed), and the test with the old RetroScraper opening a cache RetroManager changed (user, on a copy).
+- Step 3 (done on branch `stage6-screenscraper`): the client, parser, tables, throttle, account, raw store and developer-credential
+  decoding are in `App/Src/Scraper/ScreenScraper`, with offline tests. A real check (a handful of requests) confirmed the account limits are
+  read from `ssuserInfos`, three well-known games are found by file name and system alone, a media file downloads as a PNG, and a saved raw
+  answer holds none of the credentials. The account allows 6 threads, a per-minute limit far above what a run reaches, and 100,000
+  requests a day. A raw answer can be large (about 600 KB for a popular game, mostly ROM-hack and ROM lists).
+- All 39 ScreenScraper ids of the old platform table equal `ScreenScraperId` in `Systems.json`; the table has 28 more systems.
