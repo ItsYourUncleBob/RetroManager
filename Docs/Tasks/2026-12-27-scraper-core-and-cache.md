@@ -66,14 +66,19 @@ for included games (D24). After this stage the scraped tree of a project is fill
 - [x] 5 Scrape job (2026-12-27; engine, snapshot, applier, report; `Docs/Design/Scraping.md`)
 - [x] 6 Cache-fill job (2026-12-27; `ScreenScraperCacheFill`)
 - [x] 7 UI (2026-12-27; `RetroScrapeCommands`, `RetroScreenScraperAccountDialog`, jobs under the progress dialog; UI part of `Docs/Design/Scraping.md`; library: `GDETextField` password mode. Apply runs synchronously on the main thread; `ScrapeScopeRequest::romFolder` is left empty from the UI)
-- [ ] 8 Real trial and measurements
-- [ ] 9 Documents
+- [x] 8 Real trial and measurements (2026-12-27; figures in `Docs/Design/Scraping.md`, "Measurements". Through the core path with the real
+      services; the UI commands have only run against fake services, the user's trial is the first real run through the UI)
+- [x] 9 Documents (design documents, README; `CLAUDE.md` wording proposed to the user, not edited)
 - [ ] Exit: with the cache copy, a project's systems scrape with no downloads for media already cached; new media
       downloads into the cache; the scraped tree and scrape report show the result; `CacheDump` shows the new
       records
 
 ## Notes / Open questions
 
+- Waiting for the user's trial before the stage is closed and pushed. Known gaps: cancelling a cache fill drops the answers still in flight
+  (they are asked again on the next run); the UI does not pass a ROM folder, so ROM sizes are not sent to ScreenScraper; applying a very large
+  result runs on the main thread; the arcade name rule (exact names only) has not met real arcade data; the trial project's own configuration
+  asks only for box fronts, which the old cache hardly holds (open question to the user: hand-set, or should it mirror the old slots).
 - The user still opens a rewritten cache copy with the old RetroScraper to confirm it reads it (plan, step 2).
 - Step 4: one pass over `Metadata.xml` builds the stage 4 name index and the image index (`LaunchBoxIndexBuilder::Build` takes an extra sink);
   the scraper keeps the old tool's name rules (not the filter's) and its index equals the old `lbindex.dat` of the same data record for record.

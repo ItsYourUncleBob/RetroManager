@@ -169,7 +169,15 @@ classify and the exhaustive mode.
 
 ## Measurements
 
-Trial project in memory, working copy of the cache, typical configuration, no network: of 196 included snes games 178 map to a name the cache
-holds (150 of them only through rule 2), of 50 nes games 47; 475 slots of 225 games were answered by the cache in 1.9 s with no request.
+Trial project in memory (246 included snes and nes games), working copy of the cache as the old tool left it, 2026-12-27:
+
+* Typical configuration (logo, screenshot, box front), no network: 224 of the 246 games map to a name the cache holds, nearly all of them only
+  through rule 2. 448 logo and screenshot slots of those 224 games were answered by the cache with no request; the whole test, loading the
+  project and the cache included, took 1.6 s. The cache holds no box front for these games.
+* The project's own configuration (box front with a dimension search, a mix logo), network on, 20 games the cache does not know: 42 slots, 33
+  downloaded, 9 copied from files already in the cache, none failed; 72 new records, 41 of them peeked-only; 20 ScreenScraper ids learned. The
+  same scope again had nothing left to do. `CacheDump verify` found every file identical afterwards.
+
+The account dialog's label adds that the stored login is the entry the old RetroScraper uses, so Save and Remove change it for both programs.
 
 See the task document (`Docs/Tasks/2026-12-27-scraper-core-and-cache.md`) for the figures of the real-data check.

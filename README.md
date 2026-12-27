@@ -7,7 +7,8 @@ compose their media, and export the result in place to a local folder or to a de
 The project is in development. What exists today: the project data model, importing games from folders and
 Batocera disk images, an image browser, offline identification of games from DAT files, and curation (filtering by
 top-games lists, bulk commands, a games table), and exporting to a folder (ROMs, game lists, the sources' media, BIOS
-files). Scraping and media composition are the stages that follow.
+files), and scraping images from ScreenScraper and LaunchBox into a shared cache. Curating the scraped media and
+composing it are the stages that follow.
 The plan is in `Docs/PlanningDocs/RetroManagerPlan.md`.
 
 ## Requirements
@@ -119,6 +120,20 @@ Batocera source `UseForBios`; the list of console BIOS files is read from its `b
 `MameListXmlPath` of the Games Config to the output of `mame -listxml` of the device's MAME, or they are exported
 without their parent, BIOS and device sets (a warning says so). Nothing of that data is part of this repository.
 
+**Scraping** (`Docs/Design/Scraping.md`, `ScrapeCache.md`, `ScreenScraper.md`, `LaunchBox.md`). Set `ScrapeCacheRoot` of
+the project to an existing folder: the cache of downloaded images, in the format of the earlier RetroScraper tool, so
+an existing cache can be used as it is. The slots to fill (media type, sources, wished size) are in the project's
+scraper configuration. `Collection > Scrape` (or the context menu of the systems, a system or a game): **Scrape
+Project**, **Scrape System**, **Scrape Game** and **Scrape System Images** fill the slots, from the cache first and
+then from the services, and add the result to the scraped tree as one undo step; a summary goes to the Output panel
+and the full report to `ScrapeReport.txt` beside the project file. **Download LaunchBox Data** fetches LaunchBox's
+metadata file into the cache (about 100 MB; needed once, and again when you want newer data). **Fill ScreenScraper
+Cache** asks ScreenScraper about the included games it has no answer for yet. **ScreenScraper Account...** tests and
+stores your ScreenScraper login in Windows Credential Manager and shows the account's limits. ScreenScraper also
+needs developer credentials, which are not part of this repository: see
+`App/Src/Scraper/ScreenScraper/ScreenScraperDevCredentials.local.h.example`; without them only LaunchBox is used.
+`CacheDump` is a console program that lists and checks a cache (`CacheDump <cache folder> summary`).
+
 A small made-up project for trying things out is in `App/Tests/Data/SmallProject` (`Small.rmproj`). The tests compare
 that folder byte for byte, and saving writes into the folder that is open, so never save into it: copy it somewhere
 else first. A project that names real images or ROM folders belongs outside the repository, or in `LocalTestData/`,
@@ -135,6 +150,7 @@ which git ignores.
 | `App/Src/ImageTool` | RetroImageTool: the command line program for disk images |
 | `App/Src/Identify`, `App/Src/GameNames`, `App/Src/Curation` | DAT identification, title matching, list filter and bulk commands |
 | `App/Src/Export`, `App/Src/Bios` | Export plan, copy, manifest, game list merge; BIOS lists and arcade dependencies |
+| `App/Src/Scraper` | Scrape cache, ScreenScraper client, LaunchBox index, the scrape engine; `App/Src/CacheDump` is its console program |
 | `App/Src/Views`, `App/Src/RetroManager` | User interface and the program |
 | `App/Assets` | Icons and data files the application needs |
 | `App/Tests` | Tests, test data, the performance measurement program |
