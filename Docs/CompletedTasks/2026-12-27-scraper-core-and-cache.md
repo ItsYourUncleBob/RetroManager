@@ -110,3 +110,18 @@ for included games (D24). After this stage the scraped tree of a project is fill
   images, 5 ScreenScraper game infos, 6 ScreenScraper images), 67 MB of bodies, 56 downloads and 19 copies, 75 new records and files in 20.6 s;
   `CacheDump verify` still found every file identical, and the same scope again made no request. The project's own configuration (a dimension search for
   the box front) was run only without the network (it needs many more requests on a cold cache); the network run used the typical configuration.
+
+## Outcome
+
+Closed 2026-12-27. All nine steps are built and were checked on the final code: the library's and this repository's Debug tests pass, the
+headless check passes with the recorded UI output unchanged, and Release builds. The figures of the real runs are in
+`Docs/Design/Scraping.md` ("Measurements").
+
+The user reviewed the stage report, said it looks good and asked for the commit and push. Not reported by the user at closing:
+
+- the result of the trial through the UI (the commands had only run against fake services before it);
+- the old RetroScraper opening a cache that RetroManager rewrote;
+- whether the trial project's scraper configuration (box fronts only) was set by hand or should mirror the old slots.
+
+Left as they are (see Notes): a cancelled cache fill drops the answers still in flight, the UI passes no ROM folder, a very large result is
+applied on the main thread, the arcade name rule has not met real arcade data. Stage 7 (the scraper views) follows.
