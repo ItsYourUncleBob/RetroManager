@@ -189,6 +189,39 @@ when they are equal, so a second export rewrites nothing.
 
 Tags are matched by exact (lower-case) name when merging; the reader of the import is case-insensitive. A device list that writes `<Name>` would get a second `<name>`; none of the front ends does.
 
+## BIOS (D27)
+
+Nothing is shipped: the lists come from the user's own material at run time. Planning is `BiosPlanner` (`App/Src/Bios/`); `ExportPlanBuilder` calls it after the gather when the destination has `ExportBios` and the mode is Everything or ChangesOnly. Its files go in as `wanted.extra` with the role `Bios` and follow the manifest rules of every other file (replace and remove only for manifest files, conflicts reported, no removal after a source failure).
+
+### Console BIOS: `bios/readme.txt`
+
+- Read from every source marked `UseForBios`, in order (`BiosListReader`, at most 8 MB; a BOM, CRLF and trailing spaces are accepted). A heading line starts a system; a line with a 32-digit MD5 and a path, or an indented path, is a file; a blank line ends the system. The first list that has a heading wins (`BiosList::MergeFrom`).
+- A heading maps to a system by the optional `BiosListNames` of `Systems.json`, then by `DisplayName` or `Id` (`RetroSystemTable::FindByBiosListHeading`, trimmed and case-insensitive). 32 of the 67 systems have list names.
+- Only systems that have games in the project are planned. A listed file is looked up by name in the `UseForBios` sources in order and wanted at `<root>/<same path>` (only paths under `bios/`; others are ignored with one note). The MD5 is not checked; one note says that hashes were listed.
+- A listed file found in no source is counted and the first ten are listed (`MissingInSource`, not an error). A system with games and no heading gets one "no BIOS list entry for N system(s)" note.
+- Warnings (notes): no source is marked `UseForBios`; no source has a list; a list that could not be read (this also stops removals).
+
+### Arcade dependencies: `MameListXmlPath`
+
+- The new `GamesConfig` setting (group Export) is the output of `mame -listxml`. `MameDependencyReader` streams it with the XML tokenizer that the DAT reader uses (`XmlTagScanner`, extracted from `DatXmlReader`; memory does not grow with the file) and keeps, per machine, `isbios`, `romof`, the ROMs and disks that are not marked nodump and the ROM-bearing `device_ref`s. The result is cached per path, size and time.
+- `MameDependencies::Closure(machine)` is the set of parent, BIOS and device sets (an iterative walk, in the order of the old exporter); `BiosHasDisk` decides whether a BIOS set's CHD folder is copied.
+- Planning is a port of section C of the old exporter. The machine is the lower-cased base name of the ROM. System `mame` goes to `bios/mame` with devices; `fbneo` and `neogeo` go to `bios/fbneo` without devices. For each set, per source (the `UseForBios` sources first, then the ROM sources): `/<target>/<set>.zip|.7z`, then `/bios/<set>.zip|.7z`, then an index of the system's folder (archives by stem, folders by name, media folders skipped, depth 12). Only a BIOS set that has a disk gets its CHD folder, whole.
+- Without the setting, or when the file cannot be read, there is one warning and no dependency sets (the games still export).
+
+## Commands and dialogs
+
+Four commands, in the Export submenu of the Collection menu and in the context menu of a `Destination`, no default chords: Export Data (Everything), Export New Data (ChangesOnly), Export Metadata Only, Export Gamelists. They act on the selected `Destination`; with none selected on the only one; with several a picker asks. Disabled without a project, without a `Destination` and while a job runs. Code: `Views/RetroExportCommands`, `RetroExportPlanDialog`, `RetroDestinationPickerDialog`, `Views/Jobs/ExportPlanJob` and `ExportRunJob`; the logic that needs no window is `ExportDestinationCheck` and `ExportPlanReport` in `Export/`.
+
+Flow:
+
+1. **Check.** `RootPath` must be set, exist and be a folder (it is never created); it may not be the project folder, inside a folder source or contain one (a case-insensitive comparison on Windows). A problem is shown in a message dialog that names the destination and nothing starts.
+2. **Plan** under the modal progress dialog. Cancel stops the gather too (`ExportPlanTask` takes a cancel flag).
+3. **Plan dialog.** Destination, root, mode; add/replace/remove/keep with sizes for ROMs, media and BIOS; game lists; bytes to write against the free space (a warning when it does not fit); a list of problems and conflicts. Buttons Export and Cancel; Cancel is the default when the plan removes files, does not fit, or has a serious problem (conflict, changed or unreadable file, failed source, invalid path; notes and files missing in the source are not serious). An empty plan says "Nothing to do" and has only Close. Nothing is written before Export.
+4. **Run** of the same plan object under the progress dialog (files and KB done, current file). Cancel stops at file level: no part file, the files copied so far are in the manifest, nothing is removed and no game list is written.
+5. **Afterwards:** the summary and every failure and problem (the first 200) go to the Output panel, the status bar shows the summary, and `Destination.LastExport` is set through the command stack (one undo step, also after a failed or cancelled export). The export itself is files on disk and is not undone.
+
+Tests: `App/Tests/Ui/RetroExportCommandsTests.cpp` (each command end to end, Cancel everywhere, validation, picker, disabled states, BIOS), `ExportDestinationCheckTests`, `ExportPlanReportTests`. Screenshots: `RetroExportScreenshotTests.cpp` (`RETRO_SHOT_DIR`).
+
 ## Safety rules (all tested)
 
 - Only temporary folders in tests; nothing writes to a source or into an image.
@@ -211,6 +244,8 @@ Tags are matched by exact (lower-case) name when merging; the reader of the impo
 | media renamed to `media/<tag>/<romBase>.<ext>`, marquees / wheels synthesised | the source's layout is kept; synthesis later |
 | empty folders and an empty list for every system that is not exported | not done |
 | a ROM set could mix sources | a set comes from the source that has the ROM |
+| BIOS lists from tab-separated data files of the tool | read from the user's own `bios/readme.txt` and `mame -listxml`; nothing shipped; by name only, MD5 not checked |
+| arcade dependency lookup in the share and the ROM sources | the same rules; the `UseForBios` sources come first |
 | `.cue` tracks via the sibling folder only | the tracks are named and copied; `.gdi` too |
 
 ## Measurements
@@ -227,3 +262,5 @@ Release, this machine (local SSD, a folder source and destination; `RETRO_PERF=1
 
 The plan figures exclude the gather (reading the sources' listings) and the destination listing, which depend on the source and the share; they are measured by the trial run of step 5.
 Verification costs about six times the plain copy, which is why it is off by default.
+
+BIOS (Release, same machine, `RETRO_PERF=1 RetroManagerTests -tc="listxml*"`): a generated made-up `-listxml` of 275 MB with 130,002 machines is read, streamed, in 2.14 s (128 MB/s); 100,000 closures (290,000 sets) take 0.131 s. The console BIOS plan reads one small text file per source and is not measurable next to the gather.

@@ -48,8 +48,10 @@ protected:
     void OnProgress(const ImportProgress& progress);
     // The derived class calls this from its Finished slot after logging.
     void MarkFinished();
-    // Writes the "cancelled" line once.
+    // Writes the "cancelled" line once ("<command>: " and CancelledText()).
     void LogCancelled();
+    // What the line after the command says: the project was not changed, for the jobs that change nothing until they end.
+    virtual std::string CancelledText() const;
 
 private:
     std::string m_command;

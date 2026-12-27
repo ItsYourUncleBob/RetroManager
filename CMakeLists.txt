@@ -66,7 +66,9 @@ file(GLOB_RECURSE RetroCoreSources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/ImageTool/*.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/ImageTool/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Export/*.h"
-    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Export/*.cpp")
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Export/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Bios/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Bios/*.cpp")
 # The program's own file is not part of the library.
 list(FILTER RetroCoreSources EXCLUDE REGEX "/App/Src/ImageTool/Main[.]cpp$")
 add_library(RetroManagerCore STATIC ${RetroCoreSources})

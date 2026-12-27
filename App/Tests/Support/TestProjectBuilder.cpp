@@ -165,6 +165,7 @@ TestProjectBuilder::TestProjectBuilder(TestProjectMode mode)
         TestValues::SetText(*folderSource, "FolderPath", "D:/Example/share");
         TestValues::SetStrings(*gamesConfig, "DatPaths", {"D:/Example/dats", "D:/Example/dats/example.dat"});
         TestValues::SetText(*gamesConfig, "LibretroDatabasePath", "D:/Example/libretro-database");
+        TestValues::SetText(*gamesConfig, "MameListXmlPath", "D:/Example/mame.xml");
         TestValues::SetText(*folderSource, "MediaSearchPattern", "media/{Tag}/{GameName}.*");
         TestValues::SetEnum(*folderSource, "MetaDataMode", "Exclude");
         TestValues::SetText(*mapEntry, "SrcTag", "controlpanel");

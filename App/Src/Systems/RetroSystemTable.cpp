@@ -7,6 +7,7 @@
 #include "FileUtil.h"
 #include "JsonParser.h"
 #include "JsonValue.h"
+#include "Systems/BiosHeadingMatch.h"
 
 namespace RetroManager
 {
@@ -150,6 +151,8 @@ std::expected<RetroSystemInfo, Error> ReadEntry(const JsonValue& entry, std::siz
         return std::unexpected(read.error());
     if (auto read = ReadTextList(entry, "LaunchBoxNames", label, info.launchBoxNames); !read)
         return std::unexpected(read.error());
+    if (auto read = ReadTextList(entry, "BiosListNames", label, info.biosListNames); !read)
+        return std::unexpected(read.error());
     if (auto read = ReadText(entry, "PixelcadeId", label, info.pixelcadeId); !read)
         return std::unexpected(read.error());
     if (auto read = ReadTextList(entry, "Extensions", label, info.extensions); !read)
@@ -244,6 +247,24 @@ const RetroSystemInfo* RetroSystemTable::FindByCacheId(int cacheId) const
 {
     const auto found = m_byCacheId.find(cacheId);
     return found == m_byCacheId.end() ? nullptr : &m_systems[found->second];
+}
+
+const RetroSystemInfo* RetroSystemTable::FindByBiosListHeading(std::string_view heading) const
+{
+    const std::string key = BiosHeadingMatch::Key(heading);
+    if (key.empty())
+        return nullptr;
+    for (const RetroSystemInfo& system : m_systems)
+    {
+        if (BiosHeadingMatch::MatchesListName(system, key))
+            return &system;
+    }
+    for (const RetroSystemInfo& system : m_systems)
+    {
+        if (BiosHeadingMatch::Matches(system, key))
+            return &system;
+    }
+    return nullptr;
 }
 
 std::string RetroSystemTable::DisplayName(std::string_view id) const

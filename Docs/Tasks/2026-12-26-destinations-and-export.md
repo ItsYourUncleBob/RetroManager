@@ -72,8 +72,8 @@ Rules that hold for every step:
 
 - [x] Step 1 - manifest, plan and copy (code and tests; see `Docs/Design/Export.md`)
 - [x] Step 2 - merging game list writer
-- [ ] Step 3 - BIOS
-- [ ] Step 4 - commands and dialogs
+- [x] Step 3 - BIOS
+- [x] Step 4 - commands and dialogs
 - [ ] Step 5 - trial run and measurements
 - [ ] Step 6 - documentation
 - [ ] Exit: `Tools\Build.ps1 -Preset Win64-Debug -Test` passes here and in the library; the user has exported a project
@@ -105,3 +105,20 @@ Design: `Docs/Design/Export.md`. Code: `App/Src/Export/`, `App/Src/GameLists/Gam
 Not done / for later steps: `Destination.LastExport` is not set (only `ExportRunResult::LastExportText`); `ExportPlanTask` cannot be cancelled during the gather; game list tags are matched in exact lower case; BIOS is a seam only (`ExportWanted::extra`, `ExportService::Plan(..., extra)`); scraped and mixed media (stages 6 to 9).
 
 Measurements: see the end of `Docs/Design/Export.md`.
+
+## Step 3 and 4 decisions
+
+Design: `Docs/Design/Export.md` (BIOS, Commands and dialogs). Code: `App/Src/Bios/`, `App/Src/Export/ExportDestinationCheck*`, `ExportPlanReport*`, `App/Src/Views/RetroExport*`, `RetroDestination*`, `Views/Jobs/Export*Job*`.
+
+- Console BIOS uses only the `UseForBios` sources and looks files up by name; the MD5 is not checked (a note says hashes were listed). A heading maps through the new optional `BiosListNames` in `Systems.json` (32 systems), then `DisplayName` and `Id`. The `CacheId` values are untouched.
+- Arcade lookup tries the `UseForBios` sources first, then the ROM sources (the old tool had the share, then the ROM sources).
+- New `GamesConfig.MameListXmlPath` (group Export); the Small test project gained that one line.
+- The DAT reader's lexer is now `XmlTagScanner` with an `XmlTagHandler` interface, shared by the DAT and MAME readers; DAT behaviour and tests are unchanged.
+- An unreadable BIOS source sets `sourceFailure`, so nothing is removed in that export.
+- Export jobs always emit their finished signals (also cancelled), so the command's flow state resets. A cancelled run ends only when the executor has finished, so its result (and `LastExport`) are recorded.
+- `ExportRunJob` has its own 4-thread `GDWorkerPool`. `ExportPlanTask` takes a cancel flag, so the gather is cancellable (closes the "not done" of step 1).
+- `Cancel` is the plan dialog's default when the plan removes files, does not fit, or has a serious problem; notes and files missing in the source are not serious.
+- `LastExport` is `GD_ATTR_READONLY` but `GDSetPropertyCommand` accepts it (tested: one undo step).
+- The recorded UI output did not change: the Collection menu and the properties are not in the recordings (`HeadlessCheck` matches with no re-record).
+
+Not done: a trial run against the real share (step 5); the browser's old `ExportPlan`/`ExportResult` types are still there; no png from `SaveScreenshot` (bmp, converted outside).

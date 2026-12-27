@@ -56,7 +56,12 @@ void RetroRunnerJob::LogCancelled()
     if (m_cancelLogged)
         return;
     m_cancelLogged = true;
-    Log::Info() << m_command << ": cancelled; the project was not changed";
+    Log::Info() << m_command << ": " << CancelledText();
+}
+
+std::string RetroRunnerJob::CancelledText() const
+{
+    return "cancelled; the project was not changed";
 }
 
 void RetroRunnerJob::OnProgress(const ImportProgress& progress)

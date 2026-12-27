@@ -28,6 +28,8 @@ struct RetroSystemInfo
     RetroSystemCategory category = RetroSystemCategory::Console;
     int screenScraperId = 0;
     std::vector<std::string> launchBoxNames;
+    // The names a Batocera share's bios/readme.txt gives this system in its headings ("Nintendo Gameboy Advance"); optional.
+    std::vector<std::string> biosListNames;
     std::string pixelcadeId;
     // Lowercase, each with its leading dot.
     std::vector<std::string> extensions;

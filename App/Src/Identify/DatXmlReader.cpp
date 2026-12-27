@@ -1,12 +1,12 @@
 #include "Identify/DatXmlReader.h"
 
-#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "Identify/DatHash.h"
+#include "Identify/XmlTagScanner.h"
 #include "StringUtil.h"
 
 namespace RetroManager
@@ -16,35 +16,6 @@ namespace
 {
 
 constexpr std::size_t MaxProblems = 5;
-
-void AppendUtf8(std::string& text, std::uint32_t code)
-{
-    if (code < 0x80)
-        text += static_cast<char>(code);
-    else if (code < 0x800)
-    {
-        text += static_cast<char>(0xC0 | (code >> 6));
-        text += static_cast<char>(0x80 | (code & 0x3F));
-    }
-    else if (code < 0x10000)
-    {
-        text += static_cast<char>(0xE0 | (code >> 12));
-        text += static_cast<char>(0x80 | ((code >> 6) & 0x3F));
-        text += static_cast<char>(0x80 | (code & 0x3F));
-    }
-    else if (code <= 0x10FFFF)
-    {
-        text += static_cast<char>(0xF0 | (code >> 18));
-        text += static_cast<char>(0x80 | ((code >> 12) & 0x3F));
-        text += static_cast<char>(0x80 | ((code >> 6) & 0x3F));
-        text += static_cast<char>(0x80 | (code & 0x3F));
-    }
-}
-
-bool IsSpace(int c)
-{
-    return c == ' ' || c == '\t' || c == '\n' || c == '\r';
-}
 
 bool IsKnownRoot(std::string_view name)
 {
@@ -56,8 +27,8 @@ bool IsEntryName(std::string_view name)
     return name == "game" || name == "machine" || name == "software" || name == "resource";
 }
 
-// One read of a file.
-class Parser
+// One read of a file: the scanner's handler.
+class Parser : public XmlTagHandler
 {
 public:
     Parser(DatCharReader& input, DatEntrySink& sink, DatReadResult& result, const std::atomic<bool>* cancel)
@@ -67,40 +38,31 @@ public:
 
     void Run()
     {
-        std::uint32_t counter = 0;
-        int c = 0;
-        while ((c = m_in.Get()) >= 0)
-        {
-            if (c == '<')
-            {
-                if (!Markup() || m_stop)
-                    return;
-            }
-            else if (m_collecting)
-            {
-                if (c == '&')
-                    ReadEntity(m_text);
-                else
-                    m_text += static_cast<char>(c);
-            }
-            if ((++counter & 0xFFFFu) == 0 && m_cancel != nullptr && m_cancel->load())
-            {
-                m_result.cancelled = true;
-                return;
-            }
-        }
-        if (c == -2)
+        XmlTagScanner scanner(m_in, *this, m_cancel);
+        scanner.Run();
+    }
+
+    bool OnStartElement(const std::string& name, const std::vector<XmlAttribute>& attributes, std::size_t count, bool selfClosing) override
+    {
+        m_attributes = &attributes;
+        m_attributeCount = count;
+        StartElement(name, selfClosing);
+        return !m_stop;
+    }
+    void OnEndTag(const std::string& name) override { EndElement(name); }
+    std::string* TextTarget() override { return m_collecting ? &m_text : nullptr; }
+    void OnProblem(const std::string& text) override { Problem(text); }
+    void OnUnreadable() override { m_result.unreadable = true; }
+    void OnCancelled() override { m_result.cancelled = true; }
+    void OnEndOfInput(bool readFailed) override
+    {
+        if (readFailed)
             m_result.unreadable = true;
         else if (m_haveRoot && !m_stack.empty())
             Problem("the file ends inside the element '" + m_stack.back() + "'");
     }
 
 private:
-    struct Attribute
-    {
-        std::string name;
-        std::string value;
-    };
     enum class Target
     {
         None,
@@ -115,255 +77,12 @@ private:
             m_result.problems.push_back(text + " (near byte " + std::to_string(m_in.Position()) + ")");
     }
 
-    // After '<'. False when the file ended inside the markup.
-    bool Markup()
-    {
-        const int c = m_in.Get();
-        if (c < 0)
-            return Cut();
-        if (c == '!')
-            return Declaration();
-        if (c == '?')
-            return SkipUntil("?>") || Cut();
-        if (c == '/')
-            return EndTag();
-        return StartTag(static_cast<char>(c));
-    }
-
-    bool Cut()
-    {
-        if (m_in.Failed())
-            m_result.unreadable = true;
-        else
-            Problem("the file ends inside a tag");
-        return false;
-    }
-
-    // Reads up to and including the terminator; false at the end of the file.
-    bool SkipUntil(const char* terminator)
-    {
-        const std::size_t length = std::char_traits<char>::length(terminator);
-        std::size_t matched = 0;
-        int c = 0;
-        while ((c = m_in.Get()) >= 0)
-        {
-            // The longest end of (what matched so far + c) that starts the terminator.
-            const std::string seen = std::string(terminator, matched) + static_cast<char>(c);
-            matched = std::min(seen.size(), length);
-            while (matched > 0 && seen.compare(seen.size() - matched, matched, terminator, matched) != 0)
-                --matched;
-            if (matched == length)
-                return true;
-        }
-        return false;
-    }
-
-    // After "<!": a comment, CDATA or a DOCTYPE.
-    bool Declaration()
-    {
-        const int c = m_in.Peek();
-        if (c == '-')
-            return SkipUntil("-->") || Cut();
-        if (c == '[')
-        {
-            // <![CDATA[ ... ]]>: its text is text.
-            std::string head;
-            for (int i = 0; i < 7 && m_in.Peek() >= 0; ++i)
-                head += static_cast<char>(m_in.Get());
-            if (head != "[CDATA[")
-                return SkipUntil(">") || Cut();
-            std::string raw;
-            int ch = 0;
-            while ((ch = m_in.Get()) >= 0)
-            {
-                raw += static_cast<char>(ch);
-                if (raw.size() >= 3 && raw.compare(raw.size() - 3, 3, "]]>") == 0)
-                {
-                    raw.resize(raw.size() - 3);
-                    break;
-                }
-            }
-            if (ch < 0)
-                return Cut();
-            if (m_collecting)
-                m_text += raw;
-            return true;
-        }
-        // <!DOCTYPE name [ internal subset ]>: skip to the '>' outside the brackets and quotes.
-        int depth = 0;
-        int quote = 0;
-        int ch = 0;
-        while ((ch = m_in.Get()) >= 0)
-        {
-            if (quote != 0)
-            {
-                if (ch == quote)
-                    quote = 0;
-            }
-            else if (ch == '"' || ch == '\'')
-                quote = ch;
-            else if (ch == '[')
-                ++depth;
-            else if (ch == ']')
-                --depth;
-            else if (ch == '>' && depth <= 0)
-                return true;
-        }
-        return Cut();
-    }
-
-    bool EndTag()
-    {
-        std::string name;
-        int c = 0;
-        while ((c = m_in.Get()) >= 0 && c != '>')
-        {
-            if (!IsSpace(c))
-                name += static_cast<char>(c);
-        }
-        if (c < 0)
-            return Cut();
-        EndElement(name);
-        return true;
-    }
-
-    bool StartTag(char first)
-    {
-        std::string name(1, first);
-        int c = 0;
-        while ((c = m_in.Peek()) >= 0 && !IsSpace(c) && c != '/' && c != '>')
-            name += static_cast<char>(m_in.Get());
-        m_attributeCount = 0;
-        bool selfClosing = false;
-        for (;;)
-        {
-            while ((c = m_in.Peek()) >= 0 && IsSpace(c))
-                m_in.Get();
-            if (c < 0)
-                return Cut();
-            if (c == '>')
-            {
-                m_in.Get();
-                break;
-            }
-            if (c == '/')
-            {
-                m_in.Get();
-                if (m_in.Peek() == '>')
-                {
-                    m_in.Get();
-                    selfClosing = true;
-                    break;
-                }
-                continue;
-            }
-            if (!ReadAttribute())
-                return Cut();
-        }
-        StartElement(name, selfClosing);
-        return true;
-    }
-
-    bool ReadAttribute()
-    {
-        if (m_attributeCount == m_attributes.size())
-            m_attributes.emplace_back();
-        Attribute& attribute = m_attributes[m_attributeCount];
-        attribute.name.clear();
-        attribute.value.clear();
-        int c = 0;
-        while ((c = m_in.Peek()) >= 0 && !IsSpace(c) && c != '=' && c != '>' && c != '/')
-            attribute.name += static_cast<char>(m_in.Get());
-        while ((c = m_in.Peek()) >= 0 && IsSpace(c))
-            m_in.Get();
-        if (c == '=')
-        {
-            m_in.Get();
-            while ((c = m_in.Peek()) >= 0 && IsSpace(c))
-                m_in.Get();
-            if (c == '"' || c == '\'')
-            {
-                const int quote = m_in.Get();
-                while ((c = m_in.Get()) >= 0 && c != quote)
-                {
-                    if (c == '&')
-                        ReadEntity(attribute.value);
-                    else
-                        attribute.value += static_cast<char>(c);
-                }
-                if (c < 0)
-                    return false;
-            }
-            else
-            {
-                // Not valid XML, but harmless to take: a bare value up to white space or the end of the tag.
-                while ((c = m_in.Peek()) >= 0 && !IsSpace(c) && c != '>')
-                    attribute.value += static_cast<char>(m_in.Get());
-            }
-        }
-        if (attribute.name.empty())
-        {
-            // A stray character (for example a lone quote): drop it so that the loop moves on.
-            m_in.Get();
-            return true;
-        }
-        ++m_attributeCount;
-        return true;
-    }
-
-    // After '&': appends the character the reference stands for, or the text as it is.
-    void ReadEntity(std::string& into)
-    {
-        std::string name;
-        int c = 0;
-        while (name.size() < 12 && (c = m_in.Peek()) >= 0 && c != ';' && c != '<' && c != '&' && !IsSpace(c))
-            name += static_cast<char>(m_in.Get());
-        if (m_in.Peek() != ';')
-        {
-            into += '&';
-            into += name;
-            return;
-        }
-        m_in.Get();
-        if (name == "amp")
-            into += '&';
-        else if (name == "lt")
-            into += '<';
-        else if (name == "gt")
-            into += '>';
-        else if (name == "quot")
-            into += '"';
-        else if (name == "apos")
-            into += '\'';
-        else if (name.size() > 1 && name[0] == '#')
-        {
-            const bool hex = name[1] == 'x' || name[1] == 'X';
-            std::uint32_t code = 0;
-            bool valid = name.size() > (hex ? 2u : 1u);
-            for (std::size_t i = hex ? 2 : 1; i < name.size() && valid; ++i)
-            {
-                const char d = name[i];
-                const int digit = d >= '0' && d <= '9' ? d - '0' : (hex && d >= 'a' && d <= 'f') ? d - 'a' + 10 : (hex && d >= 'A' && d <= 'F') ? d - 'A' + 10 : -1;
-                if (digit < 0)
-                    valid = false;
-                else
-                    code = code * (hex ? 16u : 10u) + static_cast<std::uint32_t>(digit);
-            }
-            if (valid && code != 0)
-                AppendUtf8(into, code);
-            else
-                into += "&" + name + ";";
-        }
-        else
-            into += "&" + name + ";";
-    }
-
     const std::string* AttributeValue(std::string_view name) const
     {
         for (std::size_t i = 0; i < m_attributeCount; ++i)
         {
-            if (m_attributes[i].name == name)
-                return &m_attributes[i].value;
+            if ((*m_attributes)[i].name == name)
+                return &(*m_attributes)[i].value;
         }
         return nullptr;
     }
@@ -419,7 +138,7 @@ private:
         DatRom rom;
         for (std::size_t i = 0; i < m_attributeCount; ++i)
         {
-            const Attribute& attribute = m_attributes[i];
+            const XmlAttribute& attribute = (*m_attributes)[i];
             if (attribute.name == "name")
                 rom.name = attribute.value;
             else if (attribute.name == "size")
@@ -491,12 +210,11 @@ private:
         m_result.roms += m_entry.roms.size();
         m_sink.OnEntry(m_entry);
     }
-
     DatCharReader& m_in;
     DatEntrySink& m_sink;
     DatReadResult& m_result;
     const std::atomic<bool>* m_cancel;
-    std::vector<Attribute> m_attributes;
+    const std::vector<XmlAttribute>* m_attributes = nullptr;
     std::size_t m_attributeCount = 0;
     std::vector<std::string> m_stack;
     DatEntry m_entry;

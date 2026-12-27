@@ -19,6 +19,8 @@ struct ExportSnapshot
     std::filesystem::path projectFolder;
     // The sources of Games Config in priority order (the same records the import reads).
     std::vector<ImportSourceInfo> sources;
+    // The MameListXmlPath of the Games Config, resolved against the project folder; empty when none is set.
+    std::filesystem::path mameListXml;
     // The included systems that have an included game, in the order of the project.
     std::vector<ExportSystemSnapshot> systems;
 };

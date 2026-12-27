@@ -5,6 +5,7 @@
 #include <set>
 #include <system_error>
 
+#include "Bios/BiosPlanner.h"
 #include "Export/ExportFolderView.h"
 #include "Export/ExportGatherer.h"
 #include "Export/ExportManifest.h"
@@ -33,6 +34,17 @@ std::expected<ExportRunPlan, Error> ExportPlanBuilder::Build(const ExportSnapsho
     ExportWanted wanted = ExportGatherer::Gather(snapshot, sources, cancel);
     if (cancel != nullptr && cancel->load())
         return std::unexpected(Error("the export was cancelled while the sources were read"));
+    if (snapshot.destination.exportBios && (snapshot.mode == ExportMode::Everything || snapshot.mode == ExportMode::ChangesOnly))
+    {
+        BiosPlan bios = BiosPlanner::Plan(snapshot, sources, cancel);
+        if (cancel != nullptr && cancel->load())
+            return std::unexpected(Error("the export was cancelled while the BIOS files were looked for"));
+        wanted.sourceFailure = wanted.sourceFailure || bios.sourceFailure;
+        for (ExportProblem& problem : bios.problems)
+            wanted.problems.push_back(std::move(problem));
+        for (ExportWantedFile& file : bios.files)
+            wanted.extra.push_back(std::move(file));
+    }
     for (const ExportWantedFile& file : extra)
         wanted.extra.push_back(file);
 

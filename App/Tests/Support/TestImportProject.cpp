@@ -28,8 +28,11 @@ namespace
 constexpr const char* TableText = R"({"$format": "RetroManager.Systems", "$formatVersion": 1, "Systems": [
  {"Id": "snes", "CacheId": 21, "DisplayName": "Super Nintendo", "Category": "Console", "Extensions": [".sfc", ".smc", ".zip"]},
  {"Id": "nes", "CacheId": 17, "DisplayName": "Nintendo", "Category": "Console", "Extensions": [".nes", ".zip"]},
- {"Id": "ps2", "CacheId": 18, "DisplayName": "PlayStation 2", "Category": "Console", "Extensions": [".chd", ".cue", ".bin", ".m3u"]},
- {"Id": "mame", "CacheId": 9, "DisplayName": "MAME", "Category": "Arcade", "Extensions": [".zip"], "IsArcade": true}
+ {"Id": "ps2", "CacheId": 18, "DisplayName": "PlayStation 2", "BiosListNames": ["PS2"], "Category": "Console", "Extensions": [".chd", ".cue", ".bin", ".m3u", ".iso"]},
+ {"Id": "psx", "CacheId": 19, "DisplayName": "PlayStation", "Category": "Console", "Extensions": [".chd", ".cue", ".bin"]},
+ {"Id": "gba", "CacheId": 23, "DisplayName": "Game Boy Advance", "BiosListNames": ["Nintendo Gameboy Advance"], "Category": "Handheld", "Extensions": [".gba", ".zip"]},
+ {"Id": "mame", "CacheId": 9, "DisplayName": "MAME", "Category": "Arcade", "Extensions": [".zip"], "IsArcade": true, "UsesMameDeps": true},
+ {"Id": "neogeo", "CacheId": 15, "DisplayName": "Neo Geo", "Category": "Arcade", "Extensions": [".zip"], "IsArcade": true, "UsesMameDeps": true}
 ]})";
 
 template <class T>

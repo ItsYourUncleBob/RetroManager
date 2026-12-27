@@ -27,6 +27,7 @@
             "$order": "0x0000000000100000",
             "Comments": "",
             "LibretroDatabasePath": "D:/Example/libretro-database",
+            "MameListXmlPath": "D:/Example/mame.xml",
             "DatPaths": [ "D:/Example/dats", "D:/Example/dats/example.dat" ],
             "$children": [
               {

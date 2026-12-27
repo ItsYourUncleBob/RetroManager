@@ -34,6 +34,10 @@ public:
     // The system with this cache id, or null.
     const RetroSystemInfo* FindByCacheId(int cacheId) const;
 
+    // The system a heading of a BIOS list names: one of its BiosListNames, else its DisplayName or Id, compared without regard to case and
+    // to spaces around the text. Null when none matches.
+    const RetroSystemInfo* FindByBiosListHeading(std::string_view heading) const;
+
     // The system's display name; the id itself when the id is not in the table.
     std::string DisplayName(std::string_view id) const;
 

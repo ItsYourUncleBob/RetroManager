@@ -20,6 +20,7 @@ class RetroAddSystemsDialog;
 class RetroImageBrowserHost;
 class RetroBulkCommands;
 class RetroGamesTablePanel;
+class RetroExportCommands;
 class RetroServiceCommands;
 
 // What RetroManager adds to the library's editor once it exists: the command "Retro.AddSystems" ("Add Systems..."), the checkable command
@@ -59,6 +60,7 @@ public:
     RetroServiceCommands& Services() { return *m_services; }
     // The bulk curation commands (Include All, Order Alphabetically ...).
     RetroBulkCommands& Bulk() { return *m_bulk; }
+    RetroExportCommands& Export() { return *m_export; }
     // The "Games" panel: the games of the selected system as a table.
     RetroGamesTablePanel& GamesPanel() { return *m_gamesPanel; }
     RetroImageBrowserHost& Browser() { return *m_browser; }
@@ -89,6 +91,7 @@ private:
     GenericData::Connection m_closed;
     std::unique_ptr<RetroServiceCommands> m_services;
     std::unique_ptr<RetroBulkCommands> m_bulk;
+    std::unique_ptr<RetroExportCommands> m_export;
     RetroGamesTablePanel* m_gamesPanel = nullptr; // owned by the dock layout
     std::unique_ptr<RetroImageBrowserHost> m_browser;
     static inline std::unique_ptr<RetroEditorExtensions> s_instance;

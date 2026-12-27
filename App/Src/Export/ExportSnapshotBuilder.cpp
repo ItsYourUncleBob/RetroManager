@@ -4,6 +4,7 @@
 
 #include "Data/Destinations/Destination.h"
 #include "Data/Destinations/Destinations.h"
+#include "Data/Games/GamesConfig.h"
 #include "Data/Games/GamesData.h"
 #include "Data/Games/RetroGame.h"
 #include "Data/Games/RetroSystem.h"
@@ -37,6 +38,7 @@ ExportSystemSnapshot MakeSystem(const RetroSystem& system, const RetroSystemTabl
     snapshot.id = system.Id();
     snapshot.folderName = system.Name();
     const std::string tableId = system.System().empty() ? system.Name() : system.System();
+    snapshot.tableId = tableId;
     if (const RetroSystemInfo* known = table.Find(tableId))
     {
         snapshot.info = *known;
@@ -93,6 +95,13 @@ std::expected<ExportSnapshot, Error> ExportSnapshotBuilder::Build(const GenericD
         path = snapshot.projectFolder / path;
     snapshot.destination.root = path.lexically_normal();
     snapshot.sources = ImportSnapshotBuilder::SourcesOf(document);
+    if (const GamesConfig* config = FindChild<GamesConfig>(*games); config != nullptr && !config->MameListXmlPath().empty())
+    {
+        std::filesystem::path list = GenericData::Path::FromUtf8(config->MameListXmlPath());
+        if (list.is_relative() && !snapshot.projectFolder.empty())
+            list = snapshot.projectFolder / list;
+        snapshot.mameListXml = list.lexically_normal();
+    }
 
     for (const auto& child : systems->Children())
     {

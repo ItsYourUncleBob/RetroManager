@@ -22,6 +22,12 @@ class GamesConfig : public GDItem
     GD_ATTR_GROUP(LibretroDatabasePath, "Identification")
     GD_ATTR_TOOLTIP(LibretroDatabasePath, "The folder of a libretro-database checkout or download: its .dat files (metadat and dat) are read by Identify Games")
 
+    // --- Export: the arcade dependency sets (parent, BIOS and device sets of an arcade game) ---
+    GD_PROPERTY(std::string, MameListXmlPath, "")
+    GD_ATTR_WIDGET(MameListXmlPath, "File")
+    GD_ATTR_GROUP(MameListXmlPath, "Export")
+    GD_ATTR_TOOLTIP(MameListXmlPath, "The output of 'mame -listxml' (a file of 250 MB or more) from the MAME version on the device. Export reads it to find the parent, BIOS and device sets of every arcade game it exports. Without it, arcade games are exported without those sets")
+
 public:
     GamesConfig();
     ~GamesConfig() override;

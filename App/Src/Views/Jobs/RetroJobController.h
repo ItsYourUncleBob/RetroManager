@@ -8,6 +8,10 @@
 #include "Curation/BulkResult.h"
 #include "Curation/ListFilterTypes.h"
 #include "Dialogs/GDEDialog.h"
+#include "Export/ExportOptions.h"
+#include "Export/ExportRunPlan.h"
+#include "Export/ExportRunResult.h"
+#include "Export/ExportSnapshot.h"
 #include "Hashing/HashGamesTypes.h"
 #include "Identify/IdentifyTypes.h"
 #include "Import/ImportRequest.h"
@@ -23,6 +27,7 @@ class GDEProgressDialog;
 namespace RetroManager
 {
 
+class ExportPlanJob;
 class RetroRunnerJob;
 
 // Starts the import and hash commands as jobs under a modal progress dialog (GDEProgressDialog: the command as its title, the phase as its
@@ -59,6 +64,11 @@ public:
     // Applies a bulk curation plan under the progress dialog.
     bool StartBulk(BulkPlan plan, std::string command);
 
+    // Makes the plan of an export (reads the sources and the destination, writes nothing) under the progress dialog.
+    bool StartExportPlan(std::shared_ptr<const ExportSnapshot> snapshot, std::string command);
+    // Runs a plan under the progress dialog.
+    bool StartExportRun(std::shared_ptr<const ExportRunPlan> plan, ExportOptions options, std::string command);
+
     // The state of IsBusy changed.
     GenericData::Signal<> BusyChanged;
     // A Filter By List File job ended without being cancelled (also when it failed: the result says so), after its progress dialog closed.
@@ -66,6 +76,12 @@ public:
 
     // A bulk command's job ended without being cancelled, after its progress dialog closed.
     GenericData::Signal<const BulkResult&> BulkFinished;
+
+    // An export plan job ended: the plan (null when there is none, with the reason in the second argument, "cancelled" after Cancel).
+    GenericData::Signal<const std::shared_ptr<const ExportRunPlan>&, const std::string&> ExportPlanFinished;
+    // An export job ended (also a cancelled or failed export: the result says so; a job that was cancelled before it ran gives a result that
+    // says cancelled and nothing else).
+    GenericData::Signal<const ExportRunResult&> ExportRunFinished;
 
 private:
     bool CanStart(GenericData::GDDocument*& document) const;

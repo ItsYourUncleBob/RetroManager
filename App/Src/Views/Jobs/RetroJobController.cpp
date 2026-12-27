@@ -10,6 +10,8 @@
 #include "Log.h"
 #include "Systems/RetroSystemTableService.h"
 #include "Views/Jobs/BulkJob.h"
+#include "Views/Jobs/ExportPlanJob.h"
+#include "Views/Jobs/ExportRunJob.h"
 #include "Views/Jobs/HashGamesJob.h"
 #include "Views/Jobs/IdentifyGamesJob.h"
 #include "Views/Jobs/ImportJob.h"
@@ -107,6 +109,24 @@ bool RetroJobController::StartBulk(BulkPlan plan, std::string command)
     return true;
 }
 
+bool RetroJobController::StartExportPlan(std::shared_ptr<const ExportSnapshot> snapshot, std::string command)
+{
+    GDDocument* document = nullptr;
+    if (!CanStart(document))
+        return false;
+    Adopt(std::make_unique<ExportPlanJob>(m_editor.Application(), std::move(snapshot), std::move(command)));
+    return true;
+}
+
+bool RetroJobController::StartExportRun(std::shared_ptr<const ExportRunPlan> plan, ExportOptions options, std::string command)
+{
+    GDDocument* document = nullptr;
+    if (!CanStart(document))
+        return false;
+    Adopt(std::make_unique<ExportRunJob>(m_editor.Application(), std::move(plan), options, std::move(command)));
+    return true;
+}
+
 void RetroJobController::Adopt(std::unique_ptr<RetroRunnerJob> job)
 {
     m_job = job.get();
@@ -136,6 +156,26 @@ void RetroJobController::OnJobFinished(GDEJob* job, bool cancelled)
                 ListFilterFinished.Emit(filter->Result());
             else if (const auto* bulk = dynamic_cast<const BulkJob*>(job))
                 BulkFinished.Emit(bulk->Result());
+        }
+        // The export jobs report in every case, so that the command that started them can end its flow.
+        if (const auto* plan = dynamic_cast<const ExportPlanJob*>(job))
+        {
+            static const std::shared_ptr<const ExportRunPlan> none;
+            ExportPlanFinished.Emit(cancelled ? none : plan->Plan(), cancelled ? std::string("cancelled") : plan->Error());
+        }
+        else if (const auto* run = dynamic_cast<const ExportRunJob*>(job))
+        {
+            if (run->HasResult())
+            {
+                ExportRunFinished.Emit(run->Result());
+            }
+            else
+            {
+                ExportRunResult unfinished;
+                unfinished.mode = run->Plan().mode;
+                unfinished.cancelled = true;
+                ExportRunFinished.Emit(unfinished);
+            }
         }
     }
 }

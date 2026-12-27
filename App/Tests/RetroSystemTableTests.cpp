@@ -90,7 +90,7 @@ TEST_CASE("A system is read with all its fields")
 {
     const auto table = RetroSystemTable::LoadText(One(
         R"("Id": "snes", "CacheId": 21, "DisplayName": "Super Nintendo", "Manufacturer": "Example", "Category": "Handheld", "ScreenScraperId": 4,
-            "LaunchBoxNames": ["A", "B"], "PixelcadeId": "pc", "Extensions": [".sfc", ".smc"], "IsArcade": true, "UsesMameDeps": true,
+            "LaunchBoxNames": ["A", "B"], "BiosListNames": ["Super Nintendo Example"], "PixelcadeId": "pc", "Extensions": [".sfc", ".smc"], "IsArcade": true, "UsesMameDeps": true,
             "SomethingNew": {"later": 1})"));
     REQUIRE(table.has_value());
     REQUIRE(table->Systems().size() == 1);
@@ -102,10 +102,37 @@ TEST_CASE("A system is read with all its fields")
     CHECK(system.category == RetroSystemCategory::Handheld);
     CHECK(system.screenScraperId == 4);
     CHECK(system.launchBoxNames == std::vector<std::string>{"A", "B"});
+    CHECK(system.biosListNames == std::vector<std::string>{"Super Nintendo Example"});
     CHECK(system.pixelcadeId == "pc");
     CHECK(system.extensions == std::vector<std::string>{".sfc", ".smc"});
     CHECK(system.isArcade);
     CHECK(system.usesMameDeps);
+}
+
+TEST_CASE("A BIOS list heading finds a system by its names, then its display name or id")
+{
+    const auto table = RetroSystemTable::LoadText(
+        R"({"$format": "RetroManager.Systems", "$formatVersion": 1, "Systems": [
+            {"Id": "nes", "CacheId": 17, "DisplayName": "Example Console", "BiosListNames": ["Example Famicom", " Famicom Two "], "Category": "Console"},
+            {"Id": "snes", "CacheId": 21, "DisplayName": "Super Example", "Category": "Console"}]})");
+    REQUIRE(table.has_value());
+    REQUIRE(table->FindByBiosListHeading("example famicom") != nullptr);
+    CHECK(table->FindByBiosListHeading("  EXAMPLE FAMICOM ")->id == "nes");
+    CHECK(table->FindByBiosListHeading("famicom two")->id == "nes");
+    CHECK(table->FindByBiosListHeading("super example")->id == "snes");
+    CHECK(table->FindByBiosListHeading("SNES")->id == "snes");
+    CHECK(table->FindByBiosListHeading("Nothing Like It") == nullptr);
+    CHECK(table->FindByBiosListHeading("  ") == nullptr);
+}
+
+TEST_CASE("The shipped table has BIOS list names for the systems Batocera labels differently")
+{
+    const auto table = RetroSystemTable::Load(std::filesystem::path(RETRO_ASSETS_DIR) / "Data" / "Systems.json");
+    REQUIRE(table.has_value());
+    REQUIRE(table->FindByBiosListHeading("Nintendo Gameboy Advance") != nullptr);
+    CHECK(table->FindByBiosListHeading("nintendo gameboy advance")->id == "gba");
+    CHECK(table->FindByBiosListHeading("Apple 2 GS")->id == "apple2gs");
+    CHECK(table->FindByBiosListHeading("Sega CD")->id == "megacd");
 }
 
 TEST_CASE("Lookups by id and by cache id, and the display name")
