@@ -63,8 +63,8 @@ for included games (D24). After this stage the scraped tree of a project is fill
 - [x] 2 Cache format, stores, `CacheDump`, byte-for-byte check on the real cache (2026-12-27; `Docs/Design/ScrapeCache.md`)
 - [x] 3 ScreenScraper client, tables, credentials, throttle (design: `Docs/Design/ScreenScraper.md`)
 - [x] 4 LaunchBox download, unpack, image index (2026-12-27; `Docs/Design/LaunchBox.md`)
-- [ ] 5 Scrape job
-- [ ] 6 Cache-fill job
+- [x] 5 Scrape job (2026-12-27; engine, snapshot, applier, report; `Docs/Design/Scraping.md`)
+- [x] 6 Cache-fill job (2026-12-27; `ScreenScraperCacheFill`)
 - [ ] 7 UI
 - [ ] 8 Real trial and measurements
 - [ ] 9 Documents
@@ -96,3 +96,12 @@ for included games (D24). After this stage the scraped tree of a project is fill
   answer holds none of the credentials. The account allows 6 threads, a per-minute limit far above what a run reaches, and 100,000
   requests a day. A raw answer can be large (about 600 KB for a popular game, mostly ROM-hack and ROM lists).
 - All 39 ScreenScraper ids of the old platform table equal `ScreenScraperId` in `Systems.json`; the table has 28 more systems.
+- Steps 5 and 6: everything is in `App/Src/Scraper/Scrape/` (`RetroManagerCore`, no UI). The UI step builds on `ScrapeServices::Create`,
+  `ScrapeSnapshotBuilder::Build`, `ScrapeEngine::Run`, `ScrapeResultApplier::Apply`, `ScrapeReport`, `ScreenScraperCacheFill::Run`. Deviations from the old
+  tool are listed in `Docs/Design/Scraping.md`. Not done (stage 7): alternatives, re-evaluating best matches, cache verification, cross-game location repair,
+  bulk classify, exhaustive mode. The optional real-data test is `App/Tests/RealScrapeTests.cpp` (environment variables in its header). Real check on the
+  working copy of the cache with the trial project, typical configuration (screenshot, box front, logo with a box-front fallback): with no network, 75
+  slots of 25 games answered from the cache in 0.12 s and no request attempted; one network run for 25 games and 75 slots made 61 requests (50 LaunchBox
+  images, 5 ScreenScraper game infos, 6 ScreenScraper images), 67 MB of bodies, 56 downloads and 19 copies, 75 new records and files in 20.6 s;
+  `CacheDump verify` still found every file identical, and the same scope again made no request. The project's own configuration (a dimension search for
+  the box front) was run only without the network (it needs many more requests on a cold cache); the network run used the typical configuration.
