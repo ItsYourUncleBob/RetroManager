@@ -1,0 +1,111 @@
+# Scraping
+
+How a scrape and a ScreenScraper cache fill work (stage 6, steps 5 and 6). The code is in `App/Src/Scraper/Scrape/` and is part of
+`RetroManagerCore` (no UI). The cache it writes is described in `ScrapeCache.md`, the two sources in `ScreenScraper.md` and `LaunchBox.md`.
+Jobs, commands and dialogs (step 7) are built on the classes below; they add no scraping logic.
+
+## Pipeline
+
+```
+ project (main thread)          engine (worker threads, no model access)        project (main thread)
+ ScrapeSnapshotBuilder  ->  ScrapeSnapshot  ->  ScrapeEngine::Run  ->  ScrapeRunResult  ->  ScrapeResultApplier
+                                                  |  ScrapeProgressSink                      ScrapeReport
+                                                  v
+                                          MediaCache.dat, ScreenScraperCache shards, image files
+```
+
+1. **Snapshot** (`ScrapeSnapshotBuilder::Build(document, request, table, purpose)`): plain data, so the workers never touch the model. The scope
+   is `Project`, `System`, `Games` (an explicit list) or `SystemImages`. Project and System scopes take only games that are effectively
+   included (D24); an explicit list takes exactly those games. A slot is *game x media slot*: every `ScraperSystemConfig` that covers the
+   system contributes its `ScraperGameMediaConfig` and the `MixGameMediaSource` of its mixes; a system gets one system slot per system image
+   type (a configuration slot and a mix source of the same type are one). A slot's chain is level 0 (the slot) followed by its fallback
+   children (another game media type, a `StaticFileFallback`, a `ScraperSystemMediaFallback`). A slot is left out when its own
+   `ScraperGameMedia` node exists and its file exists (counted as satisfied), or when the node is `Locked`. A node whose file is gone counts
+   as missing, and the applier replaces it. A reference to a missing absolute file is only noted. A system with no game in a project or system
+   scope gets no system images from that scope. `CacheName` is the game's name at the first scrape and is never changed after.
+2. **Engine** (`ScrapeEngine::Run(snapshot, cancel, sink)`, blocking, `workerThreads` threads): see below.
+3. **Apply** (`ScrapeResultApplier::Apply`, main thread): one `GDTransaction`, so one undo step.
+4. **Report** (`ScrapeReport::Text`, `ScrapeReport::Write`).
+
+## The engine
+
+Per slot the chain is walked lazily: level 0 first, a fallback only when the level before gave nothing.
+
+* **Cache seed first.** Before any network, the slot looks for a record the game already has for that media type in the media cache
+  (the record the user prefers wins, then the old tool's choice). A seed whose file exists satisfies the slot with no request.
+  A record whose file is missing (inside the cache folder) is removed as stale and the slot is resolved live. A missing file that is
+  referenced by an absolute path outside the cache is noted and never removed.
+* **Source order** (`ScrapeSourceOrder`): ScreenScraperOnly is [SS]; LaunchBoxOnly is [LB]; ScreenScraperFirst is [SS, LB];
+  LaunchBoxFirst and Any are [LB, SS] (Any is the project's default source, and the default of that is LaunchBoxFirst). PixelcadeOnly is
+  reported as "not supported yet" and skipped. A dimension search uses [SS] / [LB] / [LB, SS].
+* **LaunchBox** is local data: candidates come from the image index, best match first (the old tool's order), region by the slot's
+  priority (the slot's override, else the project's). Downloads are limited to one at a time. An image whose URL or CRC is already in the cache
+  *for the same platform* is not downloaded again: it is reused (same game: the same record; another game: a copy in that game's folder
+  with its own record).
+* **ScreenScraper**: the catalogue of a game comes from the shard when it is there (its age never matters in a scrape); otherwise one live
+  `GameInfo` per game per run, shared by all slots and workers of that game, through the throttle. A definitive not-found is stored in the
+  shard (`found=false`) and never asked again. A transient error (network, 5xx, rate limit) is retried 3 times with a backoff of
+  2 s x attempt and is never cached; the slot fails with the reason and the next run tries again. A refused login, a blacklisted software
+  name, a closed API, too many unrecognised requests or the daily quota switch ScreenScraper off for the rest of the run: the reason is
+  reported once, and the other source goes on. The learned game id is returned to the caller (the applier sets it when the game has none; an
+  existing id is never overwritten). The media URL is built at the moment of the download and is never stored, logged or reported.
+* **Dimension search** (`ScrapeDimensionRanker`): when a slot asks for a size, the candidates of the source are measured by *peeking* (the
+  first bytes of the file, at most 256 KB) and ranked in one of three modes. Only the winner is downloaded in full. The sizes of the losers
+  are kept in the cache as *peeked-only* records (no file), so the next game with the same image does not peek again. Up to 5 candidates per
+  source (16 for a dimension search) are considered.
+* **Downloads** are validated: the `NOMEDIA` sentinel, an HTML error page and a truncated image (PNG without its end, fewer bytes than
+  `Content-Length`) are failures. A failed download is retried twice at the same address, then the next region candidate, then the next source.
+  There is a 30 s inactivity timeout. A failed download leaves no file. File names are `<type><ext>` in the game's folder, then `_0001`,
+  `_0002` ... (names are reserved under the cache mutex, so workers never take the same one).
+* **System images** come from `systemesListe` (asked once per run) into `<system>/_System/`. LaunchBox has none.
+* **Static files** are used where they are: the result is a record with source `Local` and the absolute path.
+
+### Threading and cache writes
+
+Workers share a `ScrapeRunState` (cancel flag, counts, notes, ScreenScraper switch) and a `ScrapeCacheAccess`, which wraps the media store and
+the shards behind one mutex. Network calls are made outside the mutex. The stores are saved every 200 changes or 60 seconds, and at the end of
+the run, also after a cancel. `MediaCache.dat` and the shards are written the way `ScrapeCache.md` says (temporary file, then rename); a
+crash loses at most the changes since the last save, and a file written to disk without a record is simply seen as unknown next time.
+The run holds the `ScrapeCacheLock` for its whole duration. Before any work the run fails (with an `Error`, and the cache untouched) when
+the cache folder does not exist, when the lock is held, or when `MediaCache.dat` is present and cannot be read.
+
+Cancel is polled between steps and passed to the HTTP client; a cancelled run returns the results so far (the rest as `Skipped`).
+
+## Apply
+
+`ScrapeResultApplier::Apply(document, stack, run, cache, undoText)` creates `ScraperSystem` and `ScraperGame` nodes as needed, sets
+`CacheName` once, creates the slot's `ScraperGameMedia` (named after the media type, `ConfigRef` = the slot, the fields of the cache
+record) or replaces the one whose file was gone, never touches a `Locked` node, creates `ScraperSystemMedia`, sets the learned
+`ScreenScraperGameId` when empty, sets `HasAlternatives` when the cache holds more than one version, and removes stale nodes. If nothing
+changes, no undo step is made.
+
+## Report
+
+`ScrapeReport::Text(run, projectName, generated)` is plain text: the counts by outcome, the requests, ScreenScraper's status, the notes and,
+per game, the slots that were filled by work, that failed or were not found. Texts of failures are made safe where they are made (no
+credential, no un-redacted URL). `ScrapeReport::Write(projectFolder, text)` writes `ScrapeReport.txt` atomically.
+
+## Cache fill
+
+`ScreenScraperCacheFill(inputs, options).Run(snapshot, cancel, sink)` takes a snapshot built with `Purpose::CacheFill` (games only). For
+each included game that has no shard entry (with `refreshOlder`, also entries older than `refreshDays`) it makes one `GameInfo`, on as many
+threads as the throttle allows (the account's limits from `UserInfo`). A found game gets a shard entry and its raw answer is kept; a
+not-found game is remembered; transient errors are retried and then left for next time; a quota, refused login or closed API stops the run
+cleanly. No media is downloaded. The shards are saved periodically and at the end, so a run that is cancelled, stopped or crashed is resumed
+simply by running it again. Progress is `done / toFetch`, found, not found, failed, the requests made and what the account has left.
+
+## Not here (stage 7)
+
+Fetching alternatives and their counts, re-evaluating best matches, verifying the media cache, repairing cross-game locations, bulk
+classify and the exhaustive mode.
+
+## Deviations from the old tool
+
+* ScreenScraper is also switched off for "too many unrecognised requests" (the old tool carried on and kept being refused).
+* A cache hit whose file is missing is removed and resolved live (the old tool kept the record).
+* Candidate caps (5 per source, 16 for a dimension search) are new.
+* LaunchBox peeks and downloads share the one-download gate.
+
+## Measurements
+
+See the task document (`Docs/Tasks/2026-12-27-scraper-core-and-cache.md`) for the figures of the real-data check.

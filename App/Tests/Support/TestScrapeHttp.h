@@ -38,6 +38,8 @@ public:
     [[nodiscard]] std::size_t Count(std::string_view urlContains) const;
     // The requests that asked for a limited body (the peeks); the biggest limit asked is in `BiggestLimit`.
     [[nodiscard]] std::size_t CountLimited() const;
+    // The most requests that were in flight together (every answer takes a few milliseconds).
+    [[nodiscard]] int MaxConcurrent() const;
     [[nodiscard]] std::uint64_t BiggestLimit() const;
     // The User-Agent of every request must be this (the test of the softname); empty when all were.
     [[nodiscard]] std::string WrongUserAgent(std::string_view expected) const;
@@ -59,6 +61,8 @@ private:
     std::vector<RouteEntry> m_routes;
     std::vector<std::string> m_urls;
     std::vector<std::string> m_agents;
+    mutable std::atomic<int> m_inFlight{0};
+    mutable std::atomic<int> m_maxInFlight{0};
     std::vector<std::uint64_t> m_limits;
     std::atomic<bool> m_failAll{false};
     std::size_t m_cancelAfter = 0;

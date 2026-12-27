@@ -78,9 +78,9 @@ void Fill(FillShared& shared)
                 else
                     ++shared.counts.notFound;
             }
-            else if (answer.error().error == ScreenScraperError::Cancelled)
+            else if (answer.error().error == ScreenScraperError::Cancelled || !shared.state->ScreenScraperEnabled())
             {
-                // Not counted: the game was not answered.
+                // Not counted: the game was not answered (cancelled, or ScreenScraper was switched off by this very answer).
             }
             else
             {

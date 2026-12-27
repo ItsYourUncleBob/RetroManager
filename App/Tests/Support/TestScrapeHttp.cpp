@@ -1,6 +1,8 @@
 #include "Support/TestScrapeHttp.h"
 
 #include <algorithm>
+#include <chrono>
+#include <thread>
 
 namespace RetroManagerTests
 {
@@ -32,7 +34,8 @@ void TestScrapeHttp::Route(std::string urlContains, Result result)
 void TestScrapeHttp::RouteSequence(std::string urlContains, std::vector<Result> results)
 {
     const std::scoped_lock lock(m_mutex);
-    m_routes.push_back(RouteEntry{std::move(urlContains), std::move(results), 0});
+    // A later route wins over an earlier one that matches the same address.
+    m_routes.insert(m_routes.begin(), RouteEntry{std::move(urlContains), std::move(results), 0});
 }
 
 void TestScrapeHttp::CancelAfter(std::size_t count, std::atomic<bool>* flag)
@@ -62,6 +65,11 @@ std::size_t TestScrapeHttp::Count(std::string_view urlContains) const
         if (url.find(urlContains) != std::string::npos)
             ++count;
     return count;
+}
+
+int TestScrapeHttp::MaxConcurrent() const
+{
+    return m_maxInFlight.load();
 }
 
 std::size_t TestScrapeHttp::CountLimited() const
@@ -107,6 +115,17 @@ TestScrapeHttp::Result TestScrapeHttp::Send(const GDHttpRequest& request, const 
     if (cancel != nullptr && cancel->load())
         return std::unexpected(GDHttpClient::CancelledError());
     Result result = std::unexpected(Error("no route for the request"));
+    const int inFlight = ++m_inFlight;
+    int seen = m_maxInFlight.load();
+    while (inFlight > seen && !m_maxInFlight.compare_exchange_weak(seen, inFlight))
+    {
+    }
+    struct Leave
+    {
+        std::atomic<int>& counter;
+        ~Leave() { --counter; }
+    } leave{m_inFlight};
+    std::this_thread::sleep_for(std::chrono::milliseconds(3));
     {
         const std::scoped_lock lock(m_mutex);
         m_urls.push_back(request.url);

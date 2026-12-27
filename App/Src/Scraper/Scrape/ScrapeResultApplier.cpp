@@ -296,7 +296,8 @@ void Session::Run(GDItem& scrapedData, GDItem& systems, const ScrapeRunResult& r
                         game = candidate;
             if (game == nullptr && create)
                 game = ScraperGameOf(*system, result);
-            games[result.gameId] = game;
+            if (game != nullptr)
+                games[result.gameId] = game;
             return game;
         };
 
