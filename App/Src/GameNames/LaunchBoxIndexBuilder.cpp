@@ -18,6 +18,8 @@ bool LaunchBoxIndexBuilder::HasData(const std::filesystem::path& folder)
 
 bool LaunchBoxIndexBuilder::WantsField(std::string_view recordType, std::string_view field) const
 {
+    if (m_extra != nullptr && m_extra->WantsField(recordType, field))
+        return true;
     if (recordType == "Game")
         return field == "DatabaseID" || field == "Name" || field == "Platform";
     if (recordType == "GameAlternateName")
@@ -29,6 +31,8 @@ bool LaunchBoxIndexBuilder::WantsField(std::string_view recordType, std::string_
 
 void LaunchBoxIndexBuilder::OnRecord(const LaunchBoxRecord& record)
 {
+    if (m_extra != nullptr)
+        m_extra->OnRecord(record);
     if (record.type == "Game")
     {
         const std::string& idText = record.Field("DatabaseID");
@@ -59,10 +63,14 @@ void LaunchBoxIndexBuilder::OnRecord(const LaunchBoxRecord& record)
 }
 
 std::expected<std::shared_ptr<const LaunchBoxNameIndex>, GenericData::Error> LaunchBoxIndexBuilder::Build(const std::filesystem::path& folder,
-                                                                                                      const std::atomic<bool>* cancel)
+                                                                                                      const std::atomic<bool>* cancel,
+                                                                                                      LaunchBoxRecordSink* extra,
+                                                                                                      std::atomic<std::uint64_t>* bytesRead)
 {
     using GenericData::Error;
     LaunchBoxIndexBuilder builder;
+    builder.m_extra = extra;
+    std::uint64_t bytesBase = 0;
     const std::filesystem::path files[] = {folder / MetadataFile, folder / FilesFile};
     for (const std::filesystem::path& file : files)
     {
@@ -72,7 +80,10 @@ std::expected<std::shared_ptr<const LaunchBoxNameIndex>, GenericData::Error> Lau
         DatCharReader input(file);
         if (!input.IsOpen())
             return std::unexpected(Error(std::format("cannot read {}", GenericData::Path::ToNativeUtf8(file))));
-        const LaunchBoxReadResult result = LaunchBoxRecordReader::Read(input, builder, cancel);
+        const LaunchBoxReadResult result = LaunchBoxRecordReader::Read(input, builder, cancel, bytesRead, bytesBase);
+        std::error_code sizeError;
+        const std::uintmax_t size = std::filesystem::file_size(file, sizeError);
+        bytesBase += sizeError ? 0 : size;
         if (result.cancelled)
             return std::unexpected(Error("cancelled"));
         if (result.damaged && required)

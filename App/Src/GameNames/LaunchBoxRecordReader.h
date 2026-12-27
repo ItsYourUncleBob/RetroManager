@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 
 #include "Identify/DatCharReader.h"
@@ -28,7 +29,9 @@ class LaunchBoxRecordReader
 public:
     LaunchBoxRecordReader() = delete;
 
-    static LaunchBoxReadResult Read(DatCharReader& input, LaunchBoxRecordSink& sink, const std::atomic<bool>* cancel);
+    // `bytesRead` (optional) is set to `bytesBase` plus the bytes consumed, every megabyte or so (progress for a caller that reads several files).
+    static LaunchBoxReadResult Read(DatCharReader& input, LaunchBoxRecordSink& sink, const std::atomic<bool>* cancel, std::atomic<std::uint64_t>* bytesRead = nullptr,
+                                    std::uint64_t bytesBase = 0);
 };
 
 } // namespace RetroManager

@@ -36,6 +36,13 @@ std::expected<std::shared_ptr<const LaunchBoxNameIndex>, GenericData::Error> Lau
     return index;
 }
 
+void LaunchBoxIndexStore::Offer(const std::filesystem::path& folder, std::shared_ptr<const LaunchBoxNameIndex> index)
+{
+    const std::lock_guard<std::mutex> lock(s_mutex);
+    s_index = std::move(index);
+    s_stamp = StampOf(folder);
+}
+
 void LaunchBoxIndexStore::Clear()
 {
     const std::lock_guard<std::mutex> lock(s_mutex);

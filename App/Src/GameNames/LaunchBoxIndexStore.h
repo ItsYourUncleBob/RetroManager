@@ -25,6 +25,9 @@ public:
     [[nodiscard]] static std::expected<std::shared_ptr<const LaunchBoxNameIndex>, GenericData::Error> Get(const std::filesystem::path& folder,
                                                                                                      const std::atomic<bool>* cancel,
                                                                                                      bool* built = nullptr);
+    // Keeps an index somebody else built from this folder (the scraper's index build makes both in one pass): the next Get finds it while the
+    // size and time of the files are those now. The caller makes sure the files did not change during the build.
+    static void Offer(const std::filesystem::path& folder, std::shared_ptr<const LaunchBoxNameIndex> index);
     // Forgets the kept index (tests).
     static void Clear();
 

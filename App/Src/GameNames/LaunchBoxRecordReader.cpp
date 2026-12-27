@@ -50,7 +50,10 @@ std::string_view Trim(std::string_view text)
 class Parser
 {
 public:
-    Parser(DatCharReader& input, LaunchBoxRecordSink& sink, const std::atomic<bool>* cancel) : m_in(input), m_sink(sink), m_cancel(cancel) {}
+    Parser(DatCharReader& input, LaunchBoxRecordSink& sink, const std::atomic<bool>* cancel, std::atomic<std::uint64_t>* bytesRead, std::uint64_t bytesBase)
+        : m_in(input), m_sink(sink), m_cancel(cancel), m_bytesRead(bytesRead), m_bytesBase(bytesBase)
+    {
+    }
 
     LaunchBoxReadResult Run()
     {
@@ -75,10 +78,15 @@ public:
                 else
                     m_text += static_cast<char>(c);
             }
-            if ((++counter & 0xFFFFFu) == 0 && m_cancel != nullptr && m_cancel->load())
+            if ((++counter & 0xFFFFFu) == 0)
             {
-                m_result.cancelled = true;
-                return m_result;
+                if (m_bytesRead != nullptr)
+                    m_bytesRead->store(m_bytesBase + m_in.Position());
+                if (m_cancel != nullptr && m_cancel->load())
+                {
+                    m_result.cancelled = true;
+                    return m_result;
+                }
             }
         }
         if (c == -2)
@@ -289,6 +297,8 @@ private:
     DatCharReader& m_in;
     LaunchBoxRecordSink& m_sink;
     const std::atomic<bool>* m_cancel;
+    std::atomic<std::uint64_t>* m_bytesRead;
+    std::uint64_t m_bytesBase;
     LaunchBoxReadResult m_result;
     LaunchBoxRecord m_record;
     std::string m_field;
@@ -299,9 +309,10 @@ private:
 
 } // namespace
 
-LaunchBoxReadResult LaunchBoxRecordReader::Read(DatCharReader& input, LaunchBoxRecordSink& sink, const std::atomic<bool>* cancel)
+LaunchBoxReadResult LaunchBoxRecordReader::Read(DatCharReader& input, LaunchBoxRecordSink& sink, const std::atomic<bool>* cancel,
+                                                std::atomic<std::uint64_t>* bytesRead, std::uint64_t bytesBase)
 {
-    return Parser(input, sink, cancel).Run();
+    return Parser(input, sink, cancel, bytesRead, bytesBase).Run();
 }
 
 } // namespace RetroManager

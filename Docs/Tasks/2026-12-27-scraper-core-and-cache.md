@@ -62,7 +62,7 @@ for included games (D24). After this stage the scraped tree of a project is fill
 - [x] 1 Library HTTP additions and login store
 - [x] 2 Cache format, stores, `CacheDump`, byte-for-byte check on the real cache (2026-12-27; `Docs/Design/ScrapeCache.md`)
 - [x] 3 ScreenScraper client, tables, credentials, throttle (design: `Docs/Design/ScreenScraper.md`)
-- [ ] 4 LaunchBox download, unpack, image index
+- [x] 4 LaunchBox download, unpack, image index (2026-12-27; `Docs/Design/LaunchBox.md`)
 - [ ] 5 Scrape job
 - [ ] 6 Cache-fill job
 - [ ] 7 UI
@@ -75,6 +75,10 @@ for included games (D24). After this stage the scraped tree of a project is fill
 ## Notes / Open questions
 
 - The user still opens a rewritten cache copy with the old RetroScraper to confirm it reads it (plan, step 2).
+- Step 4: one pass over `Metadata.xml` builds the stage 4 name index and the image index (`LaunchBoxIndexBuilder::Build` takes an extra sink);
+  the scraper keeps the old tool's name rules (not the filter's) and its index equals the old `lbindex.dat` of the same data record for record.
+  `CMakeLists.txt` gained the `App/Src/Scraper` globs and `GDNet` for `RetroManagerCore`; the other steps need the same two lines. Not done:
+  the scrape job, the UI commands (the task classes are ready), the text metadata of D28.
 - Whether imported media keeps the source's layout or is renamed at export is still open from stage 5 (stage 9).
 - Step 2, facts found on the real cache (2026-12-27; no names): `MediaCache.dat` version 4, 40,501 records; 37 shards, 36 of version 4 (3,713
   games) and one of version 3 (the old tool drops such a shard on load, and so does the new code). Every version 4 file is re-serialised
@@ -86,7 +90,7 @@ for included games (D24). After this stage the scraped tree of a project is fill
   `QHash`); an older shard version is dropped as the old tool does, every other unreadable file is an Error and is never overwritten.
 - Step 2, left for later steps: the LaunchBox index (`lbindex.dat`), `ScreenScraperCache/Raw/`, the `CacheMigration` of the old `.gdeprj`
   (not ported, not needed), and the test with the old RetroScraper opening a cache RetroManager changed (user, on a copy).
-- Step 3 (done on branch `stage6-screenscraper`): the client, parser, tables, throttle, account, raw store and developer-credential
+- Step 3: the client, parser, tables, throttle, account, raw store and developer-credential
   decoding are in `App/Src/Scraper/ScreenScraper`, with offline tests. A real check (a handful of requests) confirmed the account limits are
   read from `ssuserInfos`, three well-known games are found by file name and system alone, a media file downloads as a PNG, and a saved raw
   answer holds none of the credentials. The account allows 6 threads, a per-minute limit far above what a run reaches, and 100,000

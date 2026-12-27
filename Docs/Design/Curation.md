@@ -40,6 +40,10 @@ last one for the session (key: folder, size and time of the two files). A game n
 characters, with more than 3 ids, or made only of noise words are dropped. The index is **optional**: without it the filter works by
 title scores only, which is what the tests use by default.
 
+The scraper's image index (`Docs/Design/LaunchBox.md`) is built in the same pass over the two files: `LaunchBoxIndexBuilder::Build` can hand
+every record to a second sink, and `LaunchBoxImageIndexStore` offers the finished name index to `LaunchBoxIndexStore::Offer`. The scraper keeps the
+old tool's own name rules; this index's rules (above) are the filter's.
+
 No disk cache. Measured on the real 499 MB `Metadata.xml` and 14 MB `Files.xml` (Release): 183,052 games, 231,427 name keys, 9,763 arcade
 files, **built in 4.4 s**, peak working set 119 MB. The old tool's binary cache was written because its Qt parse was slower; 4.4 s once per
 session, under the progress dialog, does not justify a cache file format that has to be versioned.
