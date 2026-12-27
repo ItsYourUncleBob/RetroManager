@@ -60,7 +60,7 @@ for included games (D24). After this stage the scraped tree of a project is fill
 
 - [x] Developer credentials file in place and ignored
 - [ ] 1 Library HTTP additions and login store
-- [ ] 2 Cache format, stores, `CacheDump`, byte-for-byte check on the real cache
+- [x] 2 Cache format, stores, `CacheDump`, byte-for-byte check on the real cache (2026-12-27; `Docs/Design/ScrapeCache.md`)
 - [ ] 3 ScreenScraper client, tables, credentials, throttle
 - [ ] 4 LaunchBox download, unpack, image index
 - [ ] 5 Scrape job
@@ -76,3 +76,13 @@ for included games (D24). After this stage the scraped tree of a project is fill
 
 - The user still opens a rewritten cache copy with the old RetroScraper to confirm it reads it (plan, step 2).
 - Whether imported media keeps the source's layout or is renamed at export is still open from stage 5 (stage 9).
+- Step 2, facts found on the real cache (2026-12-27; no names): `MediaCache.dat` version 4, 40,501 records; 37 shards, 36 of version 4 (3,713
+  games) and one of version 3 (the old tool drops such a shard on load, and so does the new code). Every version 4 file is re-serialised
+  identical to the byte, also through the real load and save path. The file has many null strings and no empty ones, no non-BMP text, no unpaired
+  surrogates; every QDateTime is local time (specification 0) and plausible; 47 records have an absolute storage location. Folder names in the
+  cache are the system ids (`CacheId` and folder name agree for all 39 old platforms). The system id of a not-found game is null.
+- Step 2, decisions: a QString is `CacheString` (UTF-8 text plus a null flag; WTF-8 for unpaired surrogates); the stores keep the raw enum and
+  platform integers; record order is file order (media: id order, shards: file order, new entries last, because the old shard order came from a
+  `QHash`); an older shard version is dropped as the old tool does, every other unreadable file is an Error and is never overwritten.
+- Step 2, left for later steps: the LaunchBox index (`lbindex.dat`), `ScreenScraperCache/Raw/`, the `CacheMigration` of the old `.gdeprj`
+  (not ported, not needed), and the test with the old RetroScraper opening a cache RetroManager changed (user, on a copy).

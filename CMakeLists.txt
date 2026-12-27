@@ -68,7 +68,9 @@ file(GLOB_RECURSE RetroCoreSources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Export/*.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Export/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Bios/*.h"
-    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Bios/*.cpp")
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Bios/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Scraper/Cache/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Scraper/Cache/*.cpp")
 # The program's own file is not part of the library.
 list(FILTER RetroCoreSources EXCLUDE REGEX "/App/Src/ImageTool/Main[.]cpp$")
 add_library(RetroManagerCore STATIC ${RetroCoreSources})
@@ -83,6 +85,12 @@ target_link_libraries(RetroImageTool PRIVATE RetroManagerCore GDWarnings)
 if(RETRO_IMAGE_TOOL_ONLY)
     return()
 endif()
+
+# CacheDump: a console program that prints a scrape cache and checks that it reads and writes back unchanged (App/Src/CacheDump, Docs/Design/ScrapeCache.md).
+# No UI, no SDL; the system table of the build names the platforms of the records.
+add_executable(CacheDump App/Src/CacheDump/Main.cpp)
+target_link_libraries(CacheDump PRIVATE RetroManagerCore GDWarnings)
+target_compile_definitions(CacheDump PRIVATE RETRO_ASSETS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/App/Assets")
 
 # RetroManagerUi: the application's own widgets, dialogs and editor extensions (App/Src/Views).
 file(GLOB_RECURSE RetroUiSources CONFIGURE_DEPENDS
