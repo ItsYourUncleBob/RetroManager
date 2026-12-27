@@ -27,9 +27,14 @@ std::expected<void, Error> ScreenScraperAccount::Remove(GenericData::GDLoginStor
 
 ScreenScraperCredentials ScreenScraperAccount::MakeCredentials(const std::optional<GDLogin>& login)
 {
+    return MakeCredentials(login, ScreenScraperDevCredentials::DevId(), ScreenScraperDevCredentials::DevPassword());
+}
+
+ScreenScraperCredentials ScreenScraperAccount::MakeCredentials(const std::optional<GDLogin>& login, const std::string& devId, const std::string& devPassword)
+{
     ScreenScraperCredentials credentials;
-    credentials.devId = ScreenScraperDevCredentials::DevId();
-    credentials.devPassword = ScreenScraperDevCredentials::DevPassword();
+    credentials.devId = devId;
+    credentials.devPassword = devPassword;
     if (login)
     {
         credentials.userName = login->userName;

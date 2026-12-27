@@ -69,6 +69,10 @@ public:
     // Runs a plan under the progress dialog.
     bool StartExportRun(std::shared_ptr<const ExportRunPlan> plan, ExportOptions options, std::string command);
 
+    // Runs any other job (the scraping jobs) under the progress dialog, `dialogWidth` logical units wide; the same checks as the others. The
+    // command that started it learns of its end through JobEnded (or JobAbandoned).
+    bool StartJob(std::unique_ptr<RetroRunnerJob> job, float dialogWidth = 420.0f);
+
     // The state of IsBusy changed.
     GenericData::Signal<> BusyChanged;
     // A Filter By List File job ended without being cancelled (also when it failed: the result says so), after its progress dialog closed.
@@ -83,16 +87,24 @@ public:
     // says cancelled and nothing else).
     GenericData::Signal<const ExportRunResult&> ExportRunFinished;
 
+    // A job that StartJob started has ended (the second argument: it was cancelled, which a job that finishes its own way after Cancel does
+    // not report). Emitted after BusyChanged and after the progress dialog was told, so the slot may start the next step.
+    GenericData::Signal<RetroRunnerJob&, bool> JobEnded;
+    // The document is closing: the job was dropped at once and will not report JobEnded.
+    GenericData::Signal<RetroRunnerJob&> JobAbandoned;
+
 private:
     bool CanStart(GenericData::GDDocument*& document) const;
     // Starts the job under the progress dialog.
-    void Adopt(std::unique_ptr<RetroRunnerJob> job);
+    void Adopt(std::unique_ptr<RetroRunnerJob> job, float dialogWidth = 420.0f);
     void OnJobFinished(GenericData::GDEJob* job, bool cancelled);
     void OnDialogClosed(GenericData::GDEDialogResult result);
     void OnDocumentClosing(GenericData::GDDocument& document);
 
     GenericData::GDEEditorApplication& m_editor;
     RetroRunnerJob* m_job = nullptr;
+    // Jobs of StartJob (the others are known by their type).
+    bool m_jobIsGeneric = false;
     GenericData::GDEProgressDialog* m_dialog = nullptr;
 };
 

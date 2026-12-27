@@ -127,12 +127,24 @@ bool RetroJobController::StartExportRun(std::shared_ptr<const ExportRunPlan> pla
     return true;
 }
 
-void RetroJobController::Adopt(std::unique_ptr<RetroRunnerJob> job)
+bool RetroJobController::StartJob(std::unique_ptr<RetroRunnerJob> job, float dialogWidth)
+{
+    GDDocument* document = nullptr;
+    if (!CanStart(document) || job == nullptr)
+        return false;
+    Adopt(std::move(job), dialogWidth);
+    m_jobIsGeneric = true;
+    return true;
+}
+
+void RetroJobController::Adopt(std::unique_ptr<RetroRunnerJob> job, float dialogWidth)
 {
     m_job = job.get();
+    m_jobIsGeneric = false;
     GDEProgressDialogOptions options;
     options.title = job->Command();
     options.cancellable = true;
+    options.size = {dialogWidth, options.size.height};
     m_dialog = GDEProgressDialog::Run(m_editor.MainWindow(), m_editor.Application().Jobs(), std::move(job), options);
     m_dialog->Closed.Connect(this, &RetroJobController::OnDialogClosed);
     BusyChanged.Emit();
@@ -148,8 +160,13 @@ void RetroJobController::OnJobFinished(GDEJob* job, bool cancelled)
 {
     if (job == m_job && job != nullptr)
     {
+        RetroRunnerJob* const ended = m_job;
+        const bool generic = m_jobIsGeneric;
         m_job = nullptr;
+        m_jobIsGeneric = false;
         BusyChanged.Emit();
+        if (generic)
+            JobEnded.Emit(*ended, cancelled);
         if (!cancelled)
         {
             if (const auto* filter = dynamic_cast<const ListFilterJob*>(job))
@@ -187,9 +204,13 @@ void RetroJobController::OnDocumentClosing(GDDocument& document)
         return;
     // The job still lives in the runner until its next turn; its service is dropped now, while the document is still valid.
     RetroRunnerJob* job = m_job;
+    const bool generic = m_jobIsGeneric;
     m_job = nullptr;
+    m_jobIsGeneric = false;
     job->Abandon();
     BusyChanged.Emit();
+    if (generic)
+        JobAbandoned.Emit(*job);
 }
 
 } // namespace RetroManager

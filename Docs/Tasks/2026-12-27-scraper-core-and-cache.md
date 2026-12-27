@@ -65,7 +65,7 @@ for included games (D24). After this stage the scraped tree of a project is fill
 - [x] 4 LaunchBox download, unpack, image index (2026-12-27; `Docs/Design/LaunchBox.md`)
 - [x] 5 Scrape job (2026-12-27; engine, snapshot, applier, report; `Docs/Design/Scraping.md`)
 - [x] 6 Cache-fill job (2026-12-27; `ScreenScraperCacheFill`)
-- [ ] 7 UI
+- [x] 7 UI (2026-12-27; `RetroScrapeCommands`, `RetroScreenScraperAccountDialog`, jobs under the progress dialog; UI part of `Docs/Design/Scraping.md`; library: `GDETextField` password mode. Apply runs synchronously on the main thread; `ScrapeScopeRequest::romFolder` is left empty from the UI)
 - [ ] 8 Real trial and measurements
 - [ ] 9 Documents
 - [ ] Exit: with the cache copy, a project's systems scrape with no downloads for media already cached; new media

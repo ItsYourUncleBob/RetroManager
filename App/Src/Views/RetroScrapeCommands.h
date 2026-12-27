@@ -1,0 +1,183 @@
+#pragma once
+
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "Scraper/Scrape/ScrapeEnvironment.h"
+#include "Scraper/Scrape/ScrapeResult.h"
+#include "Scraper/Scrape/ScrapeResultApplier.h"
+#include "Scraper/Scrape/ScrapeSnapshot.h"
+#include "Scraper/Scrape/ScreenScraperCacheFill.h"
+#include "Signals.h"
+#include "UniqueId.h"
+
+namespace GenericData
+{
+class GDDocument;
+class GDEEditorApplication;
+class GDEMenuModel;
+class GDEMessageDialog;
+enum class GDEDialogResult;
+} // namespace GenericData
+
+namespace RetroManager
+{
+
+class RetroRunnerJob;
+class RetroScreenScraperAccountDialog;
+class RetroServiceCommands;
+class RetroSystem;
+class RetroGame;
+
+// The scraping commands: the "Scrape" submenu of the Collection menu and the context entries of the project tree.
+//
+//   Scrape Project           every included game of the project (the slots of the scraper configuration that are not filled yet)
+//   Scrape System            the selected system (or the system of the selected game), included games only
+//   Scrape Game              the selected game or games, included or not
+//   Scrape System Images     the images of the selected system itself (its logo ...); without a selected system, of every system
+//   Fill ScreenScraper Cache one ScreenScraper lookup for every included game that is not in the cache yet (a project, or the selected system)
+//   Download LaunchBox Data  downloads Metadata.zip, unpacks it and builds the index; the old data is replaced only after a complete download
+//   ScreenScraper Account... the dialog: user name, password, Test, Save, Remove
+//
+// All but the account dialog are disabled while a job runs, without a project and when the project has no scrape cache folder. The flow of
+// a scrape: the local part of the services and the snapshot are made on the main thread (no network); the run (ScreenScraper is connected
+// first) goes on a worker under the progress dialog; when it ends the results are applied through the command stack as ONE undo step, the
+// report goes to the Output panel (the summary and the failures first, capped) and to ScrapeReport.txt in the project folder, and the status
+// bar shows the summary. Cancel keeps what the run found: the files are in the cache already, so the results received so far are applied
+// (the project then holds exactly what the cache holds), and the report says the run was cancelled.
+//
+// The network, the login store and the clock come from a ScrapeEnvironment: the real one is made at the first use; tests give theirs
+// first (SetEnvironment) and never touch the real services.
+class RetroScrapeCommands : public GenericData::SignalReceiver
+{
+public:
+    static constexpr std::string_view ScrapeProjectId = "Retro.ScrapeProject";
+    static constexpr std::string_view ScrapeSystemId = "Retro.ScrapeSystem";
+    static constexpr std::string_view ScrapeGameId = "Retro.ScrapeGame";
+    static constexpr std::string_view ScrapeSystemImagesId = "Retro.ScrapeSystemImages";
+    static constexpr std::string_view FillScreenScraperCacheId = "Retro.FillScreenScraperCache";
+    static constexpr std::string_view DownloadLaunchBoxDataId = "Retro.DownloadLaunchBoxData";
+    static constexpr std::string_view ScreenScraperAccountId = "Retro.ScreenScraperAccount";
+    static constexpr std::string_view MenuTitle = "Scra&pe";
+    static constexpr std::string_view SystemsClassName = "RetroSystems";
+    static constexpr std::string_view SystemClassName = "RetroSystem";
+    static constexpr std::string_view GameClassName = "RetroGame";
+    // The width of the progress dialog of the scraping jobs (their status line is long).
+    static constexpr float ProgressDialogWidth = 760.0f;
+
+    // Registers the commands and the project tree's context entries.
+    RetroScrapeCommands(GenericData::GDEEditorApplication& editor, RetroServiceCommands& services);
+    ~RetroScrapeCommands() override;
+    RetroScrapeCommands(const RetroScrapeCommands&) = delete;
+    RetroScrapeCommands& operator=(const RetroScrapeCommands&) = delete;
+
+    // The "Scrape" submenu, added to the Collection menu.
+    void BuildMenu(GenericData::GDEMenuModel& model) const;
+
+    // What the commands reach the outside through. Give the tests' environment before the first command; without one the real environment is
+    // made the first time a command needs it.
+    void SetEnvironment(ScrapeEnvironment environment);
+    [[nodiscard]] const ScrapeEnvironment& Environment();
+
+    void ScrapeProject();
+    void ScrapeSystem();
+    void ScrapeGame();
+    void ScrapeSystemImages();
+    void FillScreenScraperCache();
+    void DownloadLaunchBoxData();
+    // Opens the account dialog (nothing while it is open or a job runs).
+    void ShowAccountDialog();
+
+    [[nodiscard]] bool CanScrapeProject() const;
+    [[nodiscard]] bool CanScrapeSystem() const;
+    [[nodiscard]] bool CanScrapeGame() const;
+    [[nodiscard]] bool CanScrapeSystemImages() const;
+    [[nodiscard]] bool CanFillScreenScraperCache() const;
+    [[nodiscard]] bool CanDownloadLaunchBoxData() const;
+    [[nodiscard]] bool CanShowAccountDialog() const;
+
+    // True from the start of a command until its flow has ended (a dialog is open or a job runs).
+    [[nodiscard]] bool IsBusy() const { return m_stage != Stage::Idle; }
+    [[nodiscard]] RetroScreenScraperAccountDialog* AccountDialog() const { return m_account; }
+    [[nodiscard]] GenericData::GDEMessageDialog* MessageDialog() const { return m_message; }
+
+    // What the last command of each kind did.
+    [[nodiscard]] const ScrapeRunResult& LastScrape() const { return m_lastScrape; }
+    [[nodiscard]] const ScrapeApplyReport& LastApply() const { return m_lastApply; }
+    [[nodiscard]] const ScreenScraperCacheFillResult& LastFill() const { return m_lastFill; }
+    // The text last written to the Output panel by a command, and the path of the last report file ("" when none was written).
+    [[nodiscard]] const std::string& LastLogText() const { return m_lastLog; }
+    [[nodiscard]] const std::string& LastReportFile() const { return m_lastReportFile; }
+    // The status bar text of the last command.
+    [[nodiscard]] const std::string& LastStatus() const { return m_lastStatus; }
+    // The LaunchBox download: whether the files are in place, whether the index was built, and why not.
+    [[nodiscard]] bool LastLaunchBoxDownloaded() const { return m_lastLaunchBoxDownloaded; }
+    [[nodiscard]] bool LastLaunchBoxIndexed() const { return m_lastLaunchBoxIndexed; }
+    // How many commands have run to their end (tests wait for it).
+    [[nodiscard]] std::size_t RunCount() const { return m_runCount; }
+
+private:
+    enum class Stage
+    {
+        Idle,
+        Message,
+        Running,
+        Account
+    };
+    enum class Kind
+    {
+        None,
+        Scrape,
+        Fill,
+        LaunchBox
+    };
+
+    void Register(GenericData::GDEEditorApplication& editor, std::string_view id, const char* label, const char* description, void (RetroScrapeCommands::*run)(),
+                  bool (RetroScrapeCommands::*can)() const);
+    // A project is open, the system table is loaded, no job runs, no question is open, and the project has a scrape cache folder.
+    [[nodiscard]] bool CanRun() const;
+    [[nodiscard]] bool HasCacheFolder() const;
+    // The selected system, or the system of the selected game, or null.
+    [[nodiscard]] RetroSystem* TargetSystem() const;
+    [[nodiscard]] std::vector<RetroGame*> SelectedGames() const;
+
+    void BeginScrape(ScrapeScopeRequest request, std::string command);
+    void BeginFill(ScrapeScopeRequest request, std::string command);
+    void Fail(const std::string& command, const std::string& text);
+    void OnMessageClosed(GenericData::GDEDialogResult result);
+    void OnAccountClosed(GenericData::GDEDialogResult result);
+    void OnJobEnded(RetroRunnerJob& job, bool cancelled);
+    void OnJobAbandoned(RetroRunnerJob& job);
+    void FinishScrape(RetroRunnerJob& job, bool cancelled);
+    void FinishFill(RetroRunnerJob& job, bool cancelled);
+    void FinishLaunchBox(RetroRunnerJob& job, bool cancelled);
+    void Report(const std::string& text, const std::string& status);
+    [[nodiscard]] static std::string GeneratedText();
+
+    GenericData::GDEEditorApplication& m_editor;
+    RetroServiceCommands& m_services;
+    ScrapeEnvironment m_environment;
+    bool m_hasEnvironment = false;
+    Stage m_stage = Stage::Idle;
+    Kind m_kind = Kind::None;
+    RetroRunnerJob* m_job = nullptr;
+    GenericData::GDDocument* m_document = nullptr;
+    std::string m_command;
+    ScrapeRunResult m_lastScrape;
+    ScrapeApplyReport m_lastApply;
+    ScreenScraperCacheFillResult m_lastFill;
+    std::string m_lastLog;
+    std::string m_lastReportFile;
+    std::string m_lastStatus;
+    bool m_lastLaunchBoxDownloaded = false;
+    bool m_lastLaunchBoxIndexed = false;
+    std::size_t m_runCount = 0;
+    RetroScreenScraperAccountDialog* m_account = nullptr;
+    GenericData::GDEMessageDialog* m_message = nullptr;
+    GenericData::Connection m_accountClosed;
+    GenericData::Connection m_messageClosed;
+};
+
+} // namespace RetroManager

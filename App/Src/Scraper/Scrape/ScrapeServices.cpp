@@ -17,9 +17,7 @@ namespace RetroManager
 
 using GenericData::Error;
 
-std::expected<std::unique_ptr<ScrapeServices>, Error> ScrapeServices::Create(const GenericData::GDDocument& document, const RetroSystemTable& table, GenericData::GDHttpClient& http,
-                                                                            GenericData::GDLoginStore* loginStore, ScreenScraperClock& clock,
-                                                                            const std::atomic<bool>* cancel, Options options)
+std::expected<std::filesystem::path, Error> ScrapeServices::ResolveCacheRoot(const GenericData::GDDocument& document)
 {
     const auto* project = dynamic_cast<const RetroProject*>(document.Root());
     if (project == nullptr)
@@ -30,12 +28,22 @@ std::expected<std::unique_ptr<ScrapeServices>, Error> ScrapeServices::Create(con
     const std::filesystem::path projectFolder = document.Path().parent_path();
     if (root.is_relative() && !projectFolder.empty())
         root = projectFolder / root;
-    root = root.lexically_normal();
+    return root.lexically_normal();
+}
+
+std::expected<std::unique_ptr<ScrapeServices>, Error> ScrapeServices::Create(const GenericData::GDDocument& document, const RetroSystemTable& table, GenericData::GDHttpClient& http,
+                                                                            GenericData::GDLoginStore* loginStore, ScreenScraperClock& clock,
+                                                                            const std::atomic<bool>* cancel, Options options)
+{
+    auto resolved = ResolveCacheRoot(document);
+    if (!resolved)
+        return std::unexpected(resolved.error());
+    const std::filesystem::path root = *resolved;
     std::error_code ec;
     if (!std::filesystem::is_directory(root, ec))
         return std::unexpected(Error("The scrape cache folder does not exist", root));
 
-    std::unique_ptr<ScrapeServices> services(new ScrapeServices(http, clock));
+    std::unique_ptr<ScrapeServices> services(new ScrapeServices(http, clock, loginStore, std::move(options)));
     services->m_cacheRoot = root;
     services->m_mediaCache = std::make_unique<MediaCacheStore>(root);
     services->m_screenScraperCache = std::make_unique<ScreenScraperCacheStore>(root);
@@ -75,34 +83,51 @@ std::expected<std::unique_ptr<ScrapeServices>, Error> ScrapeServices::Create(con
             services->m_launchBox = std::make_unique<LaunchBoxResolver>(index->index, regions);
     }
 
-    // ScreenScraper: developer credentials built in, the login (anonymous when there is none), and the account's limits from one UserInfo.
-    if (!ScreenScraperDevCredentials::IsConfigured())
-        services->m_notes.push_back("ScreenScraper is not used: this build has no developer credentials");
-    else
-    {
-        std::optional<GenericData::GDLogin> login;
-        if (loginStore != nullptr)
-        {
-            auto loaded = ScreenScraperAccount::Load(*loginStore);
-            if (loaded)
-                login = std::move(*loaded);
-            else
-                services->m_notes.push_back("The stored ScreenScraper login could not be read; ScreenScraper is used anonymously");
-        }
-        auto client = std::make_unique<ScreenScraperClient>(http, ScreenScraperAccount::MakeCredentials(login));
-        auto info = client->UserInfo(cancel);
-        if (!info)
-            services->m_notes.push_back(std::format("ScreenScraper is not used: {}", ScreenScraperErrors::Describe(info.error().error)));
-        else
-        {
-            services->m_userInfo = *info;
-            services->m_throttle.Configure(*info);
-            if (options.userThreadCap > 0)
-                services->m_throttle.SetUserThreadCap(options.userThreadCap);
-            services->m_client = std::move(client);
-        }
-    }
     return services;
+}
+
+void ScrapeServices::ConnectScreenScraper(const std::atomic<bool>* cancel)
+{
+    // Developer credentials: the program's own, or the ones a test gives.
+    std::string devId;
+    std::string devPassword;
+    if (m_options.developerCredentials)
+    {
+        devId = m_options.developerCredentials->first;
+        devPassword = m_options.developerCredentials->second;
+    }
+    else if (ScreenScraperDevCredentials::IsConfigured())
+    {
+        devId = ScreenScraperDevCredentials::DevId();
+        devPassword = ScreenScraperDevCredentials::DevPassword();
+    }
+    if (devId.empty() || devPassword.empty())
+    {
+        m_notes.push_back("ScreenScraper is not used: this build has no developer credentials");
+        return;
+    }
+    // The login (anonymous when there is none), then the account's limits from one UserInfo.
+    std::optional<GenericData::GDLogin> login;
+    if (m_loginStore != nullptr)
+    {
+        auto loaded = ScreenScraperAccount::Load(*m_loginStore);
+        if (loaded)
+            login = std::move(*loaded);
+        else
+            m_notes.push_back("The stored ScreenScraper login could not be read; ScreenScraper is used anonymously");
+    }
+    auto client = std::make_unique<ScreenScraperClient>(*m_http, ScreenScraperAccount::MakeCredentials(login, devId, devPassword));
+    auto info = client->UserInfo(cancel);
+    if (!info)
+    {
+        m_notes.push_back(std::format("ScreenScraper is not used: {}", ScreenScraperErrors::Describe(info.error().error)));
+        return;
+    }
+    m_userInfo = *info;
+    m_throttle.Configure(*info);
+    if (m_options.userThreadCap > 0)
+        m_throttle.SetUserThreadCap(m_options.userThreadCap);
+    m_client = std::move(client);
 }
 
 ScrapeEngineInputs ScrapeServices::EngineInputs()

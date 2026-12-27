@@ -157,8 +157,14 @@ add_executable(RetroManagerUiTests ${RetroUiTestSources}
     App/Tests/Support/TestImportProject.cpp
     App/Tests/Support/TestNewProject.cpp
     App/Tests/Support/TestObjectCompare.cpp
+    App/Tests/Support/TestLaunchBoxData.cpp
     App/Tests/Support/TestPng.cpp
-    App/Tests/Support/TestShareTree.cpp)
+    App/Tests/Support/TestScrapeFixture.cpp
+    App/Tests/Support/TestScrapeHttp.cpp
+    App/Tests/Support/TestScreenScraperAnswers.cpp
+    App/Tests/Support/TestShareTree.cpp
+    App/Tests/Support/TestValues.cpp
+    App/Tests/Support/TestZipWriter.cpp)
 target_include_directories(RetroManagerUiTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/App/Tests)
 target_compile_definitions(RetroManagerUiTests PRIVATE GD_ASSETS_ROOT="${GD_ASSETS_ROOT_DIR}"
     RETRO_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/App/Tests/Data"

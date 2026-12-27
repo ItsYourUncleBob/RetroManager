@@ -468,6 +468,7 @@ TEST_CASE("A real project scrapes against a working copy of the cache: the cache
         CountingHttp http(network ? static_cast<GDHttpClient*>(&real) : nullptr, network ? maxRequests : 0);
         auto services = ScrapeServices::Create(document, *table, http, network ? &logins : nullptr, clock, &cancel);
         REQUIRE_MESSAGE(services.has_value(), (services ? "" : services.error().ToString()));
+        (*services)->ConnectScreenScraper(&cancel);
         for (const std::string& note : (*services)->Notes())
             std::printf("RETRO_REAL_SCRAPE services note: %s\n", note.substr(0, 160).c_str());
         std::printf("RETRO_REAL_SCRAPE: LaunchBox %s, ScreenScraper %s\n", (*services)->LaunchBoxOn() ? "on" : "off", (*services)->ScreenScraperOn() ? "on" : "off");
@@ -541,6 +542,7 @@ TEST_CASE("A real project scrapes against a working copy of the cache: the cache
         CountingHttp http(&real, maxRequests);
         auto services = ScrapeServices::Create(document, *table, http, &logins, clock, &cancel);
         REQUIRE(services.has_value());
+        (*services)->ConnectScreenScraper(&cancel);
         http.Reset();
         ScrapeEngine engine((*services)->EngineInputs());
         const auto run = engine.Run(*again, cancel, nullptr);
@@ -678,6 +680,7 @@ TEST_CASE("A real cache fill asks ScreenScraper about a few games, resumes after
     std::atomic<bool> noCancel{false};
     auto services = ScrapeServices::Create(document, *table, http, &logins, clock, &noCancel);
     REQUIRE_MESSAGE(services.has_value(), (services ? "" : services.error().ToString()));
+    (*services)->ConnectScreenScraper(&noCancel);
     REQUIRE((*services)->ScreenScraperOn());
     std::printf("RETRO_REAL_FILL: account allows %d threads at once\n", (*services)->UserInfo().maxThreads);
 

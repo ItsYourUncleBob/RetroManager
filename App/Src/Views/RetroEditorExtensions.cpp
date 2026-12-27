@@ -27,6 +27,7 @@
 #include "Views/RetroExportCommands.h"
 #include "Views/RetroGamesTablePanel.h"
 #include "Views/RetroOptions.h"
+#include "Views/RetroScrapeCommands.h"
 #include "Views/RetroServiceCommands.h"
 
 namespace RetroManager
@@ -56,6 +57,7 @@ RetroEditorExtensions::RetroEditorExtensions(GDEEditorApplication& editor) : m_e
     m_services = std::make_unique<RetroServiceCommands>(editor);
     m_bulk = std::make_unique<RetroBulkCommands>(editor, *m_services);
     m_export = std::make_unique<RetroExportCommands>(editor, *m_services);
+    m_scrape = std::make_unique<RetroScrapeCommands>(editor, *m_services);
     m_browser = std::make_unique<RetroImageBrowserHost>(editor);
     // The games table: a tab next to the library's Table panel. Fixed (not closeable): the layout always has it. A panel left by an earlier
     // installation (the extensions were released, the editor lives on) is replaced.
@@ -191,6 +193,7 @@ void RetroEditorExtensions::BuildMenu(std::string_view menuName, GDEMenuModel& m
     m_services->BuildMenu(model);
     m_bulk->BuildMenu(model);
     m_export->BuildMenu(model);
+    m_scrape->BuildMenu(model);
     m_browser->BuildMenu(model);
 }
 

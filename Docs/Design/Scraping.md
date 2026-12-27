@@ -110,6 +110,51 @@ not-found game is remembered; transient errors are retried and then left for nex
 cleanly. No media is downloaded. The shards are saved periodically and at the end, so a run that is cancelled, stopped or crashed is resumed
 simply by running it again. Progress is `done / toFetch`, found, not found, failed, the requests made and what the account has left.
 
+## User interface
+
+`Views/RetroScrapeCommands` (owned by `RetroEditorExtensions`) registers seven commands, none with a default chord. They are in the Collection menu's
+"Scrape" submenu, and the first five also appear in the project tree's context menu on the matching object (the project's systems, a system, a game).
+
+| Command | Does | Needs |
+|---|---|---|
+| Scrape Project | all included games and every system's own images, as the slots say | project with a scrape cache folder |
+| Scrape System | the selected system(s): their games and their own images | a selected system or game |
+| Scrape Game | the selected game(s), included or not | a selected game |
+| Scrape System Images | only the system images, of the selected systems or all | the project |
+| Fill ScreenScraper Cache | `ScreenScraperCacheFill` for the project or the selected systems; `refreshOlder` off, `refreshDays` from `ScraperConfig` | the project, developer credentials |
+| Download LaunchBox Data | download, unpack and index the LaunchBox dump | the project |
+| ScreenScraper Account... | the account dialog | not while a job runs |
+
+All but the last are disabled without a project, without a scrape cache folder, and while any job runs.
+
+**Threading.** `Run` blocks, so each job runs a `GDWorkerTask` (`ScrapeRunTask`, `ScreenScraperCacheFillTask`, the LaunchBox download and index
+tasks) on the application's workers; the job (`ScrapeRunJob`, `ScreenScraperCacheFillJob`, `LaunchBoxDownloadJob`, on `RetroRunnerJob`) shows
+progress in the modal progress dialog from a mutex-protected `ScrapeProgressState` (the sink only stores numbers). No network request is made
+on the main thread: `ScrapeServices::Create` is local (cache folder, stores, names, LaunchBox index) and `ConnectScreenScraper(cancel)` (login
+and `ssuserInfos`) is the first step of the worker task.
+
+**Cancel.** A cancelled scrape keeps what it found: the files are already in the cache, so the results received so far are applied as one undo
+step and the report says "cancelled". The job ends only when the task is delivered. Cancelling the LaunchBox download leaves the old data
+unchanged (the new set replaces it only after the whole download succeeded). Closing the project drops the job and applies nothing.
+
+**Applying.** `ScrapeResultApplier::Apply` runs on the main thread as one `GDTransaction`; the undo text is "{command}: {n} image(s)". The
+Output panel gets the headline, the failures first (at most `ScrapeLogText::MaxLoggedFailures`), the notes (at most `MaxLoggedNotes`), the
+applied line and the report path; the full report is `ScrapeReport.txt` next to the project file; the status bar gets a one-line summary.
+A failure to start (no cache folder, no developer credentials for a cache fill) is a message dialog.
+
+**Injection.** `ScrapeEnvironment` holds the HTTP client, login store, clock, developer credentials and engine options. The real one (WinHTTP,
+Windows Credential Manager, the system clock, the built-in developer credentials) is created on first use; tests install fakes through
+`RetroScrapeCommands::SetEnvironment`, so no test reads the Credential Manager or contacts a service.
+
+**Account dialog.** `RetroScreenScraperAccountDialog`: user name, a password field (library `GDETextField::SetPasswordMode`: stars, no copy or
+cut), buttons Test, Save, Remove (these do not close) and Close. Test runs `ScreenScraperAccountTestTask` on a worker and shows the account's
+limits (threads, requests per day and per minute, used today) or the reason. Save stores in the login store and empties the password field;
+Remove deletes the stored login. The dialog says whether developer credentials are built in, never their values. The password appears in no log,
+Output panel text, recorded UI text or the project.
+
+**Tests.** `App/Tests/ScrapeUiCoreTests.cpp` (services split, tasks, texts) and `App/Tests/Ui/RetroScrapeCommandsTests.cpp` with
+`UiScrapeFixture.h` (every flow on a made-up project with fake HTTP; a gated client makes the mid-run cancel deterministic).
+
 ## Not here (stage 7)
 
 Fetching alternatives and their counts, re-evaluating best matches, verifying the media cache, repairing cross-game locations, bulk

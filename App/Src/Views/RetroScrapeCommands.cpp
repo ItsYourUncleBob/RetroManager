@@ -1,0 +1,595 @@
+#include "Views/RetroScrapeCommands.h"
+
+#include <chrono>
+#include <filesystem>
+#include <format>
+
+#include "Application/GDEEditorApplication.h"
+#include "Commands/GDECommandRegistry.h"
+#include "Data/Games/RetroGame.h"
+#include "Data/Games/RetroSystem.h"
+#include "Data/RetroProject.h"
+#include "Data/Scraper/ScraperConfig.h"
+#include "Data/Scraper/ScraperData.h"
+#include "Dialogs/GDEMessageDialog.h"
+#include "Documents/GDEDocumentManager.h"
+#include "GDDocument.h"
+#include "GDSelection.h"
+#include "Log.h"
+#include "Menus/GDEMenuModel.h"
+#include "Scraper/LaunchBox/LaunchBoxFiles.h"
+#include "Scraper/Scrape/ScrapeLogText.h"
+#include "Scraper/Scrape/ScrapeReport.h"
+#include "Scraper/Scrape/ScrapeServices.h"
+#include "Scraper/Scrape/ScrapeSnapshotBuilder.h"
+#include "Systems/RetroSystemTableService.h"
+#include "Tree/GDEProjectTree.h"
+#include "Views/Jobs/LaunchBoxDownloadJob.h"
+#include "Views/Jobs/RetroJobLog.h"
+#include "Views/Jobs/ScrapeRunJob.h"
+#include "Views/Jobs/ScreenScraperCacheFillJob.h"
+#include "Views/RetroCommandRegistration.h"
+#include "Views/RetroScreenScraperAccountDialog.h"
+#include "Views/RetroServiceCommands.h"
+
+namespace RetroManager
+{
+
+using namespace GenericData;
+
+namespace
+{
+
+// The system id of a RetroSystem: its System property, else its name.
+std::string SystemIdOf(const RetroSystem& system)
+{
+    return system.System().empty() ? system.Name() : system.System();
+}
+
+// The project's ScraperConfig, or null.
+const ScraperConfig* FindScraperConfig(const GDDocument& document)
+{
+    for (const auto& child : document.Root()->Children())
+        if (const auto* scraper = dynamic_cast<const ScraperData*>(child.get()))
+            for (const auto& sub : scraper->Children())
+                if (const auto* config = dynamic_cast<const ScraperConfig*>(sub.get()))
+                    return config;
+    return nullptr;
+}
+
+} // namespace
+
+RetroScrapeCommands::RetroScrapeCommands(GDEEditorApplication& editor, RetroServiceCommands& services) : m_editor(editor), m_services(services)
+{
+    // No default chords: the user binds the ones wanted in the keymap.
+    Register(editor, ScrapeProjectId, "Scrape Project", "Fill the images of the scraper configuration for every included game of the project, from the scrape cache first, then LaunchBox and ScreenScraper",
+             &RetroScrapeCommands::ScrapeProject, &RetroScrapeCommands::CanScrapeProject);
+    Register(editor, ScrapeSystemId, "Scrape System", "Scrape the included games of the selected system (or of the system of the selected game)", &RetroScrapeCommands::ScrapeSystem,
+             &RetroScrapeCommands::CanScrapeSystem);
+    Register(editor, ScrapeGameId, "Scrape Game", "Scrape the selected game or games, included or not", &RetroScrapeCommands::ScrapeGame, &RetroScrapeCommands::CanScrapeGame);
+    Register(editor, ScrapeSystemImagesId, "Scrape System Images",
+             "Scrape the images of the selected system itself (its logo and the like); with no system selected, of every system", &RetroScrapeCommands::ScrapeSystemImages,
+             &RetroScrapeCommands::CanScrapeSystemImages);
+    Register(editor, FillScreenScraperCacheId, "Fill ScreenScraper Cache",
+             "Ask ScreenScraper about every included game of the project (or of the selected system) that is not in the scrape cache yet; no image is downloaded",
+             &RetroScrapeCommands::FillScreenScraperCache, &RetroScrapeCommands::CanFillScreenScraperCache);
+    Register(editor, DownloadLaunchBoxDataId, "Download LaunchBox Data",
+             "Download the LaunchBox metadata (about 100 MB), unpack it into the scrape cache and build its index; the data that is there is replaced only after a complete download",
+             &RetroScrapeCommands::DownloadLaunchBoxData, &RetroScrapeCommands::CanDownloadLaunchBoxData);
+    Register(editor, ScreenScraperAccountId, "ScreenScraper Account...", "The ScreenScraper user name and password: test them, save them or remove them",
+             &RetroScrapeCommands::ShowAccountDialog, &RetroScrapeCommands::CanShowAccountDialog);
+    m_services.Jobs().JobEnded.Connect(this, &RetroScrapeCommands::OnJobEnded);
+    m_services.Jobs().JobAbandoned.Connect(this, &RetroScrapeCommands::OnJobAbandoned);
+
+    if (GDEProjectTree* tree = editor.ProjectTree())
+    {
+        for (const std::string_view id : {ScrapeProjectId, FillScreenScraperCacheId})
+            tree->AddContextCommand(std::string(id), std::string(SystemsClassName));
+        for (const std::string_view id : {ScrapeSystemId, ScrapeSystemImagesId, FillScreenScraperCacheId})
+            tree->AddContextCommand(std::string(id), std::string(SystemClassName));
+        tree->AddContextCommand(std::string(ScrapeGameId), std::string(GameClassName));
+    }
+}
+
+RetroScrapeCommands::~RetroScrapeCommands() = default;
+
+void RetroScrapeCommands::Register(GDEEditorApplication& editor, std::string_view id, const char* label, const char* description, void (RetroScrapeCommands::*run)(),
+                                   bool (RetroScrapeCommands::*can)() const)
+{
+    GDECommand* command = RetroCommandRegistration::Obtain(editor.Application().Commands(), std::string(id), label, description);
+    command->Bind(this, run, can);
+}
+
+void RetroScrapeCommands::BuildMenu(GDEMenuModel& model) const
+{
+    GDEMenuModel submenu;
+    submenu.AddCommand(std::string(ScrapeProjectId));
+    submenu.AddCommand(std::string(ScrapeSystemId));
+    submenu.AddCommand(std::string(ScrapeGameId));
+    submenu.AddCommand(std::string(ScrapeSystemImagesId));
+    submenu.AddSeparator();
+    submenu.AddCommand(std::string(FillScreenScraperCacheId));
+    submenu.AddCommand(std::string(DownloadLaunchBoxDataId));
+    submenu.AddSeparator();
+    submenu.AddCommand(std::string(ScreenScraperAccountId));
+    model.AddSubmenu(std::string(MenuTitle), submenu);
+}
+
+void RetroScrapeCommands::SetEnvironment(ScrapeEnvironment environment)
+{
+    m_environment = std::move(environment);
+    m_hasEnvironment = true;
+}
+
+const ScrapeEnvironment& RetroScrapeCommands::Environment()
+{
+    if (!m_hasEnvironment)
+    {
+        m_environment = ScrapeEnvironment::Real();
+        m_hasEnvironment = true;
+    }
+    return m_environment;
+}
+
+// --- what a command may do now -------------------------------------------------------------
+
+bool RetroScrapeCommands::HasCacheFolder() const
+{
+    const GDDocument* document = m_editor.Documents().Current();
+    const auto* project = document != nullptr ? dynamic_cast<const RetroProject*>(document->Root()) : nullptr;
+    return project != nullptr && !project->ScrapeCacheRoot().empty();
+}
+
+bool RetroScrapeCommands::CanRun() const
+{
+    return m_stage == Stage::Idle && m_services.IsIdle() && HasCacheFolder();
+}
+
+RetroSystem* RetroScrapeCommands::TargetSystem() const
+{
+    for (GDObject* object : m_editor.Selection().Objects())
+    {
+        if (auto* system = dynamic_cast<RetroSystem*>(object))
+            return system;
+        if (auto* game = dynamic_cast<RetroGame*>(object))
+            if (auto* parent = dynamic_cast<RetroSystem*>(game->Owner()))
+                return parent;
+    }
+    return nullptr;
+}
+
+std::vector<RetroGame*> RetroScrapeCommands::SelectedGames() const
+{
+    std::vector<RetroGame*> games;
+    for (GDObject* object : m_editor.Selection().Objects())
+        if (auto* game = dynamic_cast<RetroGame*>(object))
+            games.push_back(game);
+    return games;
+}
+
+bool RetroScrapeCommands::CanScrapeProject() const
+{
+    return CanRun();
+}
+
+bool RetroScrapeCommands::CanScrapeSystem() const
+{
+    return CanRun() && TargetSystem() != nullptr;
+}
+
+bool RetroScrapeCommands::CanScrapeGame() const
+{
+    return CanRun() && !SelectedGames().empty();
+}
+
+bool RetroScrapeCommands::CanScrapeSystemImages() const
+{
+    return CanRun();
+}
+
+bool RetroScrapeCommands::CanFillScreenScraperCache() const
+{
+    return CanRun();
+}
+
+bool RetroScrapeCommands::CanDownloadLaunchBoxData() const
+{
+    return CanRun();
+}
+
+bool RetroScrapeCommands::CanShowAccountDialog() const
+{
+    return m_stage == Stage::Idle && !m_services.Jobs().IsBusy();
+}
+
+// --- the commands --------------------------------------------------------------------------
+
+void RetroScrapeCommands::ScrapeProject()
+{
+    if (!CanScrapeProject())
+        return;
+    ScrapeScopeRequest request;
+    request.scope = ScrapeScope::Project;
+    BeginScrape(std::move(request), "Scrape Project");
+}
+
+void RetroScrapeCommands::ScrapeSystem()
+{
+    if (!CanScrapeSystem())
+        return;
+    const RetroSystem* system = TargetSystem();
+    ScrapeScopeRequest request;
+    request.scope = ScrapeScope::System;
+    request.systemId = SystemIdOf(*system);
+    BeginScrape(std::move(request), std::format("Scrape System ({})", SystemIdOf(*system)));
+}
+
+void RetroScrapeCommands::ScrapeGame()
+{
+    if (!CanScrapeGame())
+        return;
+    const std::vector<RetroGame*> games = SelectedGames();
+    ScrapeScopeRequest request;
+    request.scope = ScrapeScope::Games;
+    for (const RetroGame* game : games)
+        request.gameIds.push_back(game->Id());
+    BeginScrape(std::move(request), games.size() == 1 ? std::format("Scrape Game ({})", games.front()->Name()) : std::format("Scrape {} Games", games.size()));
+}
+
+void RetroScrapeCommands::ScrapeSystemImages()
+{
+    if (!CanScrapeSystemImages())
+        return;
+    const RetroSystem* system = TargetSystem();
+    ScrapeScopeRequest request;
+    request.scope = ScrapeScope::SystemImages;
+    if (system != nullptr)
+        request.systemId = SystemIdOf(*system);
+    BeginScrape(std::move(request), std::format("Scrape System Images ({})", system != nullptr ? SystemIdOf(*system) : std::string("all systems")));
+}
+
+void RetroScrapeCommands::FillScreenScraperCache()
+{
+    if (!CanFillScreenScraperCache())
+        return;
+    const RetroSystem* system = TargetSystem();
+    ScrapeScopeRequest request;
+    if (system != nullptr)
+    {
+        request.scope = ScrapeScope::System;
+        request.systemId = SystemIdOf(*system);
+    }
+    else
+        request.scope = ScrapeScope::Project;
+    BeginFill(std::move(request), std::format("Fill ScreenScraper Cache ({})", system != nullptr ? SystemIdOf(*system) : std::string("project")));
+}
+
+void RetroScrapeCommands::ShowAccountDialog()
+{
+    if (!CanShowAccountDialog())
+        return;
+    m_stage = Stage::Account;
+    m_account = m_editor.Application().AddWindow(std::make_unique<RetroScreenScraperAccountDialog>(m_editor.MainWindow(), Environment()));
+    m_accountClosed = m_account->Closed.Connect(this, &RetroScrapeCommands::OnAccountClosed);
+    m_account->Open();
+}
+
+void RetroScrapeCommands::OnAccountClosed(GDEDialogResult result)
+{
+    (void)result;
+    m_account = nullptr;
+    m_stage = Stage::Idle;
+}
+
+void RetroScrapeCommands::DownloadLaunchBoxData()
+{
+    if (!CanDownloadLaunchBoxData())
+        return;
+    const std::string command = "Download LaunchBox Data";
+    GDDocument* document = m_editor.Documents().Current();
+    const auto root = ScrapeServices::ResolveCacheRoot(*document);
+    std::error_code ec;
+    if (!root)
+    {
+        Fail(command, root.error().ToString());
+        return;
+    }
+    if (!std::filesystem::is_directory(*root, ec))
+    {
+        Fail(command, Error("The scrape cache folder does not exist", *root).ToString());
+        return;
+    }
+    const ScrapeEnvironment& environment = Environment();
+    auto job = std::make_unique<LaunchBoxDownloadJob>(m_editor.Application(), environment.http, LaunchBoxFiles::FolderOf(*root), command);
+    RetroRunnerJob* raw = job.get();
+    m_stage = Stage::Running;
+    m_kind = Kind::LaunchBox;
+    m_command = command;
+    m_document = document;
+    if (!m_services.Jobs().StartJob(std::move(job), ProgressDialogWidth))
+    {
+        m_stage = Stage::Idle;
+        m_kind = Kind::None;
+        return;
+    }
+    m_job = raw;
+}
+
+// --- the flows -----------------------------------------------------------------------------
+
+void RetroScrapeCommands::Fail(const std::string& command, const std::string& text)
+{
+    Log::Error() << command << ": " << text;
+    m_lastLog = command + ": " + text;
+    m_lastStatus = m_lastLog;
+    m_stage = Stage::Message;
+    m_kind = Kind::None;
+    m_message = m_editor.Application().AddWindow(std::make_unique<GDEMessageDialog>(m_editor.MainWindow(), command, GDEMessageIcon::Error, text));
+    m_message->AddButton("Close", GDEDialogResult::Close, true);
+    m_messageClosed = m_message->Closed.Connect(this, &RetroScrapeCommands::OnMessageClosed);
+    m_message->Open();
+}
+
+void RetroScrapeCommands::OnMessageClosed(GDEDialogResult result)
+{
+    (void)result;
+    m_message = nullptr;
+    m_stage = Stage::Idle;
+}
+
+void RetroScrapeCommands::Report(const std::string& text, const std::string& status)
+{
+    RetroJobLog::WriteSummary(text);
+    m_lastLog = text;
+    m_lastStatus = status;
+    m_editor.ShowStatusMessage(status);
+}
+
+std::string RetroScrapeCommands::GeneratedText()
+{
+    return std::format("{:%FT%TZ}", std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
+}
+
+void RetroScrapeCommands::BeginScrape(ScrapeScopeRequest request, std::string command)
+{
+    GDDocument* document = m_editor.Documents().Current();
+    if (document == nullptr || !RetroSystemTableService::HasTable())
+        return;
+    const ScrapeEnvironment& environment = Environment();
+    ScrapeServices::Options options;
+    options.developerCredentials = environment.developerCredentials;
+    // The local part only (no request is made on the main thread): the stores, the names the cache holds and the LaunchBox index.
+    auto created = ScrapeServices::Create(*document, RetroSystemTableService::Table(), *environment.http, environment.loginStore.get(), *environment.clock, nullptr, options);
+    if (!created)
+    {
+        Fail(command, created.error().ToString());
+        return;
+    }
+    std::shared_ptr<ScrapeServices> services(std::move(*created));
+    auto snapshot = ScrapeSnapshotBuilder::Build(*document, request, RetroSystemTableService::Table(), ScrapeSnapshotBuilder::Purpose::Scrape, &services->CacheNames());
+    if (!snapshot)
+    {
+        Fail(command, snapshot.error().ToString());
+        return;
+    }
+    if (snapshot->IsEmpty())
+    {
+        std::string text = std::format("{}: nothing to scrape: {} image(s) are already in the project", command, snapshot->slotsSatisfied);
+        if (snapshot->slotsLocked != 0)
+            text += std::format(", {} are locked", snapshot->slotsLocked);
+        if (snapshot->gamesInScope == 0)
+            text += "; no game is in scope (only included games are scraped, except with Scrape Game)";
+        for (const std::string& note : snapshot->notes)
+            text += "\n  note: " + note;
+        Report(text, text.substr(0, text.find('\n')));
+        ++m_runCount;
+        return;
+    }
+    auto shared = std::make_shared<const ScrapeSnapshot>(std::move(*snapshot));
+    auto job = std::make_unique<ScrapeRunJob>(m_editor.Application(), std::move(services), shared, environment.engine, command);
+    RetroRunnerJob* raw = job.get();
+    m_stage = Stage::Running;
+    m_kind = Kind::Scrape;
+    m_command = command;
+    m_document = document;
+    if (!m_services.Jobs().StartJob(std::move(job), ProgressDialogWidth))
+    {
+        m_stage = Stage::Idle;
+        m_kind = Kind::None;
+        return;
+    }
+    m_job = raw;
+}
+
+void RetroScrapeCommands::BeginFill(ScrapeScopeRequest request, std::string command)
+{
+    GDDocument* document = m_editor.Documents().Current();
+    if (document == nullptr || !RetroSystemTableService::HasTable())
+        return;
+    const ScrapeEnvironment& environment = Environment();
+    ScrapeServices::Options options;
+    options.developerCredentials = environment.developerCredentials;
+    auto created = ScrapeServices::Create(*document, RetroSystemTableService::Table(), *environment.http, environment.loginStore.get(), *environment.clock, nullptr, options);
+    if (!created)
+    {
+        Fail(command, created.error().ToString());
+        return;
+    }
+    std::shared_ptr<ScrapeServices> services(std::move(*created));
+    auto snapshot = ScrapeSnapshotBuilder::Build(*document, request, RetroSystemTableService::Table(), ScrapeSnapshotBuilder::Purpose::CacheFill, &services->CacheNames());
+    if (!snapshot)
+    {
+        Fail(command, snapshot.error().ToString());
+        return;
+    }
+    if (snapshot->GameCount() == 0)
+    {
+        const std::string text = std::format("{}: nothing to do: no included game is in scope", command);
+        Report(text, text);
+        ++m_runCount;
+        return;
+    }
+    // The options that exist in the project's configuration: the number of days after which an entry counts as old. The command fills what is
+    // missing (the default of the cache fill); refreshing old entries is not part of it.
+    ScreenScraperCacheFillOptions fillOptions;
+    fillOptions.engine = environment.engine;
+    if (const ScraperConfig* config = FindScraperConfig(*document))
+        fillOptions.refreshDays = config->ScreenScraperCacheRefreshDays();
+    auto shared = std::make_shared<const ScrapeSnapshot>(std::move(*snapshot));
+    auto job = std::make_unique<ScreenScraperCacheFillJob>(m_editor.Application(), std::move(services), shared, fillOptions, command);
+    RetroRunnerJob* raw = job.get();
+    m_stage = Stage::Running;
+    m_kind = Kind::Fill;
+    m_command = command;
+    m_document = document;
+    if (!m_services.Jobs().StartJob(std::move(job), ProgressDialogWidth))
+    {
+        m_stage = Stage::Idle;
+        m_kind = Kind::None;
+        return;
+    }
+    m_job = raw;
+}
+
+void RetroScrapeCommands::OnJobAbandoned(RetroRunnerJob& job)
+{
+    if (&job != m_job)
+        return;
+    m_job = nullptr;
+    m_stage = Stage::Idle;
+    m_kind = Kind::None;
+    m_document = nullptr;
+}
+
+void RetroScrapeCommands::OnJobEnded(RetroRunnerJob& job, bool cancelled)
+{
+    if (&job != m_job)
+        return;
+    m_job = nullptr;
+    m_stage = Stage::Idle;
+    const Kind kind = m_kind;
+    m_kind = Kind::None;
+    // A project that was closed or replaced meanwhile is not the one the run belongs to (the files are in the cache all the same).
+    if (m_editor.Documents().Current() == nullptr || m_editor.Documents().Current() != m_document)
+    {
+        Log::Warning() << m_command << ": the project was closed before the run ended, so nothing was applied";
+        m_document = nullptr;
+        return;
+    }
+    switch (kind)
+    {
+    case Kind::Scrape:
+        FinishScrape(job, cancelled);
+        break;
+    case Kind::Fill:
+        FinishFill(job, cancelled);
+        break;
+    case Kind::LaunchBox:
+        FinishLaunchBox(job, cancelled);
+        break;
+    case Kind::None:
+        break;
+    }
+    m_document = nullptr;
+    ++m_runCount;
+}
+
+void RetroScrapeCommands::FinishScrape(RetroRunnerJob& job, bool cancelled)
+{
+    auto& run = static_cast<ScrapeRunJob&>(job);
+    GDDocument* document = m_editor.Documents().Current();
+    if (!run.HasResult())
+    {
+        if (cancelled)
+            Report(m_command + ": cancelled before it ran; nothing was changed", m_command + ": cancelled");
+        else
+            Fail(m_command, run.Error());
+        return;
+    }
+    const ScrapeRunResult& result = run.Result();
+    m_lastScrape = result;
+    m_lastApply = ScrapeApplyReport();
+    // One undo step for everything the run found (also after a cancel: the files are in the cache, so the project gets what the cache has).
+    std::string applyError;
+    const std::string undoText = std::format("{}: {} image(s)", m_command, ScrapeLogText::ImageCount(result));
+    auto applied = ScrapeResultApplier::Apply(*document, m_editor.Stack(), result, run.Services()->MediaCache(), undoText);
+    if (applied)
+        m_lastApply = *applied;
+    else
+        applyError = applied.error().ToString();
+    // The report file, beside the project file.
+    std::string writeError;
+    m_lastReportFile.clear();
+    const auto written = ScrapeReport::Write(document->Path().parent_path(), ScrapeReport::Text(result, document->Path().stem().generic_string(), GeneratedText()));
+    if (written)
+        m_lastReportFile = written->generic_string();
+    else
+        writeError = written.error().ToString();
+    std::string text = ScrapeLogText::Scrape(m_command, result, applied ? &m_lastApply : nullptr, std::filesystem::path(m_lastReportFile).filename().generic_string());
+    if (!applyError.empty())
+        text += "\n  failed: the results could not be applied to the project: " + applyError;
+    if (!writeError.empty())
+        text += "\n  failed: the report could not be written: " + writeError;
+    Report(text, ScrapeLogText::StatusLine(m_command, result));
+}
+
+void RetroScrapeCommands::FinishFill(RetroRunnerJob& job, bool cancelled)
+{
+    auto& run = static_cast<ScreenScraperCacheFillJob&>(job);
+    GDDocument* document = m_editor.Documents().Current();
+    if (!run.HasResult())
+    {
+        if (cancelled)
+            Report(m_command + ": cancelled before it ran; nothing was changed", m_command + ": cancelled");
+        else
+            Fail(m_command, run.Error());
+        return;
+    }
+    const ScreenScraperCacheFillResult& result = run.Result();
+    m_lastFill = result;
+    m_lastApply = ScrapeApplyReport();
+    // The ScreenScraper game ids the answers taught, in one undo step.
+    std::string applyError;
+    auto applied = ScrapeResultApplier::Apply(*document, m_editor.Stack(), result.ToRunResult(), run.Services()->MediaCache(),
+                                              std::format("{}: {} game id(s)", m_command, result.learnedIds.size()));
+    if (applied)
+        m_lastApply = *applied;
+    else
+        applyError = applied.error().ToString();
+    std::string text = ScrapeLogText::Fill(m_command, result, applied ? &m_lastApply : nullptr);
+    if (!applyError.empty())
+        text += "\n  failed: the game ids could not be applied to the project: " + applyError;
+    Report(text, ScrapeLogText::FillStatusLine(m_command, result));
+}
+
+void RetroScrapeCommands::FinishLaunchBox(RetroRunnerJob& job, bool cancelled)
+{
+    auto& download = static_cast<LaunchBoxDownloadJob&>(job);
+    m_lastLaunchBoxDownloaded = download.Downloaded();
+    m_lastLaunchBoxIndexed = download.Indexed();
+    std::string text;
+    if (download.Downloaded() && download.Indexed())
+    {
+        text = std::format("{}: done: the data was downloaded ({} bytes) and unpacked, and its index was built", m_command, download.ZipBytes());
+        if (!download.IndexSaveProblem().empty())
+            text += "\n  note: the index could not be saved (it is built again when needed): " + download.IndexSaveProblem();
+        Report(text, m_command + ": done");
+        return;
+    }
+    if (download.Downloaded())
+    {
+        text = std::format("{}: the data was downloaded and unpacked, but its index could not be built: {}", m_command, download.Error());
+        Report(text + "\n  failed: " + download.Error(), text);
+        return;
+    }
+    if (cancelled || download.Error() == "cancelled")
+    {
+        text = m_command + ": cancelled; the LaunchBox data that was there before is unchanged";
+        Report(text, text);
+        return;
+    }
+    text = m_command + ": failed; the LaunchBox data that was there before is unchanged";
+    Report(text + "\n  failed: " + download.Error(), text);
+}
+
+} // namespace RetroManager

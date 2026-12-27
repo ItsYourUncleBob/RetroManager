@@ -1,0 +1,148 @@
+#include "Scraper/Scrape/ScrapeLogText.h"
+
+#include <format>
+
+#include "Browser/BrowserFormat.h"
+#include "Scraper/Scrape/ScrapeProgressState.h"
+#include "Scraper/Scrape/ScrapeProgressText.h"
+
+namespace RetroManager
+{
+
+namespace
+{
+
+std::string ScreenScraperPart(const ScrapeScreenScraperStatus& status)
+{
+    ScrapeProgressState::View view;
+    view.screenScraperKnown = true;
+    view.screenScraper = status;
+    return ScrapeProgressText::ScreenScraper(view);
+}
+
+std::string AppliedLine(const ScrapeApplyReport& applied)
+{
+    if (!applied.changed)
+        return "  applied: the project needed no change";
+    std::string text = std::format("  applied: {} image(s) added to the project", applied.gameMediaCreated + applied.systemMediaCreated);
+    if (applied.staleRemoved != 0)
+        text += std::format(", {} stale entry(ies) replaced", applied.staleRemoved);
+    if (applied.gameIdsLearned != 0)
+        text += std::format(", {} ScreenScraper game id(s) learned", applied.gameIdsLearned);
+    if (applied.gamesCreated != 0 || applied.systemsCreated != 0)
+        text += std::format(", {} game(s) and {} system(s) added to the scraped tree", applied.gamesCreated, applied.systemsCreated);
+    return text + " (one undo step)";
+}
+
+void AppendApplyNotes(std::string& text, const ScrapeApplyReport* applied)
+{
+    if (applied == nullptr)
+        return;
+    text += "\n" + AppliedLine(*applied);
+    std::size_t shown = 0;
+    for (const std::string& note : applied->notes)
+    {
+        if (++shown > ScrapeLogText::MaxLoggedNotes)
+        {
+            text += std::format("\n  skipped: ... and {} more", applied->notes.size() - ScrapeLogText::MaxLoggedNotes);
+            break;
+        }
+        text += "\n  skipped: " + note;
+    }
+}
+
+void AppendNotes(std::string& text, const std::vector<std::string>& notes)
+{
+    std::size_t shown = 0;
+    for (const std::string& note : notes)
+    {
+        if (++shown > ScrapeLogText::MaxLoggedNotes)
+        {
+            text += std::format("\n  note: ... and {} more", notes.size() - ScrapeLogText::MaxLoggedNotes);
+            break;
+        }
+        text += "\n  note: " + note;
+    }
+}
+
+} // namespace
+
+std::size_t ScrapeLogText::ImageCount(const ScrapeRunResult& run)
+{
+    std::size_t count = 0;
+    for (const ScrapeSlotResult& slot : run.slots)
+    {
+        if (slot.outcome == ScrapeOutcome::Downloaded || slot.outcome == ScrapeOutcome::FromCache || slot.outcome == ScrapeOutcome::StaticFile ||
+            slot.outcome == ScrapeOutcome::SystemImage)
+            ++count;
+    }
+    return count;
+}
+
+std::string ScrapeLogText::Headline(std::string_view command, const ScrapeRunResult& run)
+{
+    const ScrapeCounts& c = run.counts;
+    std::string text = std::format("{}: {} of {} image(s) done: {} downloaded ({}), {} from cache, {} not found, {} failed", command, c.slotsDone, c.slotsTotal,
+                                   c.downloaded, BrowserFormat::Size(c.bytesDownloaded), c.fromCache + c.seeded, c.notFound, c.failed);
+    const std::string screenScraper = ScreenScraperPart(run.screenScraper);
+    if (!screenScraper.empty())
+        text += "; " + screenScraper;
+    text += std::format("; {:.1f} s", run.seconds);
+    if (run.cancelled)
+        text += "; cancelled";
+    return text;
+}
+
+std::string ScrapeLogText::StatusLine(std::string_view command, const ScrapeRunResult& run)
+{
+    return Headline(command, run);
+}
+
+std::string ScrapeLogText::Scrape(std::string_view command, const ScrapeRunResult& run, const ScrapeApplyReport* applied, std::string_view reportFile)
+{
+    std::string text = Headline(command, run);
+    // The failures first (what needs a look), capped.
+    std::size_t failures = 0;
+    for (const ScrapeSlotResult& slot : run.slots)
+    {
+        if (slot.outcome != ScrapeOutcome::Failed)
+            continue;
+        if (++failures > MaxLoggedFailures)
+            continue;
+        const std::string what = slot.isSystemSlot || slot.gameName.empty() ? "system images of " + slot.systemId : slot.gameName + " [" + slot.systemId + "]";
+        text += std::format("\n  failed: {}, {}: {}", what, slot.slotName, slot.failure);
+    }
+    if (failures > MaxLoggedFailures)
+        text += std::format("\n  failed: ... and {} more (the report lists them)", failures - MaxLoggedFailures);
+    AppendNotes(text, run.notes);
+    AppendApplyNotes(text, applied);
+    if (!reportFile.empty())
+        text += std::format("\n  report: {}", reportFile);
+    return text;
+}
+
+std::string ScrapeLogText::FillStatusLine(std::string_view command, const ScreenScraperCacheFillResult& fill)
+{
+    const ScreenScraperCacheFillCounts& c = fill.counts;
+    std::string text = std::format("{}: {} game(s) asked about: {} found, {} not found, {} failed; {} already known", command, c.done, c.found, c.notFound, c.failed,
+                                   c.alreadyKnown);
+    if (c.dailyRemaining >= 0)
+        text += std::format("; {} requests left today", c.dailyRemaining);
+    if (fill.stoppedEarly)
+        text += "; stopped: " + fill.stopReason;
+    if (fill.cancelled)
+        text += "; cancelled";
+    return text;
+}
+
+std::string ScrapeLogText::Fill(std::string_view command, const ScreenScraperCacheFillResult& fill, const ScrapeApplyReport* applied)
+{
+    std::string text = FillStatusLine(command, fill) + std::format("; {:.1f} s", fill.seconds);
+    if (fill.counts.failed != 0)
+        text += std::format("\n  failed: {} game(s) could not be asked about now; running the command again asks about them", fill.counts.failed);
+    AppendNotes(text, fill.notes);
+    AppendApplyNotes(text, applied);
+    return text;
+}
+
+} // namespace RetroManager

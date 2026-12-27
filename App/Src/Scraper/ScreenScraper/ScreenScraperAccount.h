@@ -2,6 +2,7 @@
 
 #include <expected>
 #include <optional>
+#include <string>
 #include <string_view>
 
 #include "Error.h"
@@ -33,6 +34,8 @@ public:
 
     // What a client sends: this build's developer credentials (ScreenScraperDevCredentials) and the login, if there is one.
     [[nodiscard]] static ScreenScraperCredentials MakeCredentials(const std::optional<GenericData::GDLogin>& login);
+    // The same with developer credentials that are given (tests, or a person's own application registration).
+    [[nodiscard]] static ScreenScraperCredentials MakeCredentials(const std::optional<GenericData::GDLogin>& login, const std::string& devId, const std::string& devPassword);
 
     // Tests the login the client was made with: one ssuserInfos call, which returns the account's limits or the failure (AuthFailed for a
     // login that was refused).
