@@ -74,7 +74,7 @@ Rules that hold for every step:
 - [x] Step 2 - merging game list writer
 - [x] Step 3 - BIOS
 - [x] Step 4 - commands and dialogs
-- [ ] Step 5 - trial run and measurements
+- [x] Step 5 - trial run and measurements (optional test `RealExportTests.cpp`; numbers in `Docs/Design/Export.md`; no defect found; the trial folder holds a complete export of 2 systems)
 - [ ] Step 6 - documentation
 - [ ] Exit: `Tools\Build.ps1 -Preset Win64-Debug -Test` passes here and in the library; the user has exported a project
   to a local folder, changed it, and updated the folder with Export New Data; the same project exported to a second

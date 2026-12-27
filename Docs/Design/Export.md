@@ -264,3 +264,21 @@ The plan figures exclude the gather (reading the sources' listings) and the dest
 Verification costs about six times the plain copy, which is why it is off by default.
 
 BIOS (Release, same machine, `RETRO_PERF=1 RetroManagerTests -tc="listxml*"`): a generated made-up `-listxml` of 275 MB with 130,002 machines is read, streamed, in 2.14 s (128 MB/s); 100,000 closures (290,000 sets) take 0.131 s. The console BIOS plan reads one small text file per source and is not measurable next to the gather.
+
+### Trial run on a real collection (step 5)
+
+Release, same machine, `RealExportTests.cpp` (optional; see below). Scope: 2 console systems, 250 included games, no media paths in the project's games, the ROMs read from a disk image (one source) and a folder on a local disk (the other, which also holds the text files). The destination was an empty local folder.
+
+| What | Result |
+|---|---|
+| first plan (gather of the wanted files from an image and a folder source included) | 0.09 s; add 254 files (245.2 MB: 250 ROMs, 4 text files), 2 game lists (253 KB of text); 243 files (241.7 MB) from the image, 11 files (3.4 MB) from the folder |
+| Export Data, 4 workers, verify off | 7.1 s for 245.2 MB (34.6 MB/s overall, 254 files; the disk image is the slower source), 0 failures |
+| second plan, nothing changed | 0.08 s, nothing to add, replace or remove; no game list to write |
+| 6 games excluded, Export New Data | plan 0.08 s; 6 files (5.2 MB) removed, 6 game list entries removed, 2 game lists rewritten (each leaves its `.retromanager.bak`); nothing copied |
+| Export Gamelists, nothing changed | nothing written |
+| the 6 games included again, Export Data | 6 files (5.2 MB) copied in 0.1 s, 6 entries added |
+| peak working set of the whole run (project load, import, 4 plans, 4 exports) | 95 MB |
+
+Checks that held: every manifest file is there with its recorded size; no file is under the root that is neither in the manifest nor in `.retromanager`; each game list has one entry per exported game and every `<path>` resolves; the source ROM folders had the same file count and total size before and after (listing only); no name had a character or ending Windows cannot hold. The only problem the plan reported was one note: no BIOS list entry for the 2 systems (neither needs a BIOS). The console BIOS planning found the project's folder source marked for BIOS files; a project without arcade systems gives no MAME-list note (the text when arcade systems are present and `MameListXmlPath` is empty is "MameListXmlPath is not set in the Games Config, so arcade games are exported without their parent, BIOS and device sets").
+
+Repeat it: set `RETRO_REAL_PROJECT` (a project folder, loaded and imported in memory, never saved) and `RETRO_REAL_EXPORT_ROOT` (an existing folder that is empty or was written by an export) and run `RetroManagerTests -tc="A real project can be exported*"`. `RETRO_REAL_EXPORT_SYSTEMS` (comma separated system ids; default: the first two console or handheld systems with included games) and `RETRO_REAL_EXPORT_MAX_GB` (default 20; a larger first plan is printed and nothing is written) are optional. Only counts, sizes and times are printed. The sources are read only; the test lists the source ROM folders before and after.
