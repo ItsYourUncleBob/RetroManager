@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "Export/ExportDestinationSettings.h"
+#include "Export/ExportKnownGame.h"
 #include "Export/ExportMode.h"
 #include "Export/ExportSystemSnapshot.h"
 #include "Import/ImportSourceInfo.h"
@@ -23,6 +24,8 @@ struct ExportSnapshot
     std::filesystem::path mameListXml;
     // The included systems that have an included game, in the order of the project.
     std::vector<ExportSystemSnapshot> systems;
+    // The games that are not exported, for naming the files of an earlier export (see ExportKnownGame).
+    std::vector<ExportKnownGame> notExported;
 };
 
 } // namespace RetroManager

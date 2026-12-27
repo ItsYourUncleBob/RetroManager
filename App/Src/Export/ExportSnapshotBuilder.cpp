@@ -9,6 +9,7 @@
 #include "Data/Games/RetroGame.h"
 #include "Data/Games/RetroSystem.h"
 #include "Data/Games/RetroSystems.h"
+#include "Export/RomArtifacts.h"
 #include "Import/ImportSnapshotBuilder.h"
 #include "Path.h"
 
@@ -106,7 +107,18 @@ std::expected<ExportSnapshot, Error> ExportSnapshotBuilder::Build(const GenericD
     for (const auto& child : systems->Children())
     {
         const auto* system = dynamic_cast<const RetroSystem*>(child.get());
-        if (system == nullptr || !system->IsIncluded())
+        if (system == nullptr)
+            continue;
+        for (const auto& gameChild : system->Children())
+        {
+            const auto* game = dynamic_cast<const RetroGame*>(gameChild.get());
+            if (game == nullptr || (system->IsIncluded() && game->IsIncluded()))
+                continue;
+            std::string romPath = RomArtifacts::CleanGameListPath(game->RomPath());
+            if (!romPath.empty())
+                snapshot.notExported.push_back({system->Name(), game->Name(), std::move(romPath)});
+        }
+        if (!system->IsIncluded())
             continue;
         ExportSystemSnapshot item = MakeSystem(*system, table);
         if (item.games.empty())

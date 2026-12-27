@@ -10,6 +10,7 @@
 
 #include "Export/ExportFileTimes.h"
 #include "Export/ExportPathRules.h"
+#include "Export/RomArtifacts.h"
 #include "GameLists/GameListMerger.h"
 
 namespace RetroManager
@@ -254,6 +255,8 @@ private:
             item.size = recorded.size;
             item.system = recorded.system;
             item.game = recorded.game;
+            if (item.game.empty())
+                NameFromProject(item.path, item.system, item.game);
             const ExportDestinationFile found = m_view.Find(path);
             if (!found.exists)
             {
@@ -266,6 +269,8 @@ private:
                 item.action = ExportAction::Forget;
                 item.reason = "no longer wanted but changed since it was written; kept";
                 AddProblem(ExportProblemKind::ChangedAtDestination, path, "written by RetroManager, no longer wanted, but changed since: kept, and no longer tracked");
+                m_plan.problems.back().system = item.system;
+                m_plan.problems.back().game = item.game;
             }
             else
             {
@@ -277,6 +282,25 @@ private:
         }
         if (skippedForSource)
             AddProblem(ExportProblemKind::SourceUnavailable, {}, "files of earlier exports were not removed because a source could not be read");
+    }
+
+    // A record without a game (an older manifest): the project's games that are not exported are asked by the path of their ROM. Only a
+    // game's own ROM is named; anything else stays without a name rather than get a wrong one.
+    void NameFromProject(const std::string& path, std::string& system, std::string& game)
+    {
+        if (!m_notExportedBuilt)
+        {
+            m_notExportedBuilt = true;
+            m_notExported.reserve(m_snapshot.notExported.size());
+            for (const ExportKnownGame& known : m_snapshot.notExported)
+                m_notExported.emplace(ExportPathRules::CaseKey("roms/" + known.system + "/" + known.romPath), &known);
+        }
+        const auto found = m_notExported.find(ExportPathRules::CaseKey(path));
+        if (found == m_notExported.end())
+            return;
+        game = found->second->name;
+        if (system.empty())
+            system = found->second->system;
     }
 
     // Notes a file of the manifest that is going away (or is gone), for the game list of its system.
@@ -494,6 +518,8 @@ private:
     std::unordered_map<std::string, std::string> m_caseKeys;
     std::unordered_map<std::string, ExportAction> m_actions;
     std::map<std::string, Retired> m_retired;
+    bool m_notExportedBuilt = false;
+    std::unordered_map<std::string, const ExportKnownGame*> m_notExported;
 };
 
 } // namespace

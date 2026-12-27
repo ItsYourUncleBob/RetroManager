@@ -329,7 +329,8 @@ TEST_CASE("a manifest from before systems and games were recorded still works: t
     CHECK(refreshed->Find("roms/snes/Quest.sfc")->system == "snes");
     CHECK(refreshed->Find("roms/snes/media/images/Quest.png")->game == "Example Quest");
 
-    // a removal from an old record: the system comes from the path, the game is unknown
+    // a removal from an old record: the system comes from the path, the game from the project's games that are not exported (by the path of
+    // its ROM); a file that is not a game's ROM stays without a name; so does a file of a game the project does not have
     {
         ExportManifest old;
         for (const auto& [path, file] : refreshed->Files())
@@ -339,14 +340,78 @@ TEST_CASE("a manifest from before systems and games were recorded still works: t
             copy.game.clear();
             old.Set(std::move(copy));
         }
+        TestImportProject::WriteFile(root / "roms/snes/Ghost.sfc", "ghost");
+        ExportManifestFile ghost;
+        ghost.path = "roms/snes/Ghost.sfc";
+        ghost.role = ExportFileRole::Rom;
+        ghost.size = 5;
+        ghost.time = TimeOf(root / "roms/snes/Ghost.sfc");
+        ghost.origin.generated = true;
+        old.Set(ghost);
         REQUIRE(old.Save(root).has_value());
     }
     t.Project().Game("snes", "Example Quest")->SetIsIncluded(false);
-    const ExportPlanReport report = ExportPlanReport::Build(t.Plan(dest, ExportMode::ChangesOnly), std::nullopt);
-    REQUIRE(report.removeCount == 2);
-    CHECK(report.rows[0].system == "snes");
-    CHECK(report.rows[0].game.empty());
-    CHECK(report.rows[0].path == "roms/snes/Quest.sfc");
+    const ExportRunPlan plan = t.Plan(dest, ExportMode::ChangesOnly);
+    const ExportPlanReport report = ExportPlanReport::Build(plan, std::nullopt);
+    CHECK(report.removeCount == 3);
+    const ExportPlanRow* rom = nullptr;
+    const ExportPlanRow* media = nullptr;
+    const ExportPlanRow* ghostRow = nullptr;
+    for (const ExportPlanRow& row : report.rows)
+    {
+        if (row.path == "roms/snes/Quest.sfc")
+            rom = &row;
+        if (row.path == "roms/snes/media/images/Quest.png")
+            media = &row;
+        if (row.path == "roms/snes/Ghost.sfc")
+            ghostRow = &row;
+    }
+    REQUIRE(rom != nullptr);
+    REQUIRE(media != nullptr);
+    REQUIRE(ghostRow != nullptr);
+    CHECK(rom->system == "snes");
+    CHECK(rom->game == "Example Quest");
+    CHECK(media->system == "snes");
+    CHECK(media->game.empty());
+    CHECK(ghostRow->system == "snes");
+    CHECK(ghostRow->game.empty());
+    // the Output panel's list of removed files names the game too
+    const ExportRunResult result = ExportService::Execute(plan);
+    bool named = false;
+    for (const ExportRemovedFile& removed : result.removedFiles)
+        named = named || (removed.path == "roms/snes/Quest.sfc" && removed.game == "Example Quest" && removed.system == "snes");
+    CHECK(named);
+}
+
+TEST_CASE("an old manifest: a file of an included game that is replaced is named from the wanted files")
+{
+    TestExportProject t("ExportOldManifestReplace");
+    MakeBasicProject(t);
+    Destination* dest = t.AddDestination("a");
+    const fs::path root = t.DestinationRoot("a");
+    REQUIRE_FALSE(t.Export(dest).failed);
+    auto manifest = ExportManifest::Load(root);
+    REQUIRE(manifest.has_value());
+    ExportManifest old;
+    for (const auto& [path, file] : manifest->Files())
+    {
+        ExportManifestFile copy = file;
+        copy.system.clear();
+        copy.game.clear();
+        old.Set(std::move(copy));
+    }
+    REQUIRE(old.Save(root).has_value());
+    t.WriteSourceFile("main", "snes", "Quest.sfc", "quest rom, version two, longer", BaseTime + 500);
+    const ExportPlanReport report = ExportPlanReport::Build(t.Plan(dest), std::nullopt);
+    REQUIRE(report.replaceCount == 1);
+    for (const ExportPlanRow& row : report.rows)
+    {
+        if (row.action == ExportPlanRowAction::Replace)
+        {
+            CHECK(row.system == "snes");
+            CHECK(row.game == "Example Quest");
+        }
+    }
 }
 
 TEST_CASE("a ROM that changed in the source is replaced; the old file stays until the new one is complete")
