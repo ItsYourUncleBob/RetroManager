@@ -1,0 +1,90 @@
+# Stage 7: scraper views
+
+Plan: `Docs/PlanningDocs/RetroManagerPlan.md`, stage 7. Facts about the old code: `Docs/PlanningDocs/SourceSurvey.md` 4.5
+(`GameView`, `GameMediaCellWidget`, `AlternativesController`, `GameAlternativesDialog`, `BulkClassifyDialog`, `AddLocalMediaDialog`,
+`RetroScraperTreeCustomizer`, and the maintenance functions of `ScraperManager`). Built on stage 6: `Docs/Design/Scraping.md`,
+`ScrapeCache.md`, `ScreenScraper.md`, `LaunchBox.md`.
+
+## Goal
+
+See and correct what was scraped. For the selected game, show every configured slot as an image cell (or as missing); look at the other
+images the cache and the services have for a slot and choose one, pin it as preferred, or use a local file; go through one slot of all
+games of a system page by page (Bulk Classify); see in the project tree which games miss media, by priority; and run the maintenance
+commands stage 6 left out.
+
+Exit (plan): pick alternatives and local images for games, bulk-classify a system, badges show what is missing.
+
+## Rules carried over (user, stage 6)
+
+- Interim commits are local; no push until the user asks.
+- Credentials are never shown, logged or committed; `*.local.h` stays ignored. Tests use fake services and never the real Windows Credential
+  Manager entry.
+- Real requests to ScreenScraper and LaunchBox are allowed in development, modest and polite (the account's own limits, small samples, no
+  crawling); real-service tests are optional (environment variables).
+- The working copy of the scrape cache is `LocalTestData/ScraperCache` (ignored; may be written). The master copy and the user's real
+  project are read only for agents.
+
+## Plan
+
+1. **Library: OS file drag and drop.** SDL's drop events reach the widget under the pointer (`OnFilesDropped`, bubbling like other
+   events), with a test that feeds the events. Anything else the views need that is general (grid cell signals, a cell drawn from a
+   thumbnail and text rows) goes in the library too, with tests there.
+2. **Core: what a slot shows** (`App/Src/Scraper/Media/`, `RetroManagerCore`, doctest):
+   - `ScrapedSlotResolver`: for a game (or system) and a slot (`ScraperGameMediaConfig`, `MixGameMediaSource`, system media
+     configurations): the media node it owns, the file it resolves to (cache-relative or absolute), resolved or missing, and the label
+     ("Slot" or "Slot > Actual Type" when a fallback filled it). Orphaned nodes (no owning slot) are listed too.
+   - `MissingMediaIndex`: per game the highest priority among its missing slots, bubbled up to the system; kept up to date from document
+     changes without rescanning the whole project per change.
+   - `AlternativesCollector`: the cache records for every type of a slot's chain (not peeked-only, file exists), plus the record of the
+     current file when it is filed under another game or type; one picture once (same URL or CRC). System media likewise.
+   - `AlternativeCounts`: whether a slot has alternatives, without the network (`HasAlternatives`, cache count, the ScreenScraper shard,
+     the LaunchBox index).
+   - `MediaSelection`: applies a chosen cache record to the project as one undo step (creates the node for a missing slot, sets
+     `Locked`), and pins it as preferred in the cache (under the cache lock, saved atomically; not an undo step, as in the old tool).
+   - `LocalMedia`: a local file referenced in place (absolute storage location, source Local, size read from the file), for an existing
+     slot or as a new media node of a type the game does not have yet.
+3. **Core: runs** (on the stage 6 engine, cancellable, with progress):
+   - **Fetch alternatives**: every candidate of a slot's chain for one game (or a system's media) into the cache only; the project is not
+     changed; capped like a dimension search.
+   - **Re-evaluate Best Matches**: re-ranks the unlocked, unpinned slots that use a dimension search, and reconsiders slots filled by a
+     fallback; a node whose pick stays the best is not touched.
+   - **Verify Media Cache**: removes the records whose file is gone (never a file), reports what it removed; says what the project still
+     points at.
+   - **Update ScreenScraper Cache**: the cache fill of stage 6 with "refresh entries older than n days" switched on.
+   - Repair Cross-Game Storage Locations: see Notes (proposed: not ported).
+4. **UI: Media panel** (a tab beside Games): the selected game's slots as cells in a grid (thumbnail, label, source and region, size,
+   "Missing" state, a mark when there are alternatives, a lock mark), system mode for a selected system, thumbnail size, context menu
+   (View Alternatives, Use Local Image..., ... and Make Preferred, Add Local Media..., Lock / Unlock, Scrape Game), a file dropped on a
+   cell uses it as the local image. **Alternatives dialog**: the cached alternatives at once, new ones appear while the fetch runs;
+   Select, Select and Make Preferred, current and preferred marks.
+5. **UI: Bulk Classify** dialog: one slot for all games of the selected system(s), paged, thumbnails loaded off the main thread, the same
+   context menu and double-click as the Media panel. **Add Local Media** dialog.
+6. **UI: tree badges** for missing media by priority (through the existing tree decorator) and the **maintenance commands** in the Scrape
+   submenu.
+7. **Trial and documents**: a real trial on the working copy of the cache; `Docs/Design/ScraperViews.md`, README, wording for `CLAUDE.md`
+   (proposed to the user, not edited by agents).
+
+Not in this stage: mix previews in the Media panel and the mix editor (stage 8); media in export (stage 9); text metadata (stage 10).
+
+## Status
+
+- [x] Task document
+- [ ] 1 Library: OS file drag and drop
+- [ ] 2 Core: slot resolver, missing index, alternatives collector and counts, selection, local media
+- [ ] 3 Core: fetch alternatives, re-evaluate, verify cache, cache refresh
+- [ ] 4 UI: Media panel and Alternatives dialog
+- [ ] 5 UI: Bulk Classify, Add Local Media
+- [ ] 6 UI: tree badges, maintenance commands
+- [ ] 7 Trial and documents
+- [ ] Exit: pick alternatives and local images for games, bulk-classify a system, badges show what is missing
+
+## Notes / Open questions
+
+- **Repair Cross-Game Storage Locations** repaired project data that a bug of the old tool had left (a media node pointing into another
+  game's cache folder). RetroManager's engine copies such a file into the game's own folder when it reuses it, and its projects have never
+  had that bug, so there is nothing to repair. Proposed: not ported; if old `.scraperproj` projects are imported (stage 10) the import
+  handles it. To confirm with the user at the end of the stage.
+- Still unanswered from stage 6 (not blocking): the result of the user's trial through the UI; whether the trial project's scraper
+  configuration (box fronts only) was set by hand or should mirror the old slots; the old RetroScraper opening a rewritten cache copy.
+- Known gaps left by stage 6 that this stage touches: the UI passes no ROM folder to a scrape; applying a very large result runs on the
+  main thread.
