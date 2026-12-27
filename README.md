@@ -6,7 +6,8 @@ compose their media, and export the result in place to a local folder or to a de
 
 The project is in development. What exists today: the project data model, importing games from folders and
 Batocera disk images, an image browser, offline identification of games from DAT files, and curation (filtering by
-top-games lists, bulk commands, a games table). Scraping, media composition and exporting are the stages that follow.
+top-games lists, bulk commands, a games table), and exporting to a folder (ROMs, game lists, the sources' media, BIOS
+files). Scraping and media composition are the stages that follow.
 The plan is in `Docs/PlanningDocs/RetroManagerPlan.md`.
 
 ## Requirements
@@ -104,6 +105,19 @@ Tools\Build.ps1 -Preset Win64-Release-Static
 Build\Win64-Release-Static\Bin\RetroImageTool.exe help
 ```
 
+**Exporting** (`Docs/Design/Export.md`). Add a `Destination` under `Destinations` and set its `RootPath` to an existing
+folder that holds (or will hold) `roms` and `bios`: a staging folder, or a device's share mapped as a folder. The
+application never writes into a disk image and never creates the root folder. `Collection > Export` (or the context menu
+of the destination): **Export Data** checks every file, **Export New Data** writes what changed since the last export,
+**Export Metadata Only** and **Export Gamelists** leave the ROMs alone. A summary dialog shows what will be added,
+replaced and removed, the free space and any problems before anything is written. The export records what it wrote in
+`<root>/.retromanager/Manifest.json` and only ever replaces or removes files listed there, so saves, play state and
+files it does not know stay; a file in the way is reported, not replaced. `gamelist.xml` is merged (a backup is kept
+beside it), and with `KeepDeviceState` the device's play counts, favourites and kid-game flags win. BIOS files: mark a
+Batocera source `UseForBios`; the list of console BIOS files is read from its `bios/readme.txt`. For arcade games set
+`MameListXmlPath` of the Games Config to the output of `mame -listxml` of the device's MAME, or they are exported
+without their parent, BIOS and device sets (a warning says so). Nothing of that data is part of this repository.
+
 A small made-up project for trying things out is in `App/Tests/Data/SmallProject` (`Small.rmproj`). The tests compare
 that folder byte for byte, and saving writes into the folder that is open, so never save into it: copy it somewhere
 else first. A project that names real images or ROM folders belongs outside the repository, or in `LocalTestData/`,
@@ -119,6 +133,7 @@ which git ignores.
 | `App/Src/Browser` | Image browser model |
 | `App/Src/ImageTool` | RetroImageTool: the command line program for disk images |
 | `App/Src/Identify`, `App/Src/GameNames`, `App/Src/Curation` | DAT identification, title matching, list filter and bulk commands |
+| `App/Src/Export`, `App/Src/Bios` | Export plan, copy, manifest, game list merge; BIOS lists and arcade dependencies |
 | `App/Src/Views`, `App/Src/RetroManager` | User interface and the program |
 | `App/Assets` | Icons and data files the application needs |
 | `App/Tests` | Tests, test data, the performance measurement program |

@@ -75,7 +75,7 @@ Rules that hold for every step:
 - [x] Step 3 - BIOS
 - [x] Step 4 - commands and dialogs
 - [x] Step 5 - trial run and measurements (optional test `RealExportTests.cpp`; numbers in `Docs/Design/Export.md`; no defect found; the trial folder holds a complete export of 2 systems)
-- [ ] Step 6 - documentation
+- [x] Step 6 - documentation (`Docs/Design/Export.md`, README; done 2026-12-27)
 - [ ] Exit: `Tools\Build.ps1 -Preset Win64-Debug -Test` passes here and in the library; the user has exported a project
   to a local folder, changed it, and updated the folder with Export New Data; the same project exported to a second
   destination. No export to a real device in this stage.

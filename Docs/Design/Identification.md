@@ -47,6 +47,9 @@ The DOM needs about four times the file; the identification reads one file per w
 need several gigabytes. `XmlDocument` is therefore used only by the tests, as an oracle: a test checks that the streaming reader
 finds the same games and ROMs as the library's reader on a made-up file.
 
+The tokenizer of the XML form is its own class, `XmlTagScanner` (`App/Src/Identify`), since stage 5: the reader of a MAME
+`-listxml` file for the export's arcade dependencies (`Docs/Design/Export.md`) uses it too.
+
 ## Matching (`IdentifyPlanner`, pure, runs on a worker)
 
 1. **What is wanted.** From the games in scope: their SHA-1, MD5 and CRC-32 (non-arcade systems) and, for an arcade system
