@@ -615,6 +615,9 @@ TEST_SUITE("RetroScrapeCommands")
         CHECK_FALSE(TestScreenScraperAnswers::LeaksCredential(f.Scrape().LastLogText()));
         for (const LogEntry& entry : log.Entries())
             CHECK_FALSE(TestScreenScraperAnswers::LeaksCredential(entry.message));
+        // the dialog shows the user name; the log does not hold it
+        for (const LogEntry& entry : log.Entries())
+            CHECK(entry.message.find(userName) == std::string::npos);
 
         dialog->CloseButton()->Click();
         REQUIRE(f.WaitUntilIdle());

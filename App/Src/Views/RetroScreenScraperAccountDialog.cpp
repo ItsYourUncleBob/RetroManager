@@ -55,7 +55,7 @@ std::string RetroScreenScraperAccountDialog::LimitsText(const ScreenScraperUserI
 }
 
 RetroScreenScraperAccountDialog::RetroScreenScraperAccountDialog(GDEWindow& parent, ScrapeEnvironment environment)
-    : GDEDialog(parent, "ScreenScraper Account", {640.0f, 330.0f}), m_environment(std::move(environment)), m_cancel(std::make_shared<std::atomic<bool>>(false))
+    : GDEDialog(parent, "ScreenScraper Account", {760.0f, 360.0f}), m_environment(std::move(environment)), m_cancel(std::make_shared<std::atomic<bool>>(false))
 {
     auto body = std::make_unique<GDEWidget>("retroScreenScraperAccountBody");
     auto bodyLayout = std::make_unique<GDEBoxLayout>(GDEOrientation::Vertical);
@@ -65,6 +65,7 @@ RetroScreenScraperAccountDialog::RetroScreenScraperAccountDialog(GDEWindow& pare
                            m_environment.DeveloperCredentialsAvailable() ? "Developer credentials: built into this program"
                                                                          : "Developer credentials: not built into this program, so ScreenScraper cannot be used",
                            m_environment.DeveloperCredentialsAvailable() ? nullptr : "@TextMuted");
+    AddLabel(*body, *column, "The login is kept in Windows Credential Manager, in the entry RetroScraper also uses: Save and Remove change it for both.", "@TextMuted");
     m_stored = AddLabel(*body, *column, "", "@TextMuted");
     m_userName = AddFieldRow(*body, *column, "User name:", false);
     m_password = AddFieldRow(*body, *column, "Password:", true);
@@ -215,7 +216,7 @@ void RetroScreenScraperAccountDialog::RunSave()
     m_password->SetText("");
     m_limits->SetText("");
     SetResult("The login was saved.", true);
-    Log::Info() << "ScreenScraper account: the login of user '" << login->userName << "' was saved";
+    Log::Info() << "ScreenScraper account: the login was saved";
     ShowStored();
 }
 
