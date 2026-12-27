@@ -155,3 +155,24 @@ TEST_CASE("ScreenScraperRawStore Save, Load and Path")
         CHECK_FALSE(std::filesystem::exists(folder.Path() / "ScreenScraperCache"));
     }
 }
+
+TEST_CASE("ScreenScraperRawStore::Scrub drops the hacks and roms lists of the game, and only of the game")
+{
+    const std::string answer = R"({"response":{"jeu":{"id":"5","hacks":[{"a":1}],"roms":[{"b":2},{"b":3}],"noms":[{"text":"Made Up"}]},)"
+                               R"("other":{"hacks":"kept","roms":"kept"}}})";
+    const auto scrubbed = ScreenScraperRawStore::Scrub(answer);
+    REQUIRE(scrubbed);
+    const auto parsed = GenericData::JsonParser::Parse(*scrubbed);
+    REQUIRE(parsed);
+    const GenericData::JsonValue* game = parsed->Find("response")->Find("jeu");
+    REQUIRE(game != nullptr);
+    CHECK(game->Find("hacks") == nullptr);
+    CHECK(game->Find("roms") == nullptr);
+    CHECK(game->Find("id")->AsString() == "5");
+    CHECK(game->Find("noms") != nullptr);
+    CHECK(parsed->Find("response")->Find("other")->Find("hacks")->AsString() == "kept");
+
+    const auto again = ScreenScraperRawStore::Scrub(*scrubbed);
+    REQUIRE(again);
+    CHECK(*again == *scrubbed);
+}

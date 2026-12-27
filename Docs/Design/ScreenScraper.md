@@ -85,7 +85,9 @@ letters, digits, `_` and `-`. Before saving, `Scrub` walks the whole JSON docume
 string and key the four credential parameters are removed. An unexpected field therefore cannot leak a credential. The result is compact
 JSON; scrubbing twice changes nothing; text that is not JSON is never written. `GameInfo` returns the scrubbed text in `scrubbedJson`.
 
-Size: one real answer measured 600 KB, mostly the `hacks` and `roms` lists of a popular game; most games are far smaller.
+Size: one real answer measured 600 KB, mostly the `hacks` and `roms` lists of a popular game; most games are far smaller. Nothing planned
+uses those two lists, so `Scrub` also drops the members `hacks` and `roms` of the game object (the value of `jeu`, and only that object); the
+same members elsewhere in the document are kept.
 
 ## Tables
 

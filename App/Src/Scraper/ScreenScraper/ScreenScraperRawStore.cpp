@@ -30,7 +30,14 @@ bool IsValidId(std::string_view id)
            std::all_of(id.begin(), id.end(), [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c == '-'; });
 }
 
-JsonValue Clean(const JsonValue& value)
+// Members of the game object that nothing planned uses and that make the answer of a popular game about 600 KB.
+bool IsDroppedGameKey(std::string_view key)
+{
+    return key == "hacks" || key == "roms";
+}
+
+// `isGame` is true for the object that is the value of "jeu" (the game).
+JsonValue Clean(const JsonValue& value, bool isGame = false)
 {
     switch (value.GetKind())
     {
@@ -41,7 +48,7 @@ JsonValue Clean(const JsonValue& value)
         std::vector<JsonValue> items;
         items.reserve(value.Items().size());
         for (const JsonValue& item : value.Items())
-            items.push_back(Clean(item));
+            items.push_back(Clean(item, false));
         return JsonValue::Array(std::move(items));
     }
     case JsonValue::Kind::Object:
@@ -50,13 +57,13 @@ JsonValue Clean(const JsonValue& value)
         std::set<std::string> keys;
         for (const JsonValue::Member& member : value.Members())
         {
-            if (IsDroppedKey(member.first))
+            if (IsDroppedKey(member.first) || (isGame && IsDroppedGameKey(member.first)))
                 continue;
             std::string key = ScreenScraperUrl::Redacted(member.first);
             // Removing a parameter from a key must not make two keys equal.
             for (int n = 2; !keys.insert(key).second; ++n)
                 key = ScreenScraperUrl::Redacted(member.first) + "_" + std::to_string(n);
-            members.emplace_back(std::move(key), Clean(member.second));
+            members.emplace_back(std::move(key), Clean(member.second, member.first == "jeu"));
         }
         return JsonValue::Object(std::move(members));
     }
