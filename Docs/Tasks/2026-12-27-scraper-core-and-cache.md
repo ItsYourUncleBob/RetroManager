@@ -59,7 +59,7 @@ for included games (D24). After this stage the scraped tree of a project is fill
 ## Status
 
 - [x] Developer credentials file in place and ignored
-- [ ] 1 Library HTTP additions and login store
+- [x] 1 Library HTTP additions and login store
 - [x] 2 Cache format, stores, `CacheDump`, byte-for-byte check on the real cache (2026-12-27; `Docs/Design/ScrapeCache.md`)
 - [ ] 3 ScreenScraper client, tables, credentials, throttle
 - [ ] 4 LaunchBox download, unpack, image index
