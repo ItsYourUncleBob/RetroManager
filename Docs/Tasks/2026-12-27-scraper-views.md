@@ -69,7 +69,8 @@ Not in this stage: mix previews in the Media panel and the mix editor (stage 8);
 ## Status
 
 - [x] Task document
-- [ ] 1 Library: OS file drag and drop
+- [x] 1 Library: OS file drag and drop (2026-12-27; `GDEWidget::OnFilesDropped`, `OnFileDragEnter` / `OnFileDragLeave`, `GDEFileDropEvent`;
+      tests inject drops with `GDEApplication::InjectFileDrop`. Not yet tried with a real drag from Explorer)
 - [x] 2 Core: slot resolver, missing index, alternatives collector and counts, selection, local media (`Docs/Design/ScraperViews.md` "Core")
 - [x] 3 Core: fetch alternatives, re-evaluate, verify cache, cache refresh (engine runs, `AlternativesFetch`, `ReevaluateBestMatches`, `MediaCacheVerifier`; refresh tests added)
 - [ ] 4 UI: Media panel and Alternatives dialog
