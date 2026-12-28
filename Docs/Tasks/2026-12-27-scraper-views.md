@@ -76,10 +76,18 @@ Not in this stage: mix previews in the Media panel and the mix editor (stage 8);
 - [x] 4 UI: Media panel and Alternatives dialog (2026-12-27; `Docs/Design/ScraperViews.md` "User interface". The fetch reserves the scrape cache through `RetroScrapeCommands::BeginExternalRun`; `HasAlternatives` is not written; never seen on a real screen)
 - [x] 5 UI: Bulk Classify, Add Local Media (2026-12-27; Bulk Classify is modal, 24 cells a page, its Alternatives dialog opens over it; `Docs/Design/ScraperViews.md`)
 - [x] 6 UI: tree badges, maintenance commands (2026-12-27; badges are a `GDEProjectTreeDecorator` with an option to turn them off, measured with 4000 games; Re-evaluate, Verify, Update ScreenScraper Cache; no library change)
-- [ ] 7 Trial and documents
+- [x] 7 Trial and documents (2026-12-27; through the core on the trial project and the working copy of the cache: 392 slots of 196 snes
+      games resolved in 0.001 s, 116 alternatives collected in 0.003 s, the index answered in 0.001 s (Release); a capped real fetch of
+      alternatives for 3 games made 32 requests and added 29 records; `CacheDump verify` found every file identical afterwards. README and
+      `Docs/Design/ScraperViews.md` written. **Nothing of this stage has been seen on a real screen yet: the user's trial is the first.**)
 - [ ] Exit: pick alternatives and local images for games, bulk-classify a system, badges show what is missing
 
 ## Notes / Open questions
+
+- Waiting for the user's trial. Known limits: no per-cell highlight while a file is dragged over a grid (the whole grid is marked); a fetch
+  of alternatives does not write `HasAlternatives` (the mark is computed from the cache); a media node of a system that no slot owns can
+  only be looked at; the Verify confirmation reads `MediaCache.dat` on the main thread; a real drag from Explorer and the native file dialog
+  have only been driven by injected events; one core test failed once in one run of an implementer and was not seen again (not identified).
 
 - **Repair Cross-Game Storage Locations** repaired project data that a bug of the old tool had left (a media node pointing into another
   game's cache folder). RetroManager's engine copies such a file into the game's own folder when it reuses it, and its projects have never

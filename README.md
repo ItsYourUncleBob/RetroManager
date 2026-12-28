@@ -7,8 +7,8 @@ compose their media, and export the result in place to a local folder or to a de
 The project is in development. What exists today: the project data model, importing games from folders and
 Batocera disk images, an image browser, offline identification of games from DAT files, and curation (filtering by
 top-games lists, bulk commands, a games table), and exporting to a folder (ROMs, game lists, the sources' media, BIOS
-files), and scraping images from ScreenScraper and LaunchBox into a shared cache. Curating the scraped media and
-composing it are the stages that follow.
+files), scraping images from ScreenScraper and LaunchBox into a shared cache, and views to check and correct the
+scraped media. Composing media and exporting it are the stages that follow.
 The plan is in `Docs/PlanningDocs/RetroManagerPlan.md`.
 
 ## Requirements
@@ -133,6 +133,19 @@ stores your ScreenScraper login in Windows Credential Manager and shows the acco
 needs developer credentials, which are not part of this repository: see
 `App/Src/Scraper/ScreenScraper/ScreenScraperDevCredentials.local.h.example`; without them only LaunchBox is used.
 `CacheDump` is a console program that lists and checks a cache (`CacheDump <cache folder> summary`).
+
+**Looking at the media** (`Docs/Design/ScraperViews.md`). The **Media** tab, beside Games, shows the selected game's
+slots as images (or as missing), and a selected system's own images. Right-click a cell (or double-click it):
+**View Alternatives...** lists the other pictures the cache has and fetches more from the services while it is open;
+Select takes one, Select and Make Preferred also pins it in the cache for later scrapes. **Use Local Image...** (or
+a file dragged from Explorer onto the cell) uses a picture of your own, in place; **Add Local Media...** adds a
+media type the game has none of yet; Lock keeps a slot from being replaced. `Collection > Scrape > Bulk
+Classify...` shows one slot for all included games of the selected system, page by page, with the same actions. In
+the project tree, `[H]`, `[M]` and `[L]` after a game or system say that media of high, medium or low priority is
+missing (`Tools > Options...`, Show Missing Media Badges). Maintenance, in `Collection > Scrape`: **Re-evaluate
+Best Matches** ranks the unlocked slots again with the current rules, **Verify Media Cache** removes the cache
+records whose file is gone (never a file), **Update ScreenScraper Cache** asks ScreenScraper again about the games
+whose answer is older than the configured number of days.
 
 A small made-up project for trying things out is in `App/Tests/Data/SmallProject` (`Small.rmproj`). The tests compare
 that folder byte for byte, and saving writes into the folder that is open, so never save into it: copy it somewhere
