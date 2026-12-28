@@ -45,6 +45,8 @@ write an absolute path to either repository in a tracked file.
 | `App/Src/Views/` | User interface: property widgets, dialogs, editor extensions | git |
 | `App/Src/RetroManager/` | The program: `Main.cpp`, start-up | git |
 | `App/Src/Scraper/` | Scrape cache, ScreenScraper client, LaunchBox index, scrape engine; `Media/` holds what the media views work on | git |
+| `App/Src/Scraper/Pixelcade/` | Pixelcade marquee index, matcher and review list | git |
+| `App/Src/Imaging/` | Mix layout, compositor and generated images | git |
 | `App/Src/CacheDump/` | `CacheDump`, the console program that summarises and verifies a scrape cache | git |
 | `App/Assets/` | Application assets: `Icons/`, `Data/Systems.json` | git |
 | `App/Tests/` | doctest tests, `Support/` helpers, `Ui/` tests, `Perf/` measurement program, `Data/` made-up test projects, `Expected/` recorded UI output | git |
@@ -115,10 +117,11 @@ thread. In addition, for this repository:
 - Test data is made up: fictional game names, placeholder paths such as `D:/Example/share`.
 - `*.local.h` files (the developer credentials) are never committed. Tests use fake services and never the real
   Credential Manager entry.
+- `Generated/` beside a project file is derived output (mix images): never versioned, never edited by hand.
 
 Design documents: `Docs/Design/ProjectData.md` (data model, file layout, load and save measurements),
 `Docs/Design/Scraping.md`, `Docs/Design/ScrapeCache.md`, `Docs/Design/ScreenScraper.md`,
-`Docs/Design/LaunchBox.md`, `Docs/Design/ScraperViews.md`.
+`Docs/Design/LaunchBox.md`, `Docs/Design/ScraperViews.md`, `Docs/Design/Mixes.md`.
 
 ## Version Control
 
