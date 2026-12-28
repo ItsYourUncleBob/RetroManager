@@ -88,7 +88,7 @@ RetroEditorExtensions::RetroEditorExtensions(GDEEditorApplication& editor) : m_e
     m_mixPanel = mixPanel.get();
     editor.AddDynamicPanel(std::string(RetroMixEditorPanel::PanelId), std::string(RetroMixEditorPanel::PanelKind), "Mix", std::move(mixPanel), "layers", false,
                            std::string(RetroMediaPanel::PanelId), GDEDockDropWhere::IntoTabs, 0.0f, false);
-    // The mix cells of the Media tab edit mixes in the Mix tab and regenerate their pictures.
+    // The mix cells of the Media tab edit mixes in the Mix tab.
     m_mediaPanel->SetMixEditor(m_mixPanel);
     editor.AddMenu(std::string(MenuName), "&Collection", this, "Help");
     if (GDEProjectTree* tree = editor.ProjectTree())
