@@ -73,6 +73,7 @@ is made to keep them in step with their origins.
 | D26 | The trial export of stage 5 goes to a folder under `LocalFiles/` (ignored by git) that the user named; development and test code writes nowhere else outside temporary folders, and never to a real collection or device. | decided by the user (2026-12-26) |
 | D27 | The two BIOS data files of the old tool (`batocera_system_bios.tsv`, `mame_deps.tsv`) are not added to the repository. The console BIOS list is read at run time from `bios/readme.txt` of the user's own Batocera source, and arcade dependencies from a MAME `-listxml` file the user supplies; without that file arcade games are exported without their dependency sets, with a warning. | decided by the user (2026-12-26) |
 | D28 | LaunchBox is a second source of text metadata (description, release date, developer, publisher, genre, players, community rating) beside ScreenScraper, read from the `Metadata.xml` already in the scrape cache. Which source is used follows the same choices as for images (`ImageSource`: Any, ScreenScraperFirst, LaunchBoxFirst, ScreenScraperOnly, LaunchBoxOnly): a project default, which a system configuration can override. With a "first" choice the second source fills only the fields the first left empty. Built in stage 10; stage 6 keeps the LaunchBox index open to these fields. | decided by the user (2026-12-27) |
+| D29 | Mix pictures are files only at a destination. They are composed live, in memory, wherever the application shows them (the Mix tab, the Media tab), and composed by the export straight to the destination; the destination's manifest records the tag of the mix (layout and source pictures) the file was made from, so an export composes only the pictures whose tag changed. There is no `Generated` folder beside the project, no index of generated pictures and no Regenerate command (stage 8 had built them; removed in stage 9). | decided by the user (2026-12-28) |
 | D14 | A project is a folder. Each system's games and each system's scraped data are stored in their own files | decided here (section 5.5) |
 | D15 | Names: library keeps the `GD` / `GDE` / `DD` prefixes; RetroManager classes use the names in section 5 without a prefix, in the folder layout of section 3.2 | decided here |
 
@@ -580,7 +581,8 @@ Exit: pick alternatives and local images for games, bulk-classify a system, badg
    against small reference images.
 3. Mix editor panel (from `MixEditorView`): layer placement on the canvas, preview system and game pickers, fit /
    centre / 1:1.
-4. Mix previews in the game view; Regenerate Stale Images (to a preview / generated folder beside the project).
+4. Mix previews in the game view, composed live. (As first built this stage also wrote the pictures to a `Generated` folder beside the
+   project, with Regenerate commands; that was removed in stage 9, D29.)
 5. Marquees (5.7): the Pixelcade source with its match review list (from the Gather Pixelcade Marquees code and
    `BatoceraMarqueeUtils`); a marquee mix with fallback as a template for new projects.
 
@@ -592,7 +594,7 @@ exists and the composite elsewhere.
 Goal: one export writes ROMs, BIOS, gamelists and all media. From here the user exports to real devices.
 
 1. Export planner takes scraped slots and mixes by the precedence of 5.3 (from `MediaPublisher`): copy to
-   `media/<tag>/<romStem>.<ext>`, generate stale mixes during export, write the gamelist tags.
+   `media/<tag>/<media name>.<ext>`, compose the mixes during the export (D29), write the gamelist tags.
 2. Fix the old collisions: the same ROM stem in different subfolders, and two configurations with one
    `OutputTag` (reported before export starts).
 3. Export New Data covers media: a slot whose pick, mix definition or source image changed is rewritten; media
