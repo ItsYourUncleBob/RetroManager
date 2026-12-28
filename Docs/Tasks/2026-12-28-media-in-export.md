@@ -72,6 +72,16 @@ exports to real devices.
 
 ## Notes / Open questions
 
+- **Real-data run (2026-12-28, Release, `RealExportTests.cpp`, counts only, into a new subfolder of the trial export folder; the project
+  was loaded in memory and its files were unchanged afterwards):** one system, 50 included games, each publishing one scraped picture
+  from the cache and one composed 1920 x 360 mix picture. Snapshot 0.08 s; first plan 0.09 s, add 152 files (estimated 102.0 MB); Export
+  Data 5.4 s, 92.0 MB written, 0 failures; second plan: nothing to do; one game excluded, Export New Data: 3 files removed (the ROM and
+  its two pictures), game list rewritten; Export Gamelists: nothing written; the game included again: 3 files copied. Every manifest file
+  is there with its size, nothing unrecorded is under the root, all 100 published files are there, both sampled composed pictures decode at
+  the canvas size, and all 50 ROM paths and 100 media paths of the game list resolve. The 50 composed pictures are 55.9 MB together
+  (about 1.1 MB each; the estimate is 1.38 MB each).
+- Nothing of this stage has been seen on a real screen by an agent: the dialogs are checked by UI tests on the dummy video driver only.
+
 - **Decided by the user (2026-12-28):** "That sounds like the right approach, compose only at export and drop the Generated folder", with the Media tab still showing every mix composed in place (done in the first commit).
 
 - For the user, at the trial: which destination to use for the first export to a real device share (they run it themself).
