@@ -27,6 +27,7 @@
 #include "Views/RetroExportCommands.h"
 #include "Views/RetroGamesTablePanel.h"
 #include "Views/RetroMediaPanel.h"
+#include "Views/RetroMissingMediaDecorator.h"
 #include "Views/RetroOptions.h"
 #include "Views/RetroScrapeCommands.h"
 #include "Views/RetroServiceCommands.h"
@@ -59,6 +60,7 @@ RetroEditorExtensions::RetroEditorExtensions(GDEEditorApplication& editor) : m_e
     m_bulk = std::make_unique<RetroBulkCommands>(editor, *m_services);
     m_export = std::make_unique<RetroExportCommands>(editor, *m_services);
     m_scrape = std::make_unique<RetroScrapeCommands>(editor, *m_services);
+    m_badges = std::make_unique<RetroMissingMediaDecorator>(editor, *m_scrape);
     m_browser = std::make_unique<RetroImageBrowserHost>(editor);
     // The games table: a tab next to the library's Table panel. Fixed (not closeable): the layout always has it. A panel left by an earlier
     // installation (the extensions were released, the editor lives on) is replaced.
@@ -114,6 +116,8 @@ RetroEditorExtensions& RetroEditorExtensions::Install(GDEEditorApplication& edit
 
 void RetroEditorExtensions::Uninstall()
 {
+    if (s_instance != nullptr && s_instance->m_badges != nullptr)
+        s_instance->m_badges->LeaveTree();
     s_instance.reset();
 }
 

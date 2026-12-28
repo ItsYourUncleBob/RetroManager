@@ -29,9 +29,11 @@
 #include "Scraper/Media/ScrapedSlotResolver.h"
 #include "Scraper/Scrape/ScrapeServices.h"
 #include "Systems/RetroSystemTableService.h"
+#include "Views/RetroAddLocalMediaDialog.h"
 #include "Views/RetroAlternativesDialog.h"
 #include "Views/RetroScrapeCommands.h"
 #include "Views/RetroViewSettings.h"
+#include "Widgets/GDEButton.h"
 #include "Widgets/GDEGridView.h"
 #include "Widgets/GDELabel.h"
 #include "Widgets/GDESlider.h"
@@ -96,7 +98,10 @@ RetroMediaPanel::RetroMediaPanel(GDEEditorApplication& editor, RetroScrapeComman
     const int width = std::clamp(RetroViewSettings::GetInt(editor, CellWidthKey, DefaultCellWidth), MinCellWidth, MaxCellWidth);
     m_slider->SetValue(width);
     m_sizeLabel = toolbar->AddChild(std::make_unique<GDELabel>(std::format("{} px", width)));
+    m_addLocalButton = toolbar->AddChild(std::make_unique<GDEButton>("Add Local Media..."));
+    m_addLocalButton->SetToolTip("Use a picture from your own folders for a media type this has no image of yet");
     row->AddWidget(m_header, 3.0f);
+    row->AddWidget(m_addLocalButton, 0.0f);
     row->AddWidget(sizeCaption, 0.0f);
     row->AddWidget(m_slider, 1.0f);
     row->AddWidget(m_sizeLabel, 0.0f);
@@ -115,6 +120,7 @@ RetroMediaPanel::RetroMediaPanel(GDEEditorApplication& editor, RetroScrapeComman
 
     m_slider->ValueChanged.Connect(this, &RetroMediaPanel::OnSizeChanged);
     m_slider->Released.Connect(this, &RetroMediaPanel::OnSizeReleased);
+    m_addLocalButton->Clicked.Connect(this, &RetroMediaPanel::OnAddLocalClicked);
     m_grid->SelectionChanged.Connect(this, &RetroMediaPanel::OnGridSelectionChanged);
     m_grid->ItemActivated.Connect(this, &RetroMediaPanel::OnItemActivated);
     m_grid->ContextMenuRequested.Connect(this, &RetroMediaPanel::OnContextMenuRequested);
@@ -191,6 +197,7 @@ void RetroMediaPanel::ShowEmpty(const std::string& text)
     m_empty->SetVisible(true);
     m_grid->SetVisible(false);
     InvalidateLayout();
+    UpdateAddButton();
 }
 
 void RetroMediaPanel::Refresh()
@@ -264,6 +271,7 @@ void RetroMediaPanel::Refresh()
             m_grid->SetSelectedItems({item});
         }
     }
+    UpdateAddButton();
 }
 
 void RetroMediaPanel::InvalidateCache()
@@ -391,6 +399,43 @@ bool RetroMediaPanel::CanUnlock(int item) const
 bool RetroMediaPanel::CanScrapeGame() const
 {
     return m_mode == Mode::Game && m_alternatives == nullptr && m_scrape.CanScrapeGameOf();
+}
+
+bool RetroMediaPanel::CanAddLocalMedia() const
+{
+    GDDocument* document = m_editor.Documents().Current();
+    if (document == nullptr || m_mode == Mode::None || !CanChange() || m_alternatives != nullptr || m_addDialog != nullptr)
+        return false;
+    GDObject* object = document->Find(m_targetId);
+    if (const auto* game = dynamic_cast<const RetroGame*>(object); game != nullptr && m_mode == Mode::Game)
+        return !LocalMedia::MissingGameTypes(*game).empty();
+    if (const auto* system = dynamic_cast<const RetroSystem*>(object); system != nullptr && m_mode == Mode::System)
+        return !LocalMedia::MissingSystemTypes(*system).empty();
+    return false;
+}
+
+void RetroMediaPanel::UpdateAddButton()
+{
+    m_addLocalButton->SetEnabled(CanAddLocalMedia());
+}
+
+bool RetroMediaPanel::AddLocalMedia()
+{
+    if (!CanAddLocalMedia())
+        return false;
+    m_addDialog = m_editor.Application().AddWindow(std::make_unique<RetroAddLocalMediaDialog>(m_editor, m_targetId, m_mode == Mode::System));
+    m_addDialogClosed = m_addDialog->Closed.Connect(this, &RetroMediaPanel::OnAddLocalClosed);
+    m_addDialog->Open();
+    UpdateAddButton();
+    return true;
+}
+
+void RetroMediaPanel::OnAddLocalClosed(GDEDialogResult result)
+{
+    (void)result;
+    m_addDialog = nullptr;
+    // A node that was added went through the stack, which refreshed the cells; the new record is in the cache.
+    InvalidateCache();
 }
 
 // --- the actions --------------------------------------------------------------------------------------------
@@ -593,7 +638,7 @@ void RetroMediaPanel::BuildMenuFor(int item, GDEMenuModel& model)
     model.AddSeparator();
     model.AddCustom("Use &Local Image...", TagUseLocal, false, CanUseLocalImage(item));
     model.AddCustom("Use Local Image and Make &Preferred...", TagUseLocalPreferred, false, CanUseLocalImage(item));
-    // "Add Local Media..." (stage 7, step 5) goes here: the types the game has no image of yet.
+    model.AddCustom("&Add Local Media...", TagAddLocalMedia, false, CanAddLocalMedia());
     model.AddSeparator();
     model.AddCustom("L&ock", TagLock, false, CanLock(item));
     model.AddCustom("&Unlock", TagUnlock, false, CanUnlock(item));
@@ -623,6 +668,9 @@ void RetroMediaPanel::ExecuteCustomItem(std::string_view menuName, int tag)
         break;
     case TagScrapeGame:
         ScrapeGame();
+        break;
+    case TagAddLocalMedia:
+        (void)AddLocalMedia();
         break;
     default:
         break;

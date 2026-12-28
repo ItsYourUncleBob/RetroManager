@@ -5,6 +5,7 @@
 #include <string_view>
 #include <vector>
 
+#include "Scraper/Media/MediaCacheVerifier.h"
 #include "Scraper/Scrape/ScrapeEnvironment.h"
 #include "Scraper/Scrape/ScrapeResult.h"
 #include "Scraper/Scrape/ScrapeResultApplier.h"
@@ -25,6 +26,7 @@ enum class GDEDialogResult;
 namespace RetroManager
 {
 
+class RetroBulkClassifyDialog;
 class RetroRunnerJob;
 class RetroScreenScraperAccountDialog;
 class RetroServiceCommands;
@@ -39,6 +41,10 @@ class RetroGame;
 //   Scrape System Images     the images of the selected system itself (its logo ...); without a selected system, of every system
 //   Fill ScreenScraper Cache one ScreenScraper lookup for every included game that is not in the cache yet (a project, or the selected system)
 //   Download LaunchBox Data  downloads Metadata.zip, unpacks it and builds the index; the old data is replaced only after a complete download
+//   Update ScreenScraper Cache  the same, and also asks again about the games whose cached answer is older than the configuration's number of days
+//   Bulk Classify...         one slot of every included game of the selected system(s) (or of the selected games), page by page (RetroBulkClassifyDialog)
+//   Re-evaluate Best Matches ranks the pictures of the slots that use a dimension search again, and retries the slots a fallback filled (one undo step)
+//   Verify Media Cache       removes the cache records whose file is gone (never a file), after a question; reports what the project points at that is gone
 //   ScreenScraper Account... the dialog: user name, password, Test, Save, Remove
 //
 // All but the account dialog are disabled while a job runs, without a project and when the project has no scrape cache folder. The flow of
@@ -60,6 +66,10 @@ public:
     static constexpr std::string_view FillScreenScraperCacheId = "Retro.FillScreenScraperCache";
     static constexpr std::string_view DownloadLaunchBoxDataId = "Retro.DownloadLaunchBoxData";
     static constexpr std::string_view ScreenScraperAccountId = "Retro.ScreenScraperAccount";
+    static constexpr std::string_view UpdateScreenScraperCacheId = "Retro.UpdateScreenScraperCache";
+    static constexpr std::string_view BulkClassifyId = "Retro.BulkClassify";
+    static constexpr std::string_view ReevaluateBestMatchesId = "Retro.ReevaluateBestMatches";
+    static constexpr std::string_view VerifyMediaCacheId = "Retro.VerifyMediaCache";
     static constexpr std::string_view MenuTitle = "Scra&pe";
     static constexpr std::string_view SystemsClassName = "RetroSystems";
     static constexpr std::string_view SystemClassName = "RetroSystem";
@@ -90,6 +100,13 @@ public:
     void ScrapeSystemImages();
     void FillScreenScraperCache();
     void DownloadLaunchBoxData();
+    // The same as Fill ScreenScraper Cache with `refreshOlder` on.
+    void UpdateScreenScraperCache();
+    // Opens the Bulk Classify dialog for the selected systems or games (nothing while it is open or a job runs).
+    void BulkClassify();
+    void ReevaluateBestMatches();
+    // Asks first (the question is `VerifyDialog()`); Yes verifies on a worker under the progress dialog.
+    void VerifyMediaCache();
     // Opens the account dialog (nothing while it is open or a job runs).
     void ShowAccountDialog();
 
@@ -101,6 +118,10 @@ public:
     [[nodiscard]] bool CanScrapeSystemImages() const;
     [[nodiscard]] bool CanFillScreenScraperCache() const;
     [[nodiscard]] bool CanDownloadLaunchBoxData() const;
+    [[nodiscard]] bool CanUpdateScreenScraperCache() const;
+    [[nodiscard]] bool CanBulkClassify() const;
+    [[nodiscard]] bool CanReevaluateBestMatches() const;
+    [[nodiscard]] bool CanVerifyMediaCache() const;
     [[nodiscard]] bool CanShowAccountDialog() const;
 
     // True from the start of a command until its flow has ended (a dialog is open, a job runs, or an outside run holds the scrape cache).
@@ -116,11 +137,17 @@ public:
     GenericData::Signal<> CacheChanged;
     [[nodiscard]] RetroScreenScraperAccountDialog* AccountDialog() const { return m_account; }
     [[nodiscard]] GenericData::GDEMessageDialog* MessageDialog() const { return m_message; }
+    // The question of Verify Media Cache while it is open, and the Bulk Classify dialog while it is open.
+    [[nodiscard]] GenericData::GDEMessageDialog* VerifyDialog() const { return m_verifyQuestion; }
+    [[nodiscard]] RetroBulkClassifyDialog* BulkDialog() const { return m_bulk; }
 
     // What the last command of each kind did.
     [[nodiscard]] const ScrapeRunResult& LastScrape() const { return m_lastScrape; }
     [[nodiscard]] const ScrapeApplyReport& LastApply() const { return m_lastApply; }
     [[nodiscard]] const ScreenScraperCacheFillResult& LastFill() const { return m_lastFill; }
+    [[nodiscard]] const VerifyResult& LastVerify() const { return m_lastVerify; }
+    // The nodes that pointed at a missing file after the last verification.
+    [[nodiscard]] const std::vector<MissingNode>& LastDangling() const { return m_lastDangling; }
     // The text last written to the Output panel by a command, and the path of the last report file ("" when none was written).
     [[nodiscard]] const std::string& LastLogText() const { return m_lastLog; }
     [[nodiscard]] const std::string& LastReportFile() const { return m_lastReportFile; }
@@ -146,7 +173,9 @@ private:
         None,
         Scrape,
         Fill,
-        LaunchBox
+        LaunchBox,
+        Reevaluate,
+        Verify
     };
 
     void Register(GenericData::GDEEditorApplication& editor, std::string_view id, const char* label, const char* description, void (RetroScrapeCommands::*run)(),
@@ -159,7 +188,13 @@ private:
     [[nodiscard]] std::vector<RetroGame*> SelectedGames() const;
 
     void BeginScrape(ScrapeScopeRequest request, std::string command);
-    void BeginFill(ScrapeScopeRequest request, std::string command);
+    void BeginFill(ScrapeScopeRequest request, std::string command, bool refreshOlder = false);
+    void BeginReevaluate(ScrapeScopeRequest request, std::string command);
+    void StartVerify();
+    void OnVerifyAnswered(GenericData::GDEDialogResult result);
+    void OnBulkClosed(GenericData::GDEDialogResult result);
+    void FinishReevaluate(RetroRunnerJob& job, bool cancelled);
+    void FinishVerify(RetroRunnerJob& job, bool cancelled);
     void Fail(const std::string& command, const std::string& text);
     void OnMessageClosed(GenericData::GDEDialogResult result);
     void OnAccountClosed(GenericData::GDEDialogResult result);
@@ -183,6 +218,8 @@ private:
     ScrapeRunResult m_lastScrape;
     ScrapeApplyReport m_lastApply;
     ScreenScraperCacheFillResult m_lastFill;
+    VerifyResult m_lastVerify;
+    std::vector<MissingNode> m_lastDangling;
     std::string m_lastLog;
     std::string m_lastReportFile;
     std::string m_lastStatus;
@@ -191,6 +228,10 @@ private:
     std::size_t m_runCount = 0;
     RetroScreenScraperAccountDialog* m_account = nullptr;
     GenericData::GDEMessageDialog* m_message = nullptr;
+    GenericData::GDEMessageDialog* m_verifyQuestion = nullptr;
+    RetroBulkClassifyDialog* m_bulk = nullptr;
+    GenericData::Connection m_verifyClosed;
+    GenericData::Connection m_bulkClosed;
     GenericData::Connection m_accountClosed;
     GenericData::Connection m_messageClosed;
 };

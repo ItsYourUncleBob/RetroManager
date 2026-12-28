@@ -39,6 +39,11 @@ class RetroOptions : public GDEOptionsObject
     GD_ATTR_GROUP(ExcludeUnrated, "Curation")
     GD_ATTR_TOOLTIP(ExcludeUnrated, "A game with Rating 0 has no rating. Exclude Low Rated keeps such games unless this is on (the old tool excluded them)")
 
+    // --- the project tree ---
+    GD_PROPERTY(bool, ShowMissingMediaBadges, true)
+    GD_ATTR_GROUP(ShowMissingMediaBadges, "Project Tree")
+    GD_ATTR_TOOLTIP(ShowMissingMediaBadges, "Mark the games and systems that miss media in the project tree: [H], [M] or [L] by the worst priority of the missing images (only with a scrape cache folder and a configured image slot)")
+
 public:
     // The title and the name of the class of the page in the Options dialog.
     static constexpr const char* PageTitle = "Retro Manager";
@@ -51,6 +56,9 @@ public:
 
     // The Exclude Low Rated settings of the editor; the defaults when the page is not there.
     [[nodiscard]] static BulkOptions BulkOptionsOf(GenericData::GDEEditorApplication& editor);
+
+    // Whether the project tree shows the missing-media badges (on when the page is not there).
+    [[nodiscard]] static bool ShowMissingMediaBadgesOf(GenericData::GDEEditorApplication& editor);
 
     RetroOptions();
     ~RetroOptions() override;

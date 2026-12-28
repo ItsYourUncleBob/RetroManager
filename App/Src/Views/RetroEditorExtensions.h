@@ -21,6 +21,7 @@ class RetroImageBrowserHost;
 class RetroBulkCommands;
 class RetroGamesTablePanel;
 class RetroMediaPanel;
+class RetroMissingMediaDecorator;
 class RetroExportCommands;
 class RetroScrapeCommands;
 class RetroServiceCommands;
@@ -70,6 +71,8 @@ public:
     // The "Media" panel: the images of the selected game or system as cells.
     RetroMediaPanel& MediaPanel() { return *m_mediaPanel; }
     RetroImageBrowserHost& Browser() { return *m_browser; }
+    // The project tree's badges for missing media.
+    RetroMissingMediaDecorator& Badges() { return *m_badges; }
 
     // Opens the Add Systems dialog (what the command does); nothing while it is open, no project is open or the table is empty.
     void AddSystems();
@@ -99,6 +102,7 @@ private:
     std::unique_ptr<RetroBulkCommands> m_bulk;
     std::unique_ptr<RetroExportCommands> m_export;
     std::unique_ptr<RetroScrapeCommands> m_scrape;
+    std::unique_ptr<RetroMissingMediaDecorator> m_badges;
     RetroGamesTablePanel* m_gamesPanel = nullptr; // owned by the dock layout
     RetroMediaPanel* m_mediaPanel = nullptr;      // owned by the dock layout
     std::unique_ptr<RetroImageBrowserHost> m_browser;

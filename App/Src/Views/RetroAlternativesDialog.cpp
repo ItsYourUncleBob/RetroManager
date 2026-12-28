@@ -55,8 +55,8 @@ std::string CountText(std::size_t count)
 
 } // namespace
 
-RetroAlternativesDialog::RetroAlternativesDialog(GDEEditorApplication& editor, RetroScrapeCommands& scrape, RetroAlternativesTarget target)
-    : GDEDialog(editor.MainWindow(), "Alternatives", {960.0f, 680.0f}),
+RetroAlternativesDialog::RetroAlternativesDialog(GDEEditorApplication& editor, RetroScrapeCommands& scrape, RetroAlternativesTarget target, GDEWindow* parent)
+    : GDEDialog(parent != nullptr ? *parent : editor.MainWindow(), "Alternatives", {960.0f, 680.0f}),
       m_editor(editor),
       m_scrape(scrape),
       m_target(target),

@@ -8,6 +8,7 @@
 #include "GDWorkerTask.h"
 #include "Scraper/Scrape/ScrapeEngineOptions.h"
 #include "Scraper/Scrape/ScrapeProgressState.h"
+#include "Scraper/Scrape/ScrapeRunTask.h"
 #include "Scraper/Scrape/ScrapeResult.h"
 #include "Scraper/Scrape/ScrapeServices.h"
 #include "Scraper/Scrape/ScrapeSnapshot.h"
@@ -29,7 +30,7 @@ class ScrapeRunJob : public RetroRunnerJob
 {
 public:
     ScrapeRunJob(GenericData::GDEApplication& application, std::shared_ptr<ScrapeServices> services, std::shared_ptr<const ScrapeSnapshot> snapshot,
-                 ScrapeEngineOptions options, std::string command);
+                 ScrapeEngineOptions options, std::string command, ScrapeRunTask::Kind kind = ScrapeRunTask::Kind::Scrape);
     ~ScrapeRunJob() override;
 
     std::string Label() const override;
@@ -56,6 +57,7 @@ private:
     std::shared_ptr<ScrapeServices> m_services;
     std::shared_ptr<const ScrapeSnapshot> m_snapshot;
     ScrapeEngineOptions m_options;
+    ScrapeRunTask::Kind m_kind;
     std::shared_ptr<ScrapeProgressState> m_progress;
     std::shared_ptr<std::atomic<bool>> m_cancel;
     GenericData::GDTaskGroup m_group;

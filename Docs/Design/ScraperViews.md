@@ -167,6 +167,70 @@ reserved).
   change outside undo). The mark of a cell does not depend on the flag: `AlternativeCounts` counts the pictures in the cache, which a fetch has filled, so
   the mark is right after it (a test checks it). The flag stays what a scrape sets.
 
+### Bulk Classify
+
+Stage 7, step 5. Code: `Views/RetroBulkClassifyDialog` (with `RetroBulkClassifyModel`, `RetroBulkClassifyGridView`); the logic without a window is
+`Scraper/Media/BulkClassifyList` (`GamesFor`, `SlotsFor`, `Filter`, `CellFor`). Command "Bulk Classify..." in the Scrape submenu (after Download LaunchBox
+Data) and in the context menu of a system. It is enabled with a project that has a scrape cache folder, a selected system or game, no job running and no
+other Bulk Classify dialog open.
+
+- **One slot for many games**: the selected systems' effectively included games, plus the selected games as they are (an excluded game too), each once,
+  in project order. The slot chooser lists the configured slots (not mix sources); the filter chooser: All, Missing, Has Alternatives, Not Locked.
+  Changing either starts on the first page.
+- **Pages of 24**, "Page n of m, k games", Prev / Next buttons and PageUp / PageDown in the grid. Only the 24 games of the page are resolved in full
+  (the filters use cheaper checks, a full resolve only for Has Alternatives); thumbnails are asked for only when a cell is painted. The games are kept as
+  ids, so the list survives a change.
+- **A cell** is the Media panel's (same marks, same painter), with the game name as the label and "> Type" for a fallback.
+- **Actions**: double click opens the Alternatives dialog of that game's slot (modal over this dialog: its parent is the dialog); the context menu has View
+  Alternatives..., Use Local Image..., Use Local Image and Make Preferred..., Lock / Unlock; a file dropped on a cell is that game's local image (the first
+  image file of the drop). Each is one undo step, through `LocalMedia` / `MediaSelection`. After a change the list is rebuilt, the page position is kept
+  (moved back only when the page no longer exists) and the changed cell updates in place. A change made elsewhere (undo) updates it too.
+- **Modal over the main window**, because it works on the project and the scrape cache; while a job (or any external run) works on the cache the
+  changing actions are off and say so (viewing alternatives stays possible), the same gate as the Media panel. It closes when the project closes.
+  Errors are logged, shown in the status bar and in a message dialog.
+
+### Add Local Media
+
+`Views/RetroAddLocalMediaDialog`. "Add Local Media..." is in the Media panel's context menu (after the two Use Local Image entries) and a button in its
+header. It lists only the media types the game (or system) has no node for yet (`LocalMedia::MissingGameTypes` / `MissingSystemTypes`, names from
+`MediaTypeNames`), a file field with Browse..., a "Make preferred" check box and Add / Cancel. Add goes through `LocalMedia::AddGameMedia` /
+`AddSystemMedia` (one undo step). An error (no file, missing file, not an image, a file inside the cache's own folders, a busy cache) is shown in the dialog
+and logged, and the dialog stays open; success closes it.
+
+### Missing-media badges
+
+`Views/RetroMissingMediaDecorator` (a `GDEProjectTreeDecorator`; the library already allowed a suffix, a colour token and a tooltip, so nothing was added
+there). A game shows the worst priority among its configured slots that have no image, a system the worst of its effectively included games:
+` [H]` (`@Error`), ` [M]` (`@Warning`), ` [L]` (`@TextMuted`) from `Scraper/Media/MissingMediaText`; the tooltip says "Missing: Box Front (High),
+Screenshot (Low)" for a game and "3 games miss media: 1 High, 2 Low" for a system. The data comes from `MissingMediaIndex` over the editor's command stack,
+which computes a game when its row is asked about and keeps the answer until the project changes that game, so `Decorate` is a lookup. The badges are shown
+only with a scrape cache folder and at least one configured slot, and with the option "Show Missing Media Badges" (group Project Tree of the Retro Manager
+options page, on by default) on. A run that changed the cache (`CacheChanged`: scrape, verify) makes the index look at the files again.
+
+Measured (Debug build, made-up project, 4000 games in one system, three slots, nothing scraped; `RetroMissingMediaBadgeTests.cpp`, the count can be
+changed with the environment variable `RETROMANAGER_BADGE_GAMES`): the first 60 rows 2.7 ms; the system row, which needs every game, 147 ms once; all 4000
+rows 21 ms (5 microseconds a row), the same again 21 ms; one edit 13 ms and the repaint after it 3.4 ms. The system row is the only place where the cost
+grows with the collection, and only once between changes; Release is several times faster.
+
+### Maintenance commands
+
+In the Scrape submenu after a separator, in this order. All are disabled without a project and cache folder and while a job runs, and report to the
+Output panel and the status bar.
+
+- **Re-evaluate Best Matches**: `ScrapeRunJob` with the re-evaluate kind, applied in one undo step (no step when nothing changes). The scope is the
+  selected games, else the selected system, else the project. The report counts changed, stayed (of which pinned), skipped and failed slots, and the locked
+  slots that were not touched (`ScrapeSnapshot::slotsLocked` is now counted for this purpose too).
+- **Verify Media Cache**: a confirmation first (records whose file is missing are removed from `MediaCache.dat`; no file is deleted; the record count),
+  then `MediaCacheVerifier::Verify` on a worker under the progress dialog (`MediaCacheVerifyJob`; cancelling removes nothing). The report: removed per
+  system, kept (peeked only, own files that are missing, unknown platform), and the project's nodes that now point at a missing file (count, the first 50
+  listed). The panel and the badges look at the files again. The question reads `MediaCache.dat` for the record count on the main thread.
+- **Update ScreenScraper Cache**: the cache fill with `refreshOlder` on, so entries older than the configuration's `ScreenScraperCacheRefreshDays` are asked
+  again. Fill ScreenScraper Cache leaves existing answers alone; the two descriptions say so and point at each other.
+- Repair Cross-Game Storage Locations is not offered.
+
+Tests: `Ui/RetroBulkClassifyDialogTests.cpp`, `RetroAddLocalMediaDialogTests.cpp`, `RetroMissingMediaBadgeTests.cpp`, `RetroMaintenanceCommandsTests.cpp`,
+`MediaMaintenanceTextTests.cpp`. Not seen on a real screen.
+
 ### Threading and what is tested
 
 Main thread: the model, the panel, the dialog, the cache reads for the marks and for the list (one `MediaCache.dat` read per refresh of the cache), the

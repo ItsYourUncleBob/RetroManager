@@ -32,6 +32,12 @@ std::filesystem::path RetroOptions::TopListsFolderOf(GenericData::GDEEditorAppli
     return folder.empty() ? std::filesystem::path() : GenericData::Path::FromUtf8(folder);
 }
 
+bool RetroOptions::ShowMissingMediaBadgesOf(GenericData::GDEEditorApplication& editor)
+{
+    const RetroOptions* options = editor.OptionsStore().Get<RetroOptions>();
+    return options == nullptr || options->ShowMissingMediaBadges();
+}
+
 BulkOptions RetroOptions::BulkOptionsOf(GenericData::GDEEditorApplication& editor)
 {
     BulkOptions result;

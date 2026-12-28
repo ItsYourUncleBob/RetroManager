@@ -11,12 +11,13 @@ namespace RetroManager
 using namespace GenericData;
 
 ScrapeRunJob::ScrapeRunJob(GDEApplication& application, std::shared_ptr<ScrapeServices> services, std::shared_ptr<const ScrapeSnapshot> snapshot,
-                           ScrapeEngineOptions options, std::string command)
+                           ScrapeEngineOptions options, std::string command, ScrapeRunTask::Kind kind)
     : RetroRunnerJob(std::move(command)),
       m_application(application),
       m_services(std::move(services)),
       m_snapshot(std::move(snapshot)),
       m_options(options),
+      m_kind(kind),
       m_progress(std::make_shared<ScrapeProgressState>()),
       m_cancel(std::make_shared<std::atomic<bool>>(false))
 {
@@ -30,7 +31,7 @@ ScrapeRunJob::~ScrapeRunJob()
 void ScrapeRunJob::StartRunner()
 {
     m_group.TaskFinished.Connect(this, &ScrapeRunJob::OnTaskFinished);
-    m_application.Workers().Submit(std::make_unique<ScrapeRunTask>(m_services, m_snapshot, m_options, m_progress, m_cancel), &m_group);
+    m_application.Workers().Submit(std::make_unique<ScrapeRunTask>(m_services, m_snapshot, m_options, m_progress, m_cancel, m_kind), &m_group);
 }
 
 std::string ScrapeRunJob::Label() const

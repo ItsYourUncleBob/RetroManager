@@ -390,7 +390,12 @@ std::expected<ScrapeSnapshot, Error> ScrapeSnapshotBuilder::Build(const GenericD
                 if (purpose == Purpose::Reevaluate)
                 {
                     // Only a slot that has its own unlocked node with a file to reconsider; the others are left to a normal scrape.
-                    if (own == nullptr || own->Locked() || !FileExists(FileOf(reader, tableId, own->StorageLocation())))
+                    if (own != nullptr && own->Locked())
+                    {
+                        ++snapshot.slotsLocked;
+                        return;
+                    }
+                    if (own == nullptr || !FileExists(FileOf(reader, tableId, own->StorageLocation())))
                         return;
                     ScrapeSlot slot = reader.SlotOf(config, false);
                     if (slot.chain.empty() || slot.chain.front().kind != ScrapeCandidate::Kind::GameMedia)

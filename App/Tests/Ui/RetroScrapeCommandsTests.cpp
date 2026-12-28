@@ -41,9 +41,10 @@ namespace
 
 constexpr std::string_view AllIds[] = {RetroScrapeCommands::ScrapeProjectId,      RetroScrapeCommands::ScrapeSystemId,           RetroScrapeCommands::ScrapeGameId,
                                        RetroScrapeCommands::ScrapeSystemImagesId, RetroScrapeCommands::FillScreenScraperCacheId, RetroScrapeCommands::DownloadLaunchBoxDataId,
-                                       RetroScrapeCommands::ScreenScraperAccountId};
+                                       RetroScrapeCommands::ScreenScraperAccountId,       RetroScrapeCommands::BulkClassifyId,           RetroScrapeCommands::ReevaluateBestMatchesId,
+                                       RetroScrapeCommands::VerifyMediaCacheId,           RetroScrapeCommands::UpdateScreenScraperCacheId};
 // The commands that need a project with a scrape cache folder (all but the account dialog).
-constexpr std::string_view ProjectIds[] = {AllIds[0], AllIds[1], AllIds[2], AllIds[3], AllIds[4], AllIds[5]};
+constexpr std::string_view ProjectIds[] = {AllIds[0], AllIds[1], AllIds[2], AllIds[3], AllIds[4], AllIds[5], AllIds[7], AllIds[8], AllIds[9], AllIds[10]};
 
 std::string ReadText(const fs::path& file)
 {
@@ -96,7 +97,11 @@ TEST_SUITE("RetroScrapeCommands")
                                                                      {RetroScrapeCommands::ScrapeSystemImagesId, "Scrape System Images"},
                                                                      {RetroScrapeCommands::FillScreenScraperCacheId, "Fill ScreenScraper Cache"},
                                                                      {RetroScrapeCommands::DownloadLaunchBoxDataId, "Download LaunchBox Data"},
-                                                                     {RetroScrapeCommands::ScreenScraperAccountId, "ScreenScraper Account..."}};
+                                                                     {RetroScrapeCommands::ScreenScraperAccountId, "ScreenScraper Account..."},
+                                                                     {RetroScrapeCommands::BulkClassifyId, "Bulk Classify..."},
+                                                                     {RetroScrapeCommands::ReevaluateBestMatchesId, "Re-evaluate Best Matches"},
+                                                                     {RetroScrapeCommands::VerifyMediaCacheId, "Verify Media Cache"},
+                                                                     {RetroScrapeCommands::UpdateScreenScraperCacheId, "Update ScreenScraper Cache"}};
         for (const auto& [id, label] : expected)
         {
             const GDECommand* command = f.ui.editor->Application().Commands().Find(std::string(id));
@@ -117,7 +122,8 @@ TEST_SUITE("RetroScrapeCommands")
             if (item.kind == GDEMenuItem::Kind::Command)
                 ids.push_back(item.commandId);
         CHECK(ids == std::vector<std::string>{"Retro.ScrapeProject", "Retro.ScrapeSystem", "Retro.ScrapeGame", "Retro.ScrapeSystemImages", "Retro.FillScreenScraperCache",
-                                              "Retro.DownloadLaunchBoxData", "Retro.ScreenScraperAccount"});
+                                              "Retro.DownloadLaunchBoxData", "Retro.BulkClassify", "Retro.ReevaluateBestMatches", "Retro.VerifyMediaCache",
+                                              "Retro.UpdateScreenScraperCache", "Retro.ScreenScraperAccount"});
 
         const auto contextIds = [&](std::string_view path) {
             f.ui.Select(path);
@@ -133,6 +139,7 @@ TEST_SUITE("RetroScrapeCommands")
         CHECK(Has(onSystem, RetroScrapeCommands::ScrapeSystemImagesId));
         CHECK(Has(onSystem, RetroScrapeCommands::FillScreenScraperCacheId));
         CHECK_FALSE(Has(onSystem, RetroScrapeCommands::ScrapeGameId));
+        CHECK(Has(onSystem, RetroScrapeCommands::BulkClassifyId));
         const std::vector<std::string> onGame = contextIds("Games/Systems/snes/Mystic Quest");
         CHECK(Has(onGame, RetroScrapeCommands::ScrapeGameId));
         CHECK_FALSE(Has(onGame, RetroScrapeCommands::ScrapeSystemId));
@@ -173,7 +180,12 @@ TEST_SUITE("RetroScrapeCommands")
         CHECK(Enabled(f, RetroScrapeCommands::FillScreenScraperCacheId));
         CHECK(Enabled(f, RetroScrapeCommands::DownloadLaunchBoxDataId));
         CHECK(Enabled(f, RetroScrapeCommands::ScreenScraperAccountId));
+        CHECK(Enabled(f, RetroScrapeCommands::ReevaluateBestMatchesId));
+        CHECK(Enabled(f, RetroScrapeCommands::VerifyMediaCacheId));
+        CHECK(Enabled(f, RetroScrapeCommands::UpdateScreenScraperCacheId));
+        CHECK_FALSE(Enabled(f, RetroScrapeCommands::BulkClassifyId)); // needs a system or a game
         f.ui.Select("Games/Systems/snes");
+        CHECK(Enabled(f, RetroScrapeCommands::BulkClassifyId));
         CHECK(Enabled(f, RetroScrapeCommands::ScrapeSystemId));
         CHECK_FALSE(Enabled(f, RetroScrapeCommands::ScrapeGameId));
         f.ui.Select("Games/Systems/snes/Mystic Quest");
@@ -190,7 +202,7 @@ TEST_SUITE("RetroScrapeCommands")
         f.Scrape().ShowAccountDialog();
         CHECK(f.Scrape().AccountDialog() == nullptr);
         REQUIRE(f.WaitForRuns(1));
-        for (const std::string_view id : {AllIds[0], AllIds[3], AllIds[4], AllIds[5], AllIds[6]})
+        for (const std::string_view id : {AllIds[0], AllIds[3], AllIds[4], AllIds[5], AllIds[6], AllIds[8], AllIds[9], AllIds[10]})
             CHECK(Enabled(f, id));
     }
 

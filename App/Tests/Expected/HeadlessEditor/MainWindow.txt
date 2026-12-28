@@ -75,6 +75,7 @@ icon "system" 91.00 174.00 16.00 16.00 tint #ebebebff
 text "1" role ui size 13.00 at 277.00 174.00 color #ebebebff wrap 0.00 max 5.00 elide right align left
 clip+ 7.00 170.00 191.00 24.00
 text "snes" role ui size 13.00 at 111.00 174.00 color #ebebebff wrap 0.00 max 31.00 elide right align left
+text " [H]" role ui size 13.00 at 144.00 174.00 color #f05a5aff wrap 0.00 max 24.00 elide right align left
 clip-
 box 7.00 194.00 410.00 24.00 fill #656565ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
 box 7.00 194.00 410.00 24.00 fill #828194ff border #00000000 bw 0.00 r 0.00 0.00 0.00 0.00
@@ -93,6 +94,7 @@ icon "system" 91.00 246.00 16.00 16.00 tint #ebebebff
 text "1" role ui size 13.00 at 277.00 246.00 color #ebebebff wrap 0.00 max 5.00 elide right align left
 clip+ 7.00 242.00 191.00 24.00
 text "nes" role ui size 13.00 at 111.00 246.00 color #ebebebff wrap 0.00 max 24.00 elide right align left
+text " [H]" role ui size 13.00 at 137.00 246.00 color #f05a5aff wrap 0.00 max 24.00 elide right align left
 clip-
 icon "game" 111.00 270.00 16.00 16.00 tint #ebebebff
 clip+ 7.00 266.00 191.00 24.00

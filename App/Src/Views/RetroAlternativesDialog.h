@@ -19,6 +19,7 @@ namespace GenericData
 class GDEButton;
 class GDEEditorApplication;
 class GDEMessageDialog;
+class GDEWindow;
 class GDELabel;
 class GDDocument;
 } // namespace GenericData
@@ -53,7 +54,9 @@ public:
     static constexpr int TagSelect = 1;
     static constexpr int TagSelectPreferred = 2;
 
-    RetroAlternativesDialog(GenericData::GDEEditorApplication& editor, RetroScrapeCommands& scrape, RetroAlternativesTarget target);
+    // `parent` is the window the dialog is modal over: the main window when null, the Bulk Classify dialog when that one opens it.
+    RetroAlternativesDialog(GenericData::GDEEditorApplication& editor, RetroScrapeCommands& scrape, RetroAlternativesTarget target,
+                            GenericData::GDEWindow* parent = nullptr);
     ~RetroAlternativesDialog() override;
 
     // Shows the dialog and starts the search when nothing else works on the cache.

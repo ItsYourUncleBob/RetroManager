@@ -17,6 +17,7 @@ namespace GenericData
 {
 class GDDocument;
 class GDEEditorApplication;
+class GDEButton;
 class GDEGridView;
 class GDELabel;
 class GDEMessageDialog;
@@ -27,6 +28,7 @@ enum class GDEDialogResult;
 namespace RetroManager
 {
 
+class RetroAddLocalMediaDialog;
 class RetroAlternativesDialog;
 class RetroScrapeCommands;
 
@@ -62,7 +64,7 @@ public:
     static constexpr int TagLock = 4;
     static constexpr int TagUnlock = 5;
     static constexpr int TagScrapeGame = 6;
-    // Reserved for "Add Local Media..." (step 5 of stage 7): it goes after the two Use Local Image entries.
+    // "Add Local Media...": after the two Use Local Image entries.
     static constexpr int TagAddLocalMedia = 7;
 
     RetroMediaPanel(GenericData::GDEEditorApplication& editor, RetroScrapeCommands& scrape);
@@ -113,6 +115,12 @@ public:
     [[nodiscard]] bool CanLock(int item) const;
     [[nodiscard]] bool CanUnlock(int item) const;
     [[nodiscard]] bool CanScrapeGame() const;
+    // "Add Local Media...": a game or system is shown that has a media type with no node yet, nothing runs and no dialog is open.
+    [[nodiscard]] bool CanAddLocalMedia() const;
+    // Opens the Add Local Media dialog for the game or system shown; false when it may not.
+    bool AddLocalMedia();
+    [[nodiscard]] GenericData::GDEButton* AddLocalMediaButton() const { return m_addLocalButton; }
+    [[nodiscard]] RetroAddLocalMediaDialog* AddLocalMediaDialog() const { return m_addDialog; }
 
     [[nodiscard]] RetroAlternativesDialog* AlternativesDialog() const { return m_alternatives; }
     [[nodiscard]] GenericData::GDEFileDialog* FileDialog() const { return m_fileDialog.get(); }
@@ -151,6 +159,9 @@ private:
     void OnSizeChanged(double value);
     void OnSizeReleased();
     void OnAlternativesClosed(GenericData::GDEDialogResult result);
+    void OnAddLocalClicked() { (void)AddLocalMedia(); }
+    void OnAddLocalClosed(GenericData::GDEDialogResult result);
+    void UpdateAddButton();
     void OnFileChosen(const std::vector<std::filesystem::path>& files);
     void OnFileCancelled();
     void OnMessageClosed(GenericData::GDEDialogResult result);
@@ -168,6 +179,9 @@ private:
     GenericData::GDELabel* m_header = nullptr;
     GenericData::GDELabel* m_sizeLabel = nullptr;
     GenericData::GDESlider* m_slider = nullptr;
+    GenericData::GDEButton* m_addLocalButton = nullptr;
+    RetroAddLocalMediaDialog* m_addDialog = nullptr;
+    GenericData::Connection m_addDialogClosed;
     GenericData::GDEGridView* m_grid = nullptr;
     GenericData::GDELabel* m_empty = nullptr;
     Mode m_mode = Mode::None;

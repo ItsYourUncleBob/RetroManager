@@ -74,8 +74,8 @@ Not in this stage: mix previews in the Media panel and the mix editor (stage 8);
 - [x] 2 Core: slot resolver, missing index, alternatives collector and counts, selection, local media (`Docs/Design/ScraperViews.md` "Core")
 - [x] 3 Core: fetch alternatives, re-evaluate, verify cache, cache refresh (engine runs, `AlternativesFetch`, `ReevaluateBestMatches`, `MediaCacheVerifier`; refresh tests added)
 - [x] 4 UI: Media panel and Alternatives dialog (2026-12-27; `Docs/Design/ScraperViews.md` "User interface". The fetch reserves the scrape cache through `RetroScrapeCommands::BeginExternalRun`; `HasAlternatives` is not written; never seen on a real screen)
-- [ ] 5 UI: Bulk Classify, Add Local Media
-- [ ] 6 UI: tree badges, maintenance commands
+- [x] 5 UI: Bulk Classify, Add Local Media (2026-12-27; Bulk Classify is modal, 24 cells a page, its Alternatives dialog opens over it; `Docs/Design/ScraperViews.md`)
+- [x] 6 UI: tree badges, maintenance commands (2026-12-27; badges are a `GDEProjectTreeDecorator` with an option to turn them off, measured with 4000 games; Re-evaluate, Verify, Update ScreenScraper Cache; no library change)
 - [ ] 7 Trial and documents
 - [ ] Exit: pick alternatives and local images for games, bulk-classify a system, badges show what is missing
 
