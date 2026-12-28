@@ -123,5 +123,13 @@ The user reviewed the stage report, said it looks good and asked for the commit 
 - the old RetroScraper opening a cache that RetroManager rewrote;
 - whether the trial project's scraper configuration (box fronts only) was set by hand or should mirror the old slots.
 
+Answered by the user on 2026-12-28, after stage 7:
+
+- The trial through the UI happened during stage 7; what it found is in `2026-12-27-scraper-views.md`.
+- The project's scraper configuration stays as it is: that it holds types the user does not often use makes it a better test of
+  ScreenScraper and LaunchBox. It is not changed to mirror the old slots.
+- The user does not expect to use RetroScraper again, so the old program opening a cache that RetroManager changed will not be tried
+  and is no longer a requirement. The cache keeps its existing format, and the read, rewrite and compare check stays.
+
 Left as they are (see Notes): a cancelled cache fill drops the answers still in flight, the UI passes no ROM folder, a very large result is
 applied on the main thread, the arcade name rule has not met real arcade data. Stage 7 (the scraper views) follows.

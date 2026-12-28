@@ -149,7 +149,9 @@ Not reported by anyone:
 - The user's re-try of the last two fixes (the dialog input fix and the cleared slot) on a real screen. The dialog fix is checked only
   through the toolkit's own state in headless tests; the operating system's mouse capture does not exist there.
 - A real drag of a file from Explorer, and the native file dialog (both driven only by injected events).
-- The stage 6 questions that are still unanswered: whether the trial project's scraper configuration should mirror the old slots, and
-  whether the old RetroScraper opens a rewritten cache copy.
+
+The two stage 6 questions that were still open at closing were answered by the user on 2026-12-28: the project's scraper configuration
+stays as it is (types the user does not often use make it a better test of ScreenScraper and LaunchBox), and the user does not expect to
+use RetroScraper again, so the old program opening a cache that RetroManager changed is no longer a requirement.
 
 Known limits carried forward are in the Notes above.

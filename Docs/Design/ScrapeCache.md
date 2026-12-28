@@ -144,5 +144,6 @@ the same SHA-256 as the originals. The release build parses `MediaCache.dat` in 
 takes about 0.7 s, peak working set about 70 MB). The test `A real scrape cache reads and writes back byte for byte` repeats this when
 `RETRO_REAL_SCRAPE_CACHE` names a cache root (optionally `RETRO_REAL_SCRAPE_ROUNDTRIP` names a scratch folder for the save-path run).
 
-Not verified here: that the old RetroScraper opens a cache that RetroManager has *changed* (the user does that on a copy), and `QDateTime`
-specification 3 (time zone), which does not occur in the real cache.
+Not verified, and no longer required: that the old RetroScraper opens a cache that RetroManager has *changed*. The user does not expect
+to use RetroScraper again (2026-12-28). The format stays the old one, and the read, rewrite and compare check above stays. Also not
+verified: `QDateTime` specification 3 (time zone), which does not occur in the real cache.

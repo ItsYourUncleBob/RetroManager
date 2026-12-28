@@ -613,9 +613,9 @@ Exit: the full workflow of the request, from new project to an updated device, i
    commands; "Write Gamelist To Source" (5.6).
 2. Videos and manuals as scraped media: new media types (ScreenScraper `video`, `video-normalized`, `manuel`),
    downloaded to file, published to `videos/` and `manuals/` as today's sources are. The old tool never scraped
-   either. New type ids are appended after the existing 45; **check first that the old RetroScraper tolerates
-   unknown ids in `MediaCache.dat`**, and if it does not, keep these records in a separate cache file so the
-   shared cache stays readable by it. Video preview in the game view is optional (no video playback exists in
+   either. New type ids are appended after the existing 45. (The plan was to check first that the old RetroScraper
+   tolerates unknown ids in `MediaCache.dat`; the user does not expect to use RetroScraper again (2026-12-28), so
+   that check is dropped.) Video preview in the game view is optional (no video playback exists in
    the library); showing the file with "open in default player" is enough.
 3. Import Legacy Project: read `.batoceraproj` and `.scraperproj` (JSON, survey 3.1 and 4.1) into a new project,
    matching scraper games to games by ROM path, keeping inclusion, ranking, locked picks and local images;
@@ -644,7 +644,7 @@ For systems no scraper knows, such as the fictional console built in the RetroCo
 | Risk | Mitigation |
 |---|---|
 | The cache format is confirmed only for headers and first records | First task of stage 6 reads every record of the cache copy and round-trips it before any write path touches a real cache |
-| Appending media types (video, manual) may confuse the old RetroScraper sharing the cache | Checked in stage 10 before writing; fallback is a separate cache file |
+| Appending media types (video, manual) may confuse the old RetroScraper sharing the cache | No longer a concern: the user does not expect to use RetroScraper again (2026-12-28), so the check and the separate cache file are not needed |
 | Games from plain folders have no metadata until stage 10 | Names come from file names, which top-list matching handles; if this proves limiting, stage 10 step 1 can move directly after stage 6 |
 | The library loads a whole project at once; very large collections may load slowly | Measured in stage 2 with a fallback data layout (5.5) |
 | Cutting Perforce and description files breaks many expected-output tests | Build and pass tests before cutting; cut in two separate steps; review regenerated expected files |
