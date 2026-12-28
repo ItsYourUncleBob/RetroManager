@@ -20,11 +20,14 @@ struct MediaCell
         // A slot of a system's own media.
         SystemSlot,
         // A scraped node of the game or the system that no slot owns.
-        Orphan
+        Orphan,
+        // A ScraperGameMixConfig of the game's system: the picture of a mix for this game. `index` is the index into the model's mix cells; the
+        // slot id and the node id are the configuration's id (selecting the cell selects the configuration).
+        Mix
     };
 
     Kind kind = Kind::GameSlot;
-    // The index into ResolvedSlots::slots (GameSlot, SystemSlot) or ResolvedSlots::orphans (Orphan).
+    // The index into ResolvedSlots::slots (GameSlot, SystemSlot), ResolvedSlots::orphans (Orphan) or the mix cells (Mix).
     std::size_t index = 0;
     // The slot's configuration id (null for an orphan).
     GenericData::UniqueId slotId;

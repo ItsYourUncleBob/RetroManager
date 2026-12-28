@@ -46,7 +46,7 @@ void RetroMediaCellPainter::Paint(GDEPaintContext& context, const GDERect& rect,
     std::string waiting;
     if (!look.file.empty() && !area.IsEmpty())
     {
-        const GDImageHandle image = thumbnails.Request(look.file);
+        const GDImageHandle image = thumbnails.Request(look.file, look.loader);
         if (image && image->IsValid())
         {
             const float scale = std::min({area.width / static_cast<float>(image->width), area.height / static_cast<float>(image->height), 1.0f});

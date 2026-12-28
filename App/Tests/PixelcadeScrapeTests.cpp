@@ -446,6 +446,84 @@ TEST_CASE("The scrape report and log say how many marquees matched and which are
     CHECK(ScrapeLogText::Headline("Scrape", plain).find("Pixelcade") == std::string::npos);
 }
 
+TEST_CASE("Accept All takes many entries as ONE undo step, reports the refused ones and still takes the others")
+{
+    Scene scene("PixelcadeAcceptAll", {"snes-Return of Zeta Quest.png", "snes-Return of Quest Alpha.png", "snes-Return of Quest Beta.png"});
+    scene.fixture.AddGame("Zeta Quest");
+    scene.fixture.AddGame("Quest Alpha");
+    scene.fixture.AddGame("Quest Beta");
+    auto list = PixelcadeReviewList::Build(scene.fixture.project.Document(), scene.fixture.table, {});
+    REQUIRE(list.has_value());
+    REQUIRE(list->entries.size() == 3);
+    GDDocument& document = scene.fixture.project.Document();
+    GDCommandStack& stack = scene.fixture.project.Stack();
+    const std::size_t count = stack.Count();
+
+    SUBCASE("every entry, one undo step, and undo takes them all back")
+    {
+        const PixelcadeAcceptAllResult all = PixelcadeAccept::AcceptAll(document, stack, list->entries);
+        REQUIRE(all.results.size() == 3);
+        CHECK(all.accepted == 3);
+        for (const auto& result : all.results)
+        {
+            REQUIRE(result.has_value());
+            CHECK(result->changed);
+            CHECK(result->nodeCreated);
+        }
+        CHECK(stack.Count() == count + 1);
+        CHECK(stack.UndoText().find("Accept 3 Pixelcade Marquees") != std::string::npos);
+        CHECK(NodeCount(*document.Root()) == 3);
+        for (const char* game : {"Zeta Quest", "Quest Alpha", "Quest Beta"})
+        {
+            ScraperGameMedia* node = scene.Node(game);
+            REQUIRE(node != nullptr);
+            CHECK(node->Locked());
+            CHECK(node->Source() == MediaSource::Pixelcade);
+        }
+        stack.Undo();
+        CHECK(NodeCount(*document.Root()) == 0);
+        stack.Redo();
+        CHECK(NodeCount(*document.Root()) == 3);
+    }
+    SUBCASE("a refused entry is reported and the others still go in")
+    {
+        // The slot of the second game is locked with another image: that entry is refused.
+        const fs::path other = scene.fixture.project.Root() / "elsewhere.png";
+        WriteMarquee(other, 8, 8);
+        PixelcadeReviewEntry mine = list->entries[1];
+        mine.file = other;
+        mine.fileName = "elsewhere.png";
+        REQUIRE(PixelcadeAccept::Accept(document, stack, mine).has_value());
+        const std::size_t before = stack.Count();
+        const PixelcadeAcceptAllResult all = PixelcadeAccept::AcceptAll(document, stack, list->entries);
+        REQUIRE(all.results.size() == 3);
+        CHECK(all.accepted == 2);
+        CHECK(all.results[0].has_value());
+        REQUIRE_FALSE(all.results[1].has_value());
+        CHECK(std::string(all.results[1].error().Message()).find("locked") != std::string::npos);
+        CHECK(all.results[2].has_value());
+        CHECK(stack.Count() == before + 1);
+        CHECK(scene.Node(list->entries[1].gameName)->StorageLocation() == fs::absolute(other).lexically_normal().generic_string());
+    }
+    SUBCASE("no entries do nothing")
+    {
+        const PixelcadeAcceptAllResult all = PixelcadeAccept::AcceptAll(document, stack, {});
+        CHECK(all.accepted == 0);
+        CHECK(all.results.empty());
+        CHECK(stack.Count() == count);
+    }
+}
+
+TEST_CASE("The scrape's log tells where to review Pixelcade matches, only when there are some")
+{
+    ScrapeRunResult run;
+    CHECK(ScrapeLogText::PixelcadeReviewHint(run).empty());
+    run.counts.pixelcadeToReview = 1;
+    CHECK(ScrapeLogText::PixelcadeReviewHint(run) == "1 Pixelcade marquee to review: Scrape > Review Pixelcade Matches...");
+    run.counts.pixelcadeToReview = 12;
+    CHECK(ScrapeLogText::PixelcadeReviewHint(run) == "12 Pixelcade marquees to review: Scrape > Review Pixelcade Matches...");
+}
+
 TEST_CASE("The review list finds the questionable matches without scraping, and leaves out locked slots and other systems")
 {
     Scene scene("PixelcadeReviewList", {"snes-Mystic Quest.png", "snes-Return of Zeta Quest.png", "snes-Return of Quest Alpha.png", "snes-Return of Quest Beta.png"});

@@ -229,3 +229,64 @@ During a drag only the outline moves (the canvas view shows the live geometry). 
   burst accumulates correctly before the picture is made again.
 - **Rounding:** positions and sizes to 0.01, rotation to 0.1 degree, a scale to 0.001. A value that is the same after rounding is not written; a drag that
   changes nothing writes nothing and makes no undo step.
+
+### Mix cells in the Media tab
+
+Code: `Imaging/MixCell`, `MixCellBuilder` (core, no window); `Views/RetroMediaCellModel` (a `MediaCell::Kind::Mix` cell for each), `RetroMixThumbnailLoader`,
+`RetroMediaPanel`. One cell for each `ScraperGameMixConfig` that applies to the game's system (`MixPlanBuilder::Resolver().MixConfigsOf`), after the slot cells.
+A configuration with an output tag and one without ("feeds another mix") are both shown; the second says "Feeds another mix".
+
+- **Label** "<configuration name> (mix: <mix name>)". **Second line**: "Generated - Marquee Mix", "Stale - ...", "Not generated - ..." (the text after the dash is the level
+  that applies: the mix name, or "fallback: <name>"), "Feeds another mix - ...", or "Cannot be built: missing Logo" (a warning, no picture, the placeholder "Cannot be built").
+  Third line "Output: <tag>". The tooltip adds the whole reason (`MixPlan::WhyNoLevel()`), the output path relative to the project and, for a game that has not been
+  scraped, that no picture is generated for it yet.
+- **State** comes from `MixGenerator::Query` (the tag of what would be made now against the file on disk and the index): Generated = the file is current, Stale =
+  a file exists and is out of date, Not generated = no file. The state is worked out when the cells are built (on the main thread, from the index in memory).
+- **The thumbnail** is a worker's job (`RetroMixThumbnailLoader` through the media panel's `GDEThumbnailCache`, key "mix:" + `MixTag::Compute`): the generated file when it
+  is current, else the composite of the plan, cut to the thumbnail size. A change that alters the tag asks for a new picture; the same tag is served from the cache.
+- **Actions**: double click, Return or "Edit Mix" selects the configuration in the tree and shows the Mix tab with this game as the preview game
+  (`RetroMixEditorPanel::ShowMix(mixId, gameId)`); "Regenerate" makes this output for this game (scope Games, mode All). The slot actions (alternatives, local image,
+  lock) are disabled. **"Show Generated File" is not offered**: nothing in the application opens a folder in the file manager, and none was added.
+- **Decisions.** A mix output is not a media slot: it takes no part in the missing-media badges `[H]`, `[M]`, `[L]` (a mix has no priority) and Bulk Classify does not
+  list it. The cells follow the thumbnail-size setting like the others.
+
+### Generating (`RetroMixCommands`, `Collection > Mix`)
+
+"Regenerate Stale Mix Images" and "Regenerate All Mix Images" (also in the context menus where a scope is selected; no chord). **Scope** (`MixGenerateScope`): the selected
+games, else the selected systems, else the project. The snapshot is made on the main thread (`MixGenerator::BuildSnapshot`), the job (`MixGenerateJob`, a
+`RetroRunnerJob`) runs `MixGenerateTask` on a worker under the modal progress dialog ("Generating mix images: 12 of 40") and can be cancelled. It writes only under
+`<project folder>/Generated`. When it ends the Output panel gets "<command>: Mix images: 120 generated, 30 up to date, 4 removed, 2 cannot be built" and the
+report text (`MixGenerateReport::Text`), the status line gets the same first line, and the Media tab's cells are made again. A project that has never been saved
+says "Save the project first" in a message and does nothing. The scrape guard (`RetroScrapeCommands::BeginExternalRun`) keeps a scrape and a generation from
+running at once, so both commands need a project that has a scrape cache folder. The document is not changed: it does not become dirty and the undo stack is
+untouched.
+
+### Review Pixelcade Matches (`RetroPixelcadeReviewDialog`)
+
+`Collection > Scrape > Review Pixelcade Matches...` (scope: selected games, else the selected system, else the project) lists `PixelcadeReviewList::Build` in a modal
+dialog, 24 rows to a page like Bulk Classify. A row: the game, its ROM file name, the candidate marquee file name and the score (87%), with the marquee as the picture
+(decoded on a worker). **Accept** (`PixelcadeAccept::Accept`: the slot gets the Pixelcade marquee, locked, one undo step "Accept Pixelcade Marquee"), **Skip** (the row
+leaves for this session; nothing is written), **Accept All Shown** (`PixelcadeAccept::AcceptAll`: the page, one undo step "Accept N Pixelcade Marquees"; a row that is
+refused, for example because it was locked meanwhile, stays and a message tells why). Double click accepts. The line "12 questionable matches; 3 accepted[; 2 skipped]"
+shows progress. Empty states say why: the folder is not set ("Set ScraperConfig.PixelcadeMarqueesPath ..."), the folder does not exist, no slot of the
+configuration has a level with the source PixelcadeOnly, nothing to review. After a scrape the scrape log adds "N Pixelcade marquees to review: Scrape > Review
+Pixelcade Matches..." when there are some. The dialog closes with the project.
+
+### Add Marquee Mix (`MarqueeMixTemplate`, core)
+
+Command "Add Marquee Mix" in `Collection > Mix` and on the context menu of the Mixes node. One undo step ("Add Marquee Mix"; `GDTransaction`), names that collide get " 2", " 3"
+(`FreeName`). It adds:
+
+- Shared sources under Mixes > Media Sources: "Marquee Source" (`Marquee`, `PixelcadeOnly`, fallback "Scraped Marquee": `Marquee`, any source), "Logo Source" (`ClearLogo`,
+  fallbacks "Carbon Wheel" `WheelCarbon`, "Steel Wheel" `WheelSteel`), "Fan Art Source" (`FanartBackground`, fallback "Screenshot").
+- Mix "Marquee Mix", 1920 x 360. Layout: layer "Marquee" (the marquee source, Stretch, FitSize 1920 x 360). Fallback "Logo over fan art": "Background" (fan art; resized
+  Uniform to width 1920, then clipped Centre to 1920 x 360), "Shade" (black solid colour, opacity 0.35, Stretch 1920 x 360), "Logo" (FitWithin 1500 x 300, anchor and origin
+  0.5). Fallback "Logo over colour": "Background" (solid colour 24, 24, 28) and "Logo".
+- A configuration "Marquee" with the output tag `marquee`, in the first `ScraperGameConfig` (when there are several the Output panel names it and says to copy it).
+  When a configuration already publishes `marquee` no second one is added and the Output panel says so; the mix is still added.
+
+### Known limits of step 6
+
+Not seen on a real screen (headless tests only). No "Show Generated File". The cells' state is worked out when the Media tab is built, not by watching the disk. The
+generation commands need a project with a scrape cache folder (they share the scrape guard). Accept All Shown can leave an empty ScraperSystem/ScraperGame node for a row
+that is then refused.

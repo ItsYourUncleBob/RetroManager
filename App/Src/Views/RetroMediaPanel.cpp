@@ -18,6 +18,9 @@
 #include "GDCommandStack.h"
 #include "GDDocument.h"
 #include "GDSelection.h"
+#include "Imaging/MixCellBuilder.h"
+#include "Imaging/MixGenerator.h"
+#include "Imaging/MixPlanBuilder.h"
 #include "Layout/GDEBoxLayout.h"
 #include "Log.h"
 #include "Menus/GDEMenuModel.h"
@@ -31,6 +34,8 @@
 #include "Systems/RetroSystemTableService.h"
 #include "Views/RetroAddLocalMediaDialog.h"
 #include "Views/RetroAlternativesDialog.h"
+#include "Views/RetroMixCommands.h"
+#include "Views/RetroMixEditorPanel.h"
 #include "Views/RetroScrapeCommands.h"
 #include "Views/RetroViewSettings.h"
 #include "Widgets/GDEButton.h"
@@ -238,7 +243,10 @@ void RetroMediaPanel::Refresh()
         ResolvedSlots resolved = resolver.ResolveGame(*game);
         const std::string systemId = resolved.systemId;
         m_header->SetText(std::format("{} ({})", std::string(game->Name()), systemId));
-        m_model.SetGame(*game, std::move(resolved));
+        // The mix cells: one for each mix configuration of the game's system, after the slots (the generated files are looked at here).
+        MixPlanBuilder mixBuilder(*document);
+        MixIndexCache mixIndexes;
+        m_model.SetGame(*game, std::move(resolved), MixCellBuilder::Build(mixBuilder, mixIndexes, *game));
         if (m_model.ItemCount() == 0)
             ShowEmpty("The scraper configuration has no media for this game's system.");
     }
@@ -359,9 +367,58 @@ void RetroMediaPanel::SelectItemNode(int item)
     m_editor.Selection().Set({node});
 }
 
+bool RetroMediaPanel::IsMixCell(int item) const
+{
+    const MediaCell* cell = m_model.CellAt(item);
+    return cell != nullptr && cell->kind == MediaCell::Kind::Mix;
+}
+
+void RetroMediaPanel::SetMixHooks(RetroMixEditorPanel* editor, RetroMixCommands* commands)
+{
+    m_mixEditor = editor;
+    m_mixCommands = commands;
+}
+
 void RetroMediaPanel::OnItemActivated(int item)
 {
-    (void)ViewAlternatives(item);
+    if (IsMixCell(item))
+        (void)EditMix(item);
+    else
+        (void)ViewAlternatives(item);
+}
+
+bool RetroMediaPanel::CanEditMix(int item) const
+{
+    const MediaCell* cell = m_model.CellAt(item);
+    const MixCell* mix = cell != nullptr ? m_model.MixOf(*cell) : nullptr;
+    return mix != nullptr && !mix->mixId.IsNull() && m_mixEditor != nullptr && m_mode == Mode::Game && m_editor.Documents().Current() != nullptr;
+}
+
+bool RetroMediaPanel::EditMix(int item)
+{
+    if (!CanEditMix(item))
+        return false;
+    const MixCell mix = *m_model.MixOf(*m_model.CellAt(item));
+    // The mix cell selects its configuration in the tree (SelectItemNode); the Mix tab then shows its mix, here with this game as the preview.
+    SelectItemNode(item);
+    (void)m_mixEditor->ShowMix(mix.mixId, mix.gameId);
+    m_editor.ShowPanel(RetroMixEditorPanel::PanelId, false);
+    return true;
+}
+
+bool RetroMediaPanel::CanRegenerateMix(int item) const
+{
+    const MediaCell* cell = m_model.CellAt(item);
+    const MixCell* mix = cell != nullptr ? m_model.MixOf(*cell) : nullptr;
+    return mix != nullptr && !mix->outputTag.empty() && !mix->mixId.IsNull() && m_mixCommands != nullptr && m_mixCommands->CanRegenerate() && m_alternatives == nullptr;
+}
+
+bool RetroMediaPanel::RegenerateMix(int item)
+{
+    if (!CanRegenerateMix(item))
+        return false;
+    const MixCell mix = *m_model.MixOf(*m_model.CellAt(item));
+    return m_mixCommands->RegenerateOutput(mix.gameId, mix.configId);
 }
 
 bool RetroMediaPanel::CanChange() const
@@ -372,7 +429,7 @@ bool RetroMediaPanel::CanChange() const
 bool RetroMediaPanel::CanViewAlternatives(int item) const
 {
     const MediaCell* cell = m_model.CellAt(item);
-    if (cell == nullptr || m_editor.Documents().Current() == nullptr || m_alternatives != nullptr)
+    if (cell == nullptr || m_editor.Documents().Current() == nullptr || m_alternatives != nullptr || cell->kind == MediaCell::Kind::Mix)
         return false;
     return !(cell->kind == MediaCell::Kind::Orphan && m_mode == Mode::System);
 }
@@ -380,7 +437,7 @@ bool RetroMediaPanel::CanViewAlternatives(int item) const
 bool RetroMediaPanel::CanUseLocalImage(int item) const
 {
     const MediaCell* cell = m_model.CellAt(item);
-    if (cell == nullptr || !CanChange() || m_alternatives != nullptr)
+    if (cell == nullptr || !CanChange() || m_alternatives != nullptr || cell->kind == MediaCell::Kind::Mix)
         return false;
     return !(cell->kind == MediaCell::Kind::Orphan && m_mode == Mode::System);
 }
@@ -635,6 +692,15 @@ void RetroMediaPanel::BuildMenu(std::string_view menuName, GDEMenuModel& model)
 
 void RetroMediaPanel::BuildMenuFor(int item, GDEMenuModel& model)
 {
+    if (IsMixCell(item))
+    {
+        // A mix cell has no alternatives, no local image and no lock: it is the picture of a mix, made from the other cells.
+        model.AddCustom("&Edit Mix", TagEditMix, false, CanEditMix(item));
+        model.AddCustom("&Regenerate", TagRegenerateMix, false, CanRegenerateMix(item));
+        model.AddSeparator();
+        model.AddCustom("&Scrape Game", TagScrapeGame, false, CanScrapeGame());
+        return;
+    }
     model.AddCustom("View &Alternatives...", TagViewAlternatives, false, CanViewAlternatives(item));
     model.AddSeparator();
     model.AddCustom("Use &Local Image...", TagUseLocal, false, CanUseLocalImage(item));
@@ -672,6 +738,12 @@ void RetroMediaPanel::ExecuteCustomItem(std::string_view menuName, int tag)
         break;
     case TagAddLocalMedia:
         (void)AddLocalMedia();
+        break;
+    case TagEditMix:
+        (void)EditMix(m_menuItem);
+        break;
+    case TagRegenerateMix:
+        (void)RegenerateMix(m_menuItem);
         break;
     default:
         break;

@@ -33,6 +33,8 @@ public:
 
     // What the status bar shows: the headline without the notes.
     [[nodiscard]] static std::string StatusLine(std::string_view command, const ScrapeRunResult& run);
+    // "3 Pixelcade marquees to review: Scrape > Review Pixelcade Matches..." (text only: the command is the way to look at them); empty when none.
+    [[nodiscard]] static std::string PixelcadeReviewHint(const ScrapeRunResult& run);
     [[nodiscard]] static std::string FillStatusLine(std::string_view command, const ScreenScraperCacheFillResult& fill);
 
     // The images that a run put in place (what the undo step is named after): downloaded, found in the cache, a system's image, a static file.

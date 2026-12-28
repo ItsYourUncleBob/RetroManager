@@ -209,7 +209,11 @@ TEST_SUITE("RetroMediaPanel")
 
         RetroMediaPanel& panel = m.Panel();
         m.ScrapeMystic();
-        REQUIRE(panel.Model().ItemCount() == 3);
+        // The slots, the mix input, and (since step 6) the cell of the mix configuration "Marquee Mix Config" that applies to the system.
+        REQUIRE(panel.Model().ItemCount() == 4);
+        const int configItem = m.ItemOf("Marquee Mix Config (mix: Marquee Mix)");
+        REQUIRE(configItem >= 0);
+        CHECK(panel.Model().CellAt(configItem)->kind == MediaCell::Kind::Mix);
         // A mix input says what it is: the source's name and the mix that uses it; the tooltip names the real class.
         const int mixItem = m.ItemOf("Mix Logo (input of Marquee Mix)");
         REQUIRE(mixItem >= 0);

@@ -28,6 +28,7 @@
 #include "Views/RetroGamesTablePanel.h"
 #include "Views/RetroMediaPanel.h"
 #include "Views/RetroMissingMediaDecorator.h"
+#include "Views/RetroMixCommands.h"
 #include "Views/RetroMixEditorPanel.h"
 #include "Views/RetroOptions.h"
 #include "Views/RetroScrapeCommands.h"
@@ -61,6 +62,7 @@ RetroEditorExtensions::RetroEditorExtensions(GDEEditorApplication& editor) : m_e
     m_bulk = std::make_unique<RetroBulkCommands>(editor, *m_services);
     m_export = std::make_unique<RetroExportCommands>(editor, *m_services);
     m_scrape = std::make_unique<RetroScrapeCommands>(editor, *m_services);
+    m_mix = std::make_unique<RetroMixCommands>(editor, *m_services, *m_scrape);
     m_badges = std::make_unique<RetroMissingMediaDecorator>(editor, *m_scrape);
     m_browser = std::make_unique<RetroImageBrowserHost>(editor);
     // The games table: a tab next to the library's Table panel. Fixed (not closeable): the layout always has it. A panel left by an earlier
@@ -86,6 +88,8 @@ RetroEditorExtensions::RetroEditorExtensions(GDEEditorApplication& editor) : m_e
     m_mixPanel = mixPanel.get();
     editor.AddDynamicPanel(std::string(RetroMixEditorPanel::PanelId), std::string(RetroMixEditorPanel::PanelKind), "Mix", std::move(mixPanel), "layers", false,
                            std::string(RetroMediaPanel::PanelId), GDEDockDropWhere::IntoTabs, 0.0f, false);
+    // The mix cells of the Media tab edit mixes in the Mix tab and regenerate their pictures.
+    m_mediaPanel->SetMixHooks(m_mixPanel, m_mix.get());
     editor.AddMenu(std::string(MenuName), "&Collection", this, "Help");
     if (GDEProjectTree* tree = editor.ProjectTree())
     {
@@ -214,6 +218,7 @@ void RetroEditorExtensions::BuildMenu(std::string_view menuName, GDEMenuModel& m
     m_bulk->BuildMenu(model);
     m_export->BuildMenu(model);
     m_scrape->BuildMenu(model);
+    m_mix->BuildMenu(model);
     m_browser->BuildMenu(model);
 }
 

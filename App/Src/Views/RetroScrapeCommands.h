@@ -27,6 +27,7 @@ namespace RetroManager
 {
 
 class RetroBulkClassifyDialog;
+class RetroPixelcadeReviewDialog;
 class RetroRunnerJob;
 class RetroScreenScraperAccountDialog;
 class RetroServiceCommands;
@@ -43,6 +44,7 @@ class RetroGame;
 //   Download LaunchBox Data  downloads Metadata.zip, unpacks it and builds the index; the old data is replaced only after a complete download
 //   Update ScreenScraper Cache  the same, and also asks again about the games whose cached answer is older than the configuration's number of days
 //   Bulk Classify...         one slot of every included game of the selected system(s) (or of the selected games), page by page (RetroBulkClassifyDialog)
+//   Review Pixelcade Matches... the questionable matches of the Pixelcade marquee folder, page by page, accept or skip them (RetroPixelcadeReviewDialog)
 //   Re-evaluate Best Matches ranks the pictures of the slots that use a dimension search again, and retries the slots a fallback filled (one undo step)
 //   Verify Media Cache       removes the cache records whose file is gone (never a file), after a question; reports what the project points at that is gone
 //   ScreenScraper Account... the dialog: user name, password, Test, Save, Remove
@@ -70,6 +72,7 @@ public:
     static constexpr std::string_view BulkClassifyId = "Retro.BulkClassify";
     static constexpr std::string_view ReevaluateBestMatchesId = "Retro.ReevaluateBestMatches";
     static constexpr std::string_view VerifyMediaCacheId = "Retro.VerifyMediaCache";
+    static constexpr std::string_view ReviewPixelcadeMatchesId = "Retro.ReviewPixelcadeMatches";
     static constexpr std::string_view MenuTitle = "Scra&pe";
     static constexpr std::string_view SystemsClassName = "RetroSystems";
     static constexpr std::string_view SystemClassName = "RetroSystem";
@@ -104,6 +107,8 @@ public:
     void UpdateScreenScraperCache();
     // Opens the Bulk Classify dialog for the selected systems or games (nothing while it is open or a job runs).
     void BulkClassify();
+    // Opens the Review Pixelcade Matches dialog for the selected games, the selected system or the project (nothing while it is open or a job runs).
+    void ReviewPixelcadeMatches();
     void ReevaluateBestMatches();
     // Asks first (the question is `VerifyDialog()`); Yes verifies on a worker under the progress dialog.
     void VerifyMediaCache();
@@ -120,6 +125,7 @@ public:
     [[nodiscard]] bool CanDownloadLaunchBoxData() const;
     [[nodiscard]] bool CanUpdateScreenScraperCache() const;
     [[nodiscard]] bool CanBulkClassify() const;
+    [[nodiscard]] bool CanReviewPixelcadeMatches() const;
     [[nodiscard]] bool CanReevaluateBestMatches() const;
     [[nodiscard]] bool CanVerifyMediaCache() const;
     [[nodiscard]] bool CanShowAccountDialog() const;
@@ -140,6 +146,7 @@ public:
     // The question of Verify Media Cache while it is open, and the Bulk Classify dialog while it is open.
     [[nodiscard]] GenericData::GDEMessageDialog* VerifyDialog() const { return m_verifyQuestion; }
     [[nodiscard]] RetroBulkClassifyDialog* BulkDialog() const { return m_bulk; }
+    [[nodiscard]] RetroPixelcadeReviewDialog* ReviewDialog() const { return m_review; }
 
     // What the last command of each kind did.
     [[nodiscard]] const ScrapeRunResult& LastScrape() const { return m_lastScrape; }
@@ -193,6 +200,7 @@ private:
     void StartVerify();
     void OnVerifyAnswered(GenericData::GDEDialogResult result);
     void OnBulkClosed(GenericData::GDEDialogResult result);
+    void OnReviewClosed(GenericData::GDEDialogResult result);
     void FinishReevaluate(RetroRunnerJob& job, bool cancelled);
     void FinishVerify(RetroRunnerJob& job, bool cancelled);
     void Fail(const std::string& command, const std::string& text);
@@ -230,6 +238,8 @@ private:
     GenericData::GDEMessageDialog* m_message = nullptr;
     GenericData::GDEMessageDialog* m_verifyQuestion = nullptr;
     RetroBulkClassifyDialog* m_bulk = nullptr;
+    RetroPixelcadeReviewDialog* m_review = nullptr;
+    GenericData::Connection m_reviewClosed;
     GenericData::Connection m_verifyClosed;
     GenericData::Connection m_bulkClosed;
     GenericData::Connection m_accountClosed;

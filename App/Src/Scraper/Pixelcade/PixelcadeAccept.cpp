@@ -1,5 +1,6 @@
 #include "Scraper/Pixelcade/PixelcadeAccept.h"
 
+#include <format>
 #include <fstream>
 
 #include "Data/Games/RetroGame.h"
@@ -22,8 +23,9 @@ namespace RetroManager
 
 using namespace GenericData;
 
-std::expected<PixelcadeAcceptResult, Error> PixelcadeAccept::Accept(GDDocument& document, GDCommandStack& stack, const PixelcadeReviewEntry& entry)
+std::expected<PixelcadeAcceptResult, Error> PixelcadeAccept::AcceptInto(GDDocument& document, GDTransaction& transaction, const PixelcadeReviewEntry& entry)
 {
+    const std::size_t countBefore = transaction.Count();
     const auto* game = dynamic_cast<const RetroGame*>(document.Find(entry.gameId));
     if (game == nullptr)
         return std::unexpected(Error("The game '" + entry.gameName + "' is no longer in the project"));
@@ -61,7 +63,6 @@ std::expected<PixelcadeAcceptResult, Error> PixelcadeAccept::Accept(GDDocument& 
 
     std::string problem;
     PixelcadeAcceptResult result;
-    GDTransaction transaction(stack, "Accept Pixelcade Marquee");
     GDItem* root = document.Root();
     ScrapedData* scrapedData = root != nullptr ? ScrapedNodes::ScrapedDataOf(*root) : nullptr;
     if (scrapedData == nullptr)
@@ -102,10 +103,34 @@ std::expected<PixelcadeAcceptResult, Error> PixelcadeAccept::Accept(GDDocument& 
         result.nodeCreated = true;
     }
     result.nodeId = node->Id();
-    result.changed = result.changed || result.nodeCreated || transaction.Count() > 0;
-    if (transaction.Count() > 0)
+    result.changed = result.changed || result.nodeCreated || transaction.Count() > countBefore;
+    return result;
+}
+
+std::expected<PixelcadeAcceptResult, Error> PixelcadeAccept::Accept(GDDocument& document, GDCommandStack& stack, const PixelcadeReviewEntry& entry)
+{
+    GDTransaction transaction(stack, "Accept Pixelcade Marquee");
+    auto result = AcceptInto(document, transaction, entry);
+    if (result && transaction.Count() > 0)
         transaction.Commit();
     return result;
+}
+
+PixelcadeAcceptAllResult PixelcadeAccept::AcceptAll(GDDocument& document, GDCommandStack& stack, const std::vector<PixelcadeReviewEntry>& entries)
+{
+    PixelcadeAcceptAllResult all;
+    if (entries.empty())
+        return all;
+    GDTransaction transaction(stack, std::format("Accept {} Pixelcade Marquee{}", entries.size(), entries.size() == 1 ? "" : "s"));
+    for (const PixelcadeReviewEntry& entry : entries)
+    {
+        all.results.push_back(AcceptInto(document, transaction, entry));
+        if (all.results.back())
+            ++all.accepted;
+    }
+    if (transaction.Count() > 0)
+        transaction.Commit();
+    return all;
 }
 
 } // namespace RetroManager

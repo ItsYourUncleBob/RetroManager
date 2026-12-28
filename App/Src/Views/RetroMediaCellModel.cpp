@@ -7,6 +7,7 @@
 #include "Rendering/GDEImageLoader.h"
 #include "Scraper/Media/MediaCellBuilder.h"
 #include "Views/RetroMediaCellPainter.h"
+#include "Views/RetroMixThumbnailLoader.h"
 
 namespace RetroManager
 {
@@ -21,10 +22,33 @@ RetroMediaCellModel::RetroMediaCellModel(GDEThumbnailCache& thumbnails, MediaAva
 
 RetroMediaCellModel::~RetroMediaCellModel() = default;
 
-void RetroMediaCellModel::Take(ResolvedSlots resolved)
+void RetroMediaCellModel::Take(ResolvedSlots resolved, std::vector<MixCell> mixCells)
 {
     m_resolved = std::move(resolved);
     m_cells = MediaCellBuilder::Build(m_resolved);
+    m_mixCells = std::move(mixCells);
+    m_mixLoaders.clear();
+    for (std::size_t i = 0; i < m_mixCells.size(); ++i)
+    {
+        const MixCell& mix = m_mixCells[i];
+        MediaCell cell;
+        cell.kind = MediaCell::Kind::Mix;
+        cell.index = i;
+        cell.slotId = mix.configId;
+        cell.nodeId = mix.configId;
+        cell.label = mix.Label();
+        cell.sourceText = mix.StateLine();
+        cell.resolved = mix.HasPicture();
+        cell.isMix = true;
+        cell.toolTip = mix.ToolTip();
+        m_cells.push_back(std::move(cell));
+        if (!mix.HasPicture())
+            m_mixLoaders.push_back(nullptr);
+        else if (mix.fileCurrent)
+            m_mixLoaders.push_back(std::make_shared<RetroMixThumbnailLoader>(mix.outputFile));
+        else
+            m_mixLoaders.push_back(std::make_shared<RetroMixThumbnailLoader>(mix.plan));
+    }
     m_alternatives.assign(m_cells.size(), -1);
     m_sizes.assign(m_cells.size(), std::string());
     m_sizeKnown.assign(m_cells.size(), false);
@@ -32,22 +56,22 @@ void RetroMediaCellModel::Take(ResolvedSlots resolved)
     Reset.Emit();
 }
 
-void RetroMediaCellModel::SetGame(const RetroGame& game, ResolvedSlots resolved)
+void RetroMediaCellModel::SetGame(const RetroGame& game, ResolvedSlots resolved, std::vector<MixCell> mixCells)
 {
     m_game = &game;
-    Take(std::move(resolved));
+    Take(std::move(resolved), std::move(mixCells));
 }
 
 void RetroMediaCellModel::SetSystem(ResolvedSlots resolved)
 {
     m_game = nullptr;
-    Take(std::move(resolved));
+    Take(std::move(resolved), {});
 }
 
 void RetroMediaCellModel::Clear()
 {
     m_game = nullptr;
-    Take({});
+    Take({}, {});
 }
 
 const MediaCell* RetroMediaCellModel::CellAt(int item) const
@@ -57,12 +81,18 @@ const MediaCell* RetroMediaCellModel::CellAt(int item) const
 
 const ResolvedSlot* RetroMediaCellModel::SlotOf(const MediaCell& cell) const
 {
-    return cell.kind != MediaCell::Kind::Orphan && cell.index < m_resolved.slots.size() ? &m_resolved.slots[cell.index] : nullptr;
+    const bool slot = cell.kind == MediaCell::Kind::GameSlot || cell.kind == MediaCell::Kind::SystemSlot;
+    return slot && cell.index < m_resolved.slots.size() ? &m_resolved.slots[cell.index] : nullptr;
 }
 
 const ResolvedOrphan* RetroMediaCellModel::OrphanOf(const MediaCell& cell) const
 {
     return cell.kind == MediaCell::Kind::Orphan && cell.index < m_resolved.orphans.size() ? &m_resolved.orphans[cell.index] : nullptr;
+}
+
+const MixCell* RetroMediaCellModel::MixOf(const MediaCell& cell) const
+{
+    return cell.kind == MediaCell::Kind::Mix && cell.index < m_mixCells.size() ? &m_mixCells[cell.index] : nullptr;
 }
 
 int RetroMediaCellModel::ItemOfSlot(const UniqueId& slotId) const
@@ -96,7 +126,7 @@ void RetroMediaCellModel::SetCellWidth(int width)
 std::string RetroMediaCellModel::SizeText(int item) const
 {
     const MediaCell* cell = CellAt(item);
-    if (cell == nullptr || cell->file.empty())
+    if (cell == nullptr || cell->file.empty() || cell->kind == MediaCell::Kind::Mix)
         return {};
     const std::size_t index = static_cast<std::size_t>(item);
     if (!m_sizeKnown[index])
@@ -112,7 +142,7 @@ std::string RetroMediaCellModel::SizeText(int item) const
 bool RetroMediaCellModel::HasAlternatives(int item) const
 {
     const MediaCell* cell = CellAt(item);
-    if (cell == nullptr || cell->kind == MediaCell::Kind::Orphan)
+    if (cell == nullptr || cell->kind == MediaCell::Kind::Orphan || cell->kind == MediaCell::Kind::Mix)
         return false;
     const std::size_t index = static_cast<std::size_t>(item);
     if (m_alternatives[index] < 0)
@@ -135,6 +165,22 @@ RetroMediaCellLook RetroMediaCellModel::Look(int item) const
     const MediaCell* cell = CellAt(item);
     if (cell == nullptr)
         return look;
+    if (const MixCell* mix = MixOf(*cell))
+    {
+        // The picture is asked for by its tag: the loader composes it (or reads the generated file) on a worker.
+        if (mix->HasPicture())
+        {
+            look.file = RetroMixThumbnailLoader::KeyOf(mix->tag);
+            look.loader = m_mixLoaders[cell->index];
+        }
+        else
+            look.placeholder = "Cannot be built";
+        look.line1 = cell->label;
+        look.line2 = cell->sourceText;
+        look.line2Warning = mix->state == MixCellState::CannotBuild || mix->state == MixCellState::Stale;
+        look.line3 = mix->outputTag.empty() ? std::string() : "Output: " + mix->outputTag;
+        return look;
+    }
     look.file = cell->file.empty() ? std::string() : cell->file.generic_string();
     look.line1 = cell->label;
     look.line2 = cell->sourceText;

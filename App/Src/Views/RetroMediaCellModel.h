@@ -3,6 +3,9 @@
 #include <string>
 #include <vector>
 
+#include <memory>
+
+#include "Imaging/MixCell.h"
 #include "Models/GDEGridModel.h"
 #include "Scraper/Media/MediaAvailability.h"
 #include "Scraper/Media/MediaCell.h"
@@ -35,7 +38,8 @@ public:
     ~RetroMediaCellModel() override;
 
     // The cells of a game; `game` must stay in the project until the next call.
-    void SetGame(const RetroGame& game, ResolvedSlots resolved);
+    // `mixCells` are shown after the slots and the orphans (MixCellBuilder).
+    void SetGame(const RetroGame& game, ResolvedSlots resolved, std::vector<MixCell> mixCells = {});
     // The cells of a system's own media.
     void SetSystem(ResolvedSlots resolved);
     void Clear();
@@ -46,6 +50,9 @@ public:
     // The slot or orphan of a cell in the resolution.
     [[nodiscard]] const ResolvedSlot* SlotOf(const MediaCell& cell) const;
     [[nodiscard]] const ResolvedOrphan* OrphanOf(const MediaCell& cell) const;
+    // The mix cell of a cell of kind Mix; null for the others.
+    [[nodiscard]] const MixCell* MixOf(const MediaCell& cell) const;
+    [[nodiscard]] const std::vector<MixCell>& MixCells() const { return m_mixCells; }
     // The item of the cell for a slot id or a node id; -1 when none.
     [[nodiscard]] int ItemOfSlot(const GenericData::UniqueId& slotId) const;
     [[nodiscard]] int ItemOfNode(const GenericData::UniqueId& nodeId) const;
@@ -70,7 +77,7 @@ public:
     void PaintItem(GenericData::GDEPaintContext& context, int item, const GenericData::GDERect& rect, GenericData::GDEWidgetState state) const override;
 
 private:
-    void Take(ResolvedSlots resolved);
+    void Take(ResolvedSlots resolved, std::vector<MixCell> mixCells);
     void OnThumbnailChanged(const std::string& key);
 
     GenericData::GDEThumbnailCache& m_thumbnails;
@@ -78,6 +85,9 @@ private:
     const RetroGame* m_game = nullptr;
     ResolvedSlots m_resolved;
     std::vector<MediaCell> m_cells;
+    std::vector<MixCell> m_mixCells;
+    // The loader of each mix cell (null when it has no picture).
+    std::vector<std::shared_ptr<GenericData::GDEThumbnailLoader>> m_mixLoaders;
     int m_cellWidth = 160;
     mutable std::vector<signed char> m_alternatives; // -1 not asked, 0 no, 1 yes
     mutable std::vector<std::string> m_sizes;

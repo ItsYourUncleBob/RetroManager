@@ -78,7 +78,7 @@ processed images (the old `ProcessedGameImageConfig` was not carried over).
 - [x] 3 Core: layout, operations, plan, compositor, staleness, generated files (`App/Src/Imaging`, `Docs/Design/Mixes.md`; 1920 x 360 compose 0.15 s Release; 61 new tests)
 - [x] 4 Core: Pixelcade source (`App/Src/Scraper/Pixelcade`, `Docs/Design/Scraping.md` "Pixelcade"; outcome `ScrapeOutcome::Pixelcade`; review list for 5,000 games 0.07 s Release)
 - [x] 5 UI: mix editor (2026-12-28; `RetroMixEditorPanel`, core `MixEdit`/`MixCanvasItems`/`MixEditTarget`/`MixPreviewGames`; 16 core and 16 UI test cases; never seen on a real screen)
-- [ ] 6 UI: mix previews, generate commands, Pixelcade review, Add Marquee Mix
+- [x] 6 UI: mix previews, generate commands, Pixelcade review, Add Marquee Mix (2026-12-28; `RetroMixCommands`, `RetroPixelcadeReviewDialog`, mix cells in the Media tab, core `MixCell`/`MarqueeMixTemplate`/`PixelcadeAccept::AcceptAll`; never seen on a real screen)
 - [ ] 7 Trial and documents
 - [ ] Exit: define a mix, see it for any game in the editor; a marquee mix shows the Pixelcade marquee where one exists and the composite
       elsewhere
@@ -99,3 +99,6 @@ processed images (the old `ProcessedGameImageConfig` was not carried over).
 - For the trial the user named their folder of Pixelcade marquees (about 13,800 pictures). Agents only read it, and its path is not written
   into any tracked file.
 - The user dropped the stage 10 check that the old RetroScraper tolerates new media type ids ("Dropping it is fine", 2026-12-28).
+- Step 6 known limits and decisions: nothing seen on a real screen; no "Show Generated File" (no helper opens a folder); mix outputs do not count in the missing-media
+  badges; the generate commands share the scrape guard, so they need a project with a scrape cache folder; Accept All Shown can leave a harmless empty ScraperSystem/ScraperGame
+  node for a refused row; the Add Marquee Mix configuration goes into the first ScraperGameConfig; nested layers can be dragged only while their ancestors are not rotated.

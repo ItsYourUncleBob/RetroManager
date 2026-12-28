@@ -1,6 +1,12 @@
 #pragma once
 
+#include <memory>
 #include <string>
+
+namespace GenericData
+{
+class GDEThumbnailLoader;
+}
 
 namespace RetroManager
 {
@@ -11,6 +17,8 @@ struct RetroMediaCellLook
 {
     // The image file (UTF-8, absolute); empty when there is none.
     std::string file;
+    // Supplies the bytes of the picture when `file` is a key and not a file (a mix cell: the composite of a plan); null for a plain file.
+    std::shared_ptr<GenericData::GDEThumbnailLoader> loader;
     // Drawn in the picture's place when there is no image ("No Image").
     std::string placeholder = "No Image";
     // The three text lines under the picture.

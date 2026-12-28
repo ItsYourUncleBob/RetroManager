@@ -22,6 +22,7 @@
 #include "Scraper/Media/AlternativesFetch.h"
 #include "Scraper/Media/BulkClassifyList.h"
 #include "Scraper/Media/MediaMaintenanceText.h"
+#include "Scraper/Pixelcade/PixelcadeReviewList.h"
 #include "Scraper/Scrape/ScrapeLogText.h"
 #include "Scraper/Scrape/ScrapeReport.h"
 #include "Scraper/Scrape/ScrapeServices.h"
@@ -35,6 +36,7 @@
 #include "Views/Jobs/ScreenScraperCacheFillJob.h"
 #include "Views/RetroBulkClassifyDialog.h"
 #include "Views/RetroCommandRegistration.h"
+#include "Views/RetroPixelcadeReviewDialog.h"
 #include "Views/RetroScreenScraperAccountDialog.h"
 #include "Views/RetroServiceCommands.h"
 
@@ -90,6 +92,10 @@ RetroScrapeCommands::RetroScrapeCommands(GDEEditorApplication& editor, RetroServ
     Register(editor, BulkClassifyId, "Bulk Classify...",
              "Look at one image slot of every included game of the selected system (or of the selected games), page by page, and choose, replace or lock the images",
              &RetroScrapeCommands::BulkClassify, &RetroScrapeCommands::CanBulkClassify);
+    Register(editor, ReviewPixelcadeMatchesId, "Review Pixelcade Matches...",
+             "List the Pixelcade marquees that match a game only roughly (not sure enough to use on their own), page by page, and accept or skip them; an accepted "
+             "marquee is used where it is and locked. The folder is ScraperConfig.PixelcadeMarqueesPath",
+             &RetroScrapeCommands::ReviewPixelcadeMatches, &RetroScrapeCommands::CanReviewPixelcadeMatches);
     Register(editor, ReevaluateBestMatchesId, "Re-evaluate Best Matches",
              "Rank the pictures in the cache again for the slots of the project (or of the selected system or games) that use a dimension search, and retry the slots a "
              "fallback filled; locked and pinned slots are left alone and a slot whose best picture stays is not touched",
@@ -134,6 +140,7 @@ void RetroScrapeCommands::BuildMenu(GDEMenuModel& model) const
     submenu.AddCommand(std::string(DownloadLaunchBoxDataId));
     submenu.AddSeparator();
     submenu.AddCommand(std::string(BulkClassifyId));
+    submenu.AddCommand(std::string(ReviewPixelcadeMatchesId));
     submenu.AddSeparator();
     submenu.AddCommand(std::string(ReevaluateBestMatchesId));
     submenu.AddCommand(std::string(VerifyMediaCacheId));
@@ -238,6 +245,11 @@ bool RetroScrapeCommands::CanBulkClassify() const
         if (dynamic_cast<const RetroSystem*>(object) != nullptr || dynamic_cast<const RetroGame*>(object) != nullptr)
             return true;
     return false;
+}
+
+bool RetroScrapeCommands::CanReviewPixelcadeMatches() const
+{
+    return CanRun() && m_review == nullptr && m_bulk == nullptr;
 }
 
 bool RetroScrapeCommands::CanReevaluateBestMatches() const
@@ -384,6 +396,46 @@ void RetroScrapeCommands::OnBulkClosed(GDEDialogResult result)
 {
     (void)result;
     m_bulk = nullptr;
+}
+
+void RetroScrapeCommands::ReviewPixelcadeMatches()
+{
+    if (!CanReviewPixelcadeMatches())
+        return;
+    GDDocument* document = m_editor.Documents().Current();
+    if (document == nullptr || !RetroSystemTableService::HasTable())
+        return;
+    // The selected games, else the selected system, else the project (the included games, as a scrape does).
+    ScrapeScopeRequest request;
+    const std::vector<RetroGame*> games = SelectedGames();
+    if (!games.empty())
+    {
+        request.scope = ScrapeScope::Games;
+        for (const RetroGame* game : games)
+            request.gameIds.push_back(game->Id());
+    }
+    else if (const RetroSystem* system = TargetSystem())
+    {
+        request.scope = ScrapeScope::System;
+        request.systemId = SystemIdOf(*system);
+    }
+    else
+        request.scope = ScrapeScope::Project;
+    auto report = PixelcadeReviewList::Build(*document, RetroSystemTableService::Table(), request);
+    if (!report)
+    {
+        Fail("Review Pixelcade Matches", report.error().ToString());
+        return;
+    }
+    m_review = m_editor.Application().AddWindow(std::make_unique<RetroPixelcadeReviewDialog>(m_editor, *this, std::move(*report)));
+    m_reviewClosed = m_review->Closed.Connect(this, &RetroScrapeCommands::OnReviewClosed);
+    m_review->Open();
+}
+
+void RetroScrapeCommands::OnReviewClosed(GDEDialogResult result)
+{
+    (void)result;
+    m_review = nullptr;
 }
 
 void RetroScrapeCommands::ReevaluateBestMatches()
@@ -858,6 +910,8 @@ void RetroScrapeCommands::FinishScrape(RetroRunnerJob& job, bool cancelled)
         text += "\n  failed: the results could not be applied to the project: " + applyError;
     if (!writeError.empty())
         text += "\n  failed: the report could not be written: " + writeError;
+    if (const std::string hint = ScrapeLogText::PixelcadeReviewHint(result); !hint.empty())
+        text += "\n  " + hint;
     Report(text, ScrapeLogText::StatusLine(m_command, result));
 }
 

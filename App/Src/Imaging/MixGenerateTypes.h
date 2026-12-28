@@ -125,6 +125,8 @@ struct MixGenerateReport
     [[nodiscard]] std::size_t Total() const { return generated.size() + upToDate + removed.size() + cannotBuild.size() + failed.size() + notProcessed; }
     // "Generated 12 pictures, 40 up to date, 2 removed, 1 cannot be built, 1 failed" and then the details, one line each.
     [[nodiscard]] std::string Text() const;
+    // One line for the status bar: "Mix images: 120 generated, 30 up to date, 4 removed, 2 cannot be built" (", 1 failed" and ", cancelled" when they apply).
+    [[nodiscard]] std::string StatusLine() const;
 };
 
 // Counters of a running run, for a progress display; any thread may read.

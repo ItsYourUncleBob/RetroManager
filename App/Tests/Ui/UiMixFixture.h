@@ -16,8 +16,12 @@
 #include "Support/TestMixFixture.h"
 #include "Support/TestValues.h"
 #include "UiTestSupport.h"
+#include "Application/GDEJobRunner.h"
 #include "Views/RetroEditorExtensions.h"
+#include "Views/RetroMediaPanel.h"
+#include "Views/RetroMixCommands.h"
 #include "Views/RetroMixEditorPanel.h"
+#include "Views/RetroScrapeCommands.h"
 
 namespace RetroManagerTests
 {
@@ -131,6 +135,35 @@ struct UiMixFixture
     }
 
     std::size_t UndoCount() { return ui.editor->Stack().Count(); }
+
+    RetroManager::RetroMediaPanel& Media() { return extensions->MediaPanel(); }
+    RetroManager::RetroMixCommands& Commands() { return extensions->Mix(); }
+
+    // Runs the loop until the condition holds; false when the time is up.
+    template <class Condition>
+    bool PumpUntil(Condition condition)
+    {
+        const auto end = std::chrono::steady_clock::now() + Timeout;
+        while (!condition())
+        {
+            if (std::chrono::steady_clock::now() > end)
+                return false;
+            ui.editor->Application().ProcessPending();
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        return true;
+    }
+
+    // Runs the loop until `runs` mix commands have run to their end and nothing runs or waits.
+    bool WaitForRuns(std::size_t runs)
+    {
+        const bool done = PumpUntil([&] {
+            return Commands().RunCount() >= runs && !Commands().IsRunning() && !extensions->Scrape().IsBusy() && ui.editor->Application().Jobs().IsIdle();
+        });
+        ui.Settle();
+        ui.Settle();
+        return done;
+    }
 
     // Shows the Mix tab in a tall window (so that the canvas has room) and lays the window out.
     void ShowPanel()

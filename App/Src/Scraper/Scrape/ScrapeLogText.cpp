@@ -102,6 +102,14 @@ std::string ScrapeLogText::Headline(std::string_view command, const ScrapeRunRes
     return text;
 }
 
+std::string ScrapeLogText::PixelcadeReviewHint(const ScrapeRunResult& run)
+{
+    const std::size_t count = run.counts.pixelcadeToReview;
+    if (count == 0)
+        return {};
+    return std::format("{} Pixelcade {} to review: Scrape > Review Pixelcade Matches...", count, count == 1 ? "marquee" : "marquees");
+}
+
 std::string ScrapeLogText::StatusLine(std::string_view command, const ScrapeRunResult& run)
 {
     return Headline(command, run);

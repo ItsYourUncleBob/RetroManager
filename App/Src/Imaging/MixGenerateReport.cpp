@@ -29,4 +29,15 @@ std::string MixGenerateReport::Text() const
     return text;
 }
 
+std::string MixGenerateReport::StatusLine() const
+{
+    std::string text = "Mix images: " + std::to_string(generated.size()) + " generated, " + std::to_string(upToDate) + " up to date, " + std::to_string(removed.size()) +
+                       " removed, " + std::to_string(cannotBuild.size()) + " cannot be built";
+    if (!failed.empty())
+        text += ", " + std::to_string(failed.size()) + " failed";
+    if (cancelled)
+        text += ", cancelled";
+    return text;
+}
+
 } // namespace RetroManager

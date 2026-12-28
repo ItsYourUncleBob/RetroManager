@@ -147,6 +147,29 @@ Best Matches** ranks the unlocked slots again with the current rules, **Verify M
 records whose file is gone (never a file), **Update ScreenScraper Cache** asks ScreenScraper again about the games
 whose answer is older than the configured number of days.
 
+**Mixes and marquees** (`Docs/Design/Mixes.md`). A mix puts several pictures of a game together (a logo over fan art
+on a 1920 x 360 marquee, say) and a game media configuration with an *output tag* writes the result under the
+project folder, in `Generated/<system>/<tag>/<game>.png`. Step by step:
+
+1. Save the project (mixes are only written next to a saved project) and scrape the games.
+2. Optional, for real marquees: select the scraper configuration in the project tree and set `PixelcadeMarqueesPath`
+   (group Pixelcade) to the folder of marquee pictures, and give a game slot the source `PixelcadeOnly`.
+3. Right-click **Mixes** in the project tree, **Add Marquee Mix**: this adds a ready-made "Marquee Mix" (the marquee,
+   or the logo over fan art, or the logo over a colour) and a configuration that publishes it as `marquee`. It is one
+   undo step; the Output panel says what was added and anything that needed care.
+4. The **Mix** tab (beside Media) shows the mix for one game; drag a layer to move it, the corners to scale, and the
+   handle above it to rotate. Choose the game and the layout at the top; a bar tells which sources are missing.
+5. The **Media** tab shows one cell per mix that applies to the game's system: its picture, "Generated", "Stale" or
+   "Not generated", or "Cannot be built: missing Logo". Double-click it (or right-click, **Edit Mix**) to open the Mix
+   tab for that game; **Regenerate** makes just that picture.
+6. `Collection > Mix > Regenerate Stale Mix Images` or `Regenerate All Mix Images` make the pictures of the selected
+   games, the selected systems, or the whole project, with a progress dialog you can cancel. The Output panel and the
+   status line say how many were generated, up to date, removed or could not be built. Nothing is written outside
+   the project's `Generated` folder.
+7. After a scrape that found doubtful Pixelcade matches, `Collection > Scrape > Review Pixelcade Matches...` lists
+   them page by page with their marquees: **Accept** uses it (and locks the slot), **Skip** leaves it, **Accept All
+   Shown** takes the page. Accepting is undoable.
+
 A small made-up project for trying things out is in `App/Tests/Data/SmallProject` (`Small.rmproj`). The tests compare
 that folder byte for byte, and saving writes into the folder that is open, so never save into it: copy it somewhere
 else first. A project that names real images or ROM folders belongs outside the repository, or in `LocalTestData/`,
