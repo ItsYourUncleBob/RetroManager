@@ -27,9 +27,10 @@ using namespace RetroManager;
 namespace
 {
 
-// The systems of the fixture: snes is ScreenScraper's system 4 and has the LaunchBox platform of the made-up data.
+// The systems of the fixture: snes is ScreenScraper's system 4 and has the LaunchBox platform of the made-up data and the Pixelcade id "snes"; nes has no
+// Pixelcade id.
 constexpr const char* TableText = R"({"$format": "RetroManager.Systems", "$formatVersion": 1, "Systems": [
- {"Id": "snes", "CacheId": 21, "DisplayName": "Super Nintendo", "Category": "Console", "ScreenScraperId": 4, "LaunchBoxNames": ["Test Console"], "Extensions": [".sfc", ".zip"]},
+ {"Id": "snes", "CacheId": 21, "DisplayName": "Super Nintendo", "Category": "Console", "ScreenScraperId": 4, "LaunchBoxNames": ["Test Console"], "PixelcadeId": "snes", "Extensions": [".sfc", ".zip"]},
  {"Id": "nes", "CacheId": 17, "DisplayName": "Nintendo", "Category": "Console", "ScreenScraperId": 3, "LaunchBoxNames": ["Other Console"], "Extensions": [".nes", ".zip"]}
 ]})";
 

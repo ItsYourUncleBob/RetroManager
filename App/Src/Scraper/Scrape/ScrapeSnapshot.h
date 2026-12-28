@@ -105,6 +105,8 @@ struct ScrapeSystemWork
     int screenScraperId = 0;
     std::vector<std::string> launchBoxNames;
     bool isArcade = false;
+    // The system's id in Pixelcade marquee file names (the system table's PixelcadeId); empty: Pixelcade has no marquees for it.
+    std::string pixelcadeId;
     std::vector<ScrapeGameWork> games;
     // The system's own images still to fill.
     std::vector<ScrapeSlot> systemSlots;
@@ -146,6 +148,9 @@ struct ScrapeSnapshot
     // RetroProject::ScrapeCacheRoot, relative paths made absolute against the project folder; empty when the project has none.
     std::filesystem::path cacheRoot;
     std::vector<RegionEnum> globalRegionPriority;
+    // ScraperConfig.PixelcadeMarqueesPath, absolute (relative paths are under the project folder); empty when it is not set. A run reads the folder once,
+    // and only when a slot of the snapshot asks Pixelcade.
+    std::filesystem::path pixelcadeFolder;
     std::vector<ScrapeSystemWork> systems;
 
     // What the builder found.

@@ -49,7 +49,6 @@ TEST_CASE("Source order of every ImageSource, and the sources of a dimension sea
     CHECK(ScrapeSourceOrder::For(ImageSource::LaunchBoxFirst) == V{MediaSource::LaunchBox, MediaSource::ScreenScraper});
     CHECK(ScrapeSourceOrder::For(ImageSource::Any) == V{MediaSource::LaunchBox, MediaSource::ScreenScraper});
     CHECK(ScrapeSourceOrder::For(ImageSource::PixelcadeOnly).empty());
-    CHECK(ScrapeSourceOrder::IsUnsupported(ImageSource::PixelcadeOnly));
     CHECK(ScrapeSourceOrder::ForDimensionSearch(ImageSource::ScreenScraperOnly) == V{MediaSource::ScreenScraper});
     CHECK(ScrapeSourceOrder::ForDimensionSearch(ImageSource::LaunchBoxOnly) == V{MediaSource::LaunchBox});
     CHECK(ScrapeSourceOrder::ForDimensionSearch(ImageSource::ScreenScraperFirst) == V{MediaSource::LaunchBox, MediaSource::ScreenScraper});

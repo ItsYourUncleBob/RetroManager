@@ -24,6 +24,7 @@ struct TypeTally
 {
     int launchBox = 0;
     int screenScraper = 0;
+    int pixelcade = 0;
     int cached = 0;
     int missing = 0;
     int failed = 0;
@@ -31,7 +32,7 @@ struct TypeTally
 
 bool IsWork(const ScrapeSlotResult& result)
 {
-    return !result.mismatchReason.empty() || result.outcome == ScrapeOutcome::Kept || result.outcome == ScrapeOutcome::Cleared || result.outcome == ScrapeOutcome::Downloaded || result.outcome == ScrapeOutcome::NotFound || result.outcome == ScrapeOutcome::Failed ||
+    return !result.mismatchReason.empty() || result.outcome == ScrapeOutcome::Kept || result.outcome == ScrapeOutcome::Cleared || result.outcome == ScrapeOutcome::Downloaded || result.outcome == ScrapeOutcome::Pixelcade || result.outcome == ScrapeOutcome::NotFound || result.outcome == ScrapeOutcome::Failed ||
            result.outcome == ScrapeOutcome::SystemImage || (result.outcome == ScrapeOutcome::Skipped && result.failure != "cancelled");
 }
 
@@ -52,6 +53,9 @@ std::string ScrapeReport::Text(const ScrapeRunResult& run, std::string_view proj
                        c.bytesDownloaded);
     out += std::format("Cache hits (no download needed): {} (already known: {}, file of this game: {})\n", c.fromCache + c.seeded, c.fromCache, c.seeded);
     out += std::format("Static files: {}\n", c.staticFile);
+    if (c.pixelcade != 0 || c.pixelcadeToReview != 0)
+        out += std::format("Pixelcade marquees: {} matched, {} to review (matched: used where they are, nothing was copied; to review: not applied, see below)\n",
+                           c.pixelcade, c.pixelcadeToReview);
     std::size_t replaced = 0;
     for (const ScrapeSlotResult& result : run.slots)
         if (!result.mismatchReason.empty() && result.hasRecord)
@@ -104,12 +108,14 @@ std::string ScrapeReport::Text(const ScrapeRunResult& run, std::string_view proj
             break;
         case ScrapeOutcome::NotFound: ++t.missing; break;
         case ScrapeOutcome::Failed: ++t.failed; break;
+        case ScrapeOutcome::Pixelcade: ++t.pixelcade; break;
         default: break;
         }
     }
     out += "By media type:\n";
     for (const auto& [type, t] : tally)
-        out += std::format("  {} LB={} SS={} cached={} missing={} failed={}\n", Pad(type, 20), t.launchBox, t.screenScraper, t.cached, t.missing, t.failed);
+        out += std::format("  {} LB={} SS={}{} cached={} missing={} failed={}\n", Pad(type, 20), t.launchBox, t.screenScraper,
+                           t.pixelcade != 0 ? std::format(" PC={}", t.pixelcade) : std::string(), t.cached, t.missing, t.failed);
 
     out += "\n=== DETAIL (by game) ===\n\n";
     out += "(Games whose slots were all satisfied without a download, and found everything, are omitted; see \"Cache hits\" above.)\n\n";
@@ -160,6 +166,10 @@ std::string ScrapeReport::Text(const ScrapeRunResult& run, std::string_view proj
                                    result->level > 0 ? std::format(" (fallback level {})", result->level) : std::string());
                 break;
             }
+            case ScrapeOutcome::Pixelcade:
+                out += std::format("  {}: {} -> {}{}\n", Pad(type, 16), Pad("Pixelcade", 14), result->record.storageLocation.text,
+                                   result->level > 0 ? std::format(" (fallback level {})", result->level) : std::string());
+                break;
             case ScrapeOutcome::NotFound:
                 out += std::format("  {}: not found on any configured source\n", Pad(type, 16));
                 break;
@@ -171,6 +181,13 @@ std::string ScrapeReport::Text(const ScrapeRunResult& run, std::string_view proj
                 break;
             }
         }
+    }
+    if (!run.pixelcadeReview.empty())
+    {
+        out += "\n=== PIXELCADE MATCHES TO REVIEW ===\n\n";
+        out += "(Questionable matches, score 0.5 up to 0.85: not applied. Use Review Pixelcade Matches to accept the ones that are right.)\n\n";
+        for (const PixelcadeReviewEntry& entry : run.pixelcadeReview)
+            out += std::format("{} [{}]\n  {}: {} (score {:.2f})\n", entry.gameName, entry.systemId, Pad(entry.slotName, 16), entry.fileName, entry.score);
     }
     return out;
 }

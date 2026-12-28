@@ -5,6 +5,7 @@
 
 #include "Scraper/Cache/ScrapeCacheLock.h"
 #include "Scraper/Cache/ScrapeCachePaths.h"
+#include "Scraper/Pixelcade/PixelcadeIndex.h"
 #include "Scraper/Scrape/ScrapeCacheAccess.h"
 #include "Scraper/Scrape/ScrapeDownloader.h"
 #include "Scraper/Scrape/ScrapeRunState.h"
@@ -119,12 +120,36 @@ std::expected<ScrapeRunResult, Error> ScrapeEngine::Execute(Kind kind, const Scr
     if (m_inputs.launchBox == nullptr)
         state.Note("LaunchBox is not used: its image index is not available");
 
+    // The Pixelcade marquees folder is read once, and only when a slot of the run asks for it.
+    PixelcadeIndex pixelcade;
+    bool usesPixelcade = false;
+    for (const ScrapeSystemWork& system : snapshot.systems)
+    {
+        for (const ScrapeSlot& slot : system.systemSlots)
+            for (const ScrapeCandidate& candidate : slot.chain)
+                usesPixelcade = usesPixelcade || (candidate.kind == ScrapeCandidate::Kind::GameMedia && candidate.source == ImageSource::PixelcadeOnly);
+        for (const ScrapeGameWork& game : system.games)
+            for (const ScrapeSlot& slot : game.slots)
+                for (const ScrapeCandidate& candidate : slot.chain)
+                    usesPixelcade = usesPixelcade || (candidate.kind == ScrapeCandidate::Kind::GameMedia && candidate.source == ImageSource::PixelcadeOnly);
+    }
+    if (usesPixelcade)
+    {
+        std::vector<std::string> ids;
+        for (const ScrapeSystemWork& system : snapshot.systems)
+            ids.push_back(system.pixelcadeId);
+        pixelcade = PixelcadeIndex::Scan(snapshot.pixelcadeFolder, PixelcadeIndex::HyphenatedIds(ids));
+        if (!pixelcade.Ready())
+            state.Note("Pixelcade is not used: " + pixelcade.StateText() + " (Scraper configuration, Pixelcade marquees path)");
+    }
+
     ScrapeSlotProcessor::Services services;
     services.cache = &cache;
     services.downloader = &downloader;
     services.catalog = catalog.get();
     services.screenScraper = m_inputs.screenScraper;
     services.launchBox = m_inputs.launchBox;
+    services.pixelcade = usesPixelcade ? &pixelcade : nullptr;
     services.state = &state;
     services.options = m_options;
     ScrapeSlotProcessor processor(services);

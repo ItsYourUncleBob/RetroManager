@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "Scraper/LaunchBox/LaunchBoxResolver.h"
+#include "Scraper/Pixelcade/PixelcadeIndex.h"
 #include "Scraper/Scrape/ScrapeCacheAccess.h"
 #include "Scraper/Scrape/ScrapeDownloader.h"
 #include "Scraper/Scrape/ScrapeEngineOptions.h"
@@ -37,6 +38,8 @@ public:
         const ScreenScraperClient* screenScraper = nullptr;
         // Null: LaunchBox is off for the whole run.
         const LaunchBoxResolver* launchBox = nullptr;
+        // The marquee files of the run (read once before the first slot); null when no slot of the run asks Pixelcade.
+        const PixelcadeIndex* pixelcade = nullptr;
         ScrapeRunState* state = nullptr;
         ScrapeEngineOptions options;
     };
@@ -108,6 +111,11 @@ private:
 
     Step ResolveGameMedia(const GameContext& context, const ScrapeCandidate& candidate, int level, Found& found, std::vector<std::string>& failures);
     Step ResolveStaticFile(const ScrapeCandidate& candidate, Found& found, std::vector<std::string>& failures) const;
+    // A `PixelcadeOnly` level (plan 5.7): the marquee file of the game in the index. A confident match is `Found` (outcome Pixelcade: a record of source
+    // Pixelcade whose location is the file where it is; nothing is copied or cached). A questionable match is `Missing`, and listed for review. No
+    // match, or a system without a Pixelcade id, is `Missing` with a definitive failure text; a folder that is not set or not there is `Missing` with a
+    // failure that says the source could not be asked.
+    Step ResolvePixelcade(const GameContext& context, const ScrapeCandidate& candidate, Found& found, std::vector<std::string>& failures) const;
     // The system's own image, from the cache or from ScreenScraper's system list; `emit` is true for the one that has to report the new image.
     Step ResolveSystemImage(const ScrapeSystemWork& system, const ScrapeCandidate& candidate, Found& found, std::vector<std::string>& failures);
 
@@ -130,8 +138,8 @@ private:
     static bool SamePicture(std::string_view urlA, std::string_view crcA, std::string_view urlB, std::string_view crcB);
     void Finish(ScrapeSlotResult result, ScrapeOutcome outcome, const std::string& failure = {});
     // The end of a slot whose image no longer fits the configuration and for which no source gave an image: Cleared when the answers were definitive,
-    // else Kept (or Skipped for a source that is not supported).
-    void FinishMismatched(ScrapeSlotResult result, const ScrapeSlot& slot, const std::vector<std::string>& failures, bool unsupported);
+    // else Kept.
+    void FinishMismatched(ScrapeSlotResult result, const ScrapeSlot& slot, const std::vector<std::string>& failures);
 
     MediaRecord NewRecord(const GameContext& context, const ScrapeCandidate& candidate, const Pick& pick) const;
     void LearnId(const GameContext& context, const ScreenScraperAnswer& answer) const;

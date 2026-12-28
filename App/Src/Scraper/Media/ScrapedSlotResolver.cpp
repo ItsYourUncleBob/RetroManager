@@ -211,7 +211,9 @@ ResolvedSlot ScrapedSlotResolver::ResolveGameSlot(const ScrapeSlotCatalog::GameS
     if (!full)
         return r;
     r.label = r.slotName;
-    if (r.via == ResolvedSlot::Via::OwnNode && r.resolved && !r.locked && !ScrapeCachePaths::IsAbsoluteLocation(r.storageLocation))
+    // A file used in place is the person's own choice and fits whatever the configuration says; a Pixelcade marquee is used in place but is judged.
+    if (r.via == ResolvedSlot::Via::OwnNode && r.resolved && !r.locked &&
+        (!ScrapeCachePaths::IsAbsoluteLocation(r.storageLocation) || r.gameNode->Source() == MediaSource::Pixelcade))
     {
         const SlotConfigMatch::Result match = SlotConfigMatch::Check(config, m_defaultSource, r.gameNode->MediaType(), r.gameNode->Source());
         r.fitsConfig = match.fits;

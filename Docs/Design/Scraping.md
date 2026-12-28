@@ -52,8 +52,8 @@ Per slot the chain is walked lazily: level 0 first, a fallback only when the lev
   A record whose file is missing (inside the cache folder) is removed as stale and the slot is resolved live. A missing file that is
   referenced by an absolute path outside the cache is noted and never removed.
 * **Source order** (`ScrapeSourceOrder`): ScreenScraperOnly is [SS]; LaunchBoxOnly is [LB]; ScreenScraperFirst is [SS, LB];
-  LaunchBoxFirst and Any are [LB, SS] (Any is the project's default source, and the default of that is LaunchBoxFirst). PixelcadeOnly is
-  reported as "not supported yet" and skipped. A dimension search uses [SS] / [LB] / [LB, SS].
+  LaunchBoxFirst and Any are [LB, SS] (Any is the project's default source, and the default of that is LaunchBoxFirst). PixelcadeOnly has
+  no network source: the slot processor asks the Pixelcade index itself (see "Pixelcade" below). A dimension search uses [SS] / [LB] / [LB, SS].
 * **LaunchBox** is local data: candidates come from the image index, best match first (the old tool's order), region by the slot's
   priority (the slot's override, else the project's). Downloads are limited to one at a time. An image whose URL or CRC is already in the cache
   *for the same platform* is not downloaded again: it is reused (same game: the same record; another game: a copy in that game's folder
@@ -98,8 +98,7 @@ A node of an unlocked slot with an existing file **fits** when
 - its media type is one of the slot's chain types (the slot's own type, or the type of one of its game media fallbacks), and
 - its source is allowed by at least one level of the chain that has that media type. `Source` of a level is read as: `ScreenScraperOnly` allows
   ScreenScraper; `LaunchBoxOnly` allows LaunchBox; `Any`, `ScreenScraperFirst` and `LaunchBoxFirst` allow both (`Any` is the project's
-  `DefaultSource` first, and that, when it is `Any` too, is `LaunchBoxFirst`); `PixelcadeOnly` allows Pixelcade (and Local, which is how a Pixelcade
-  match is recorded). A node with source `Unknown` (imported) is never judged. A node with source `Local` fits only where the chain has a
+  `DefaultSource` first, and that, when it is `Any` too, is `LaunchBoxFirst`); `PixelcadeOnly` allows Pixelcade (and Local). A node with source `Unknown` (imported) is never judged. A node with source `Local` fits only where the chain has a
   `StaticFileFallback`.
 
 **Not compared, on purpose:** the regions (they are a priority order, not a requirement: a game that has only a Japanese image keeps it when the
@@ -110,7 +109,10 @@ A slot that does not fit is scraped like a stale slot and carries the reason ("m
 allowed"). The user's own choices are **never** replaced by this rule:
 
 - a `Locked` node (Select, Select and Make Preferred and Use Local Image lock it): counted as locked, as before;
-- a node whose storage location is absolute (a file used in place): counted in `slotsOwnFile`, and as satisfied;
+- a node whose storage location is absolute (a file used in place): counted in `slotsOwnFile`, and as satisfied. **Except a node whose source is Pixelcade:**
+  its file is used in place too, but it is not the person's choice, so the configuration judges it (it fits or is a mismatch like any scraped image),
+  and when its file no longer exists the slot is scraped again (the node is stale and replaced or removed). Locked Pixelcade nodes (accepted by hand)
+  are untouched like every locked node;
 - a node whose cache record is pinned as preferred for the slot (`preferredForTypes`, also the old tool's flag). The snapshot builder runs before the
   cache is loaded, so the **slot processor** decides: it asks `ScrapeCacheAccess::IsPinned` first and ends the slot as `Kept` ("a record is pinned as the
   preferred image for this slot") without any request. The same three are never cleared (below).
@@ -132,7 +134,8 @@ Only a **definitive answer** clears. The rule reuses the stage 6 distinction bet
 - Not definitive, **keeps the old image**: any source the configuration allows that could not be asked: LaunchBox data not downloaded (no image index),
   a failed or refused download (HTTP error, network down), ScreenScraper switched off for the run (quota, bad login, no credentials), a ScreenScraper error
   (server, quota, network). The outcome is `Kept`, the report says "kept: ScreenScraper could not be asked, the old image stays (<what happened>)", and a
-  network hiccup never empties slots. `Kept` also remains for the pinned record. A Pixelcade only slot is skipped (not supported yet) and keeps its image.
+  network hiccup never empties slots. `Kept` also remains for the pinned record. A Pixelcade slot whose folder is not set or not there could not be asked, so it keeps its image; "no marquee for this game" is an answer (see
+  "Pixelcade").
 
 A node whose file is gone is a different case (a stale node): it keeps its old handling, including removal.
 
@@ -208,6 +211,52 @@ Output panel text, recorded UI text or the project.
 **Tests.** `App/Tests/ScrapeUiCoreTests.cpp` (services split, tasks, texts) and `App/Tests/Ui/RetroScrapeCommandsTests.cpp` with
 `UiScrapeFixture.h` (every flow on a made-up project with fake HTTP; a gated client makes the mid-run cancel deterministic).
 
+## Pixelcade
+
+Pixelcade marquees are a scraper source (stage 8, step 4; plan 5.7). `ScraperConfig.PixelcadeMarqueesPath` is a folder of `<pixelcadeId>-<rom>.jpg`,
+`.jpeg` or `.png` (the extension in any case). The code is in `App/Src/Scraper/Pixelcade/`, part of `RetroManagerCore`.
+
+* **Index** (`PixelcadeIndex::Scan(folder, hyphenatedIds)`): the folder is read once per run (only when a slot of the run has a `PixelcadeOnly` level;
+  `ScrapeEngine::Execute` does it before the first slot) and not recursively. The system id of a file is what precedes its first hyphen, lower case,
+  except for the system-table ids that contain a hyphen (`sega_sg-1000`), which are matched by prefix (the design of `ProjectData.md`, not the old
+  tool's first-hyphen split). Names with nothing before or after the hyphen, and other extensions, are ignored. An unset or missing folder is a state
+  (`NotSet`, `FolderMissing`), never an empty answer. The folder is the person's own: nothing is written to it.
+* **Matcher** (`PixelcadeMatcher::Match(index, pixelcadeId, romFileName, title)`): per file of the system, the score is 1 when its ROM part is exactly the
+  game's ROM file name without extension, 0.95 when it equals the ROM name or the title once normalised (`PixelcadeNames::Normalize`: `TitleText` folding,
+  brackets removed, other characters one space), else the best `PixelcadeNames::FuzzyScore` (the old tool's `fuzzyScore`, ported as it was: the
+  thresholds were tuned on it, and `GameTitleMatcher`'s scale jumps from 0 to 0.72) of the normalised ROM name and of the title against the file's
+  normalised ROM part. Confident from 0.85 (a name that starts the file name, or equal), questionable from 0.5 (a name that is a whole-word part of
+  the file name), below that no match. Equal scores go to the shorter file name, then to the alphabetically first. Only files that have every word of
+  the entry can score 0.5 or more, so the matcher looks only at the files of the entry's rarest word (a test checks it against a search of every
+  file). A system without a Pixelcade id has no match.
+* **Engine** (`ScrapeSlotProcessor::ResolvePixelcade`, for a `GameMedia` level whose source is `PixelcadeOnly`, at any level of the chain):
+  * confident: outcome `ScrapeOutcome::Pixelcade` (appended), a record with source `Pixelcade`, the **absolute path of the marquee where it is** as storage
+    location, its size and pixel size probed; the node gets the media type of that level. Nothing is copied, no cache record is made, no request is
+    sent, and the cache lock is the only cache involvement of the run;
+  * questionable: **not applied**. A `PixelcadeReviewEntry` (system, game, slot, media type of the level, file, score) goes to
+    `ScrapeRunResult::pixelcadeReview`, once per game and slot, and the chain goes on to its fallbacks;
+  * no match, or a system without a Pixelcade id (or a Pixelcade level of a system slot, since Pixelcade has no system images): a **definitive** answer,
+    like "ScreenScraper has no id for this system": the next fallback is tried, then `NotFound`, and a slot whose old image no longer fits the
+    configuration is cleared (`FinishMismatched`);
+  * the folder not set or not there: the source **could not be asked** ("Pixelcade: the Pixelcade marquees folder is not set"): `Failed`, or `Kept` for
+    a slot whose old image no longer fits (the old image stays); the run notes it once.
+  Re-evaluate Best Matches has nothing to rank in a Pixelcade slot (`Unchanged`); a slot filled by a fallback tries Pixelcade again.
+* **Stage 7 rules.** A Pixelcade node is judged by `SlotConfigMatch` (`Pixelcade` is allowed by a `PixelcadeOnly` level), not exempt as the person's own
+  file, and scraped again when its file no longer exists; a locked node is never touched (all in "When a slot needs a scrape"). The Media tab's cell
+  mark (`ScrapedSlotResolver`) judges it the same way.
+* **Review** without scraping: `PixelcadeReviewList::Build(document, table, request)` reads the folder once and matches every game whose slot chain
+  has a `PixelcadeOnly` level (included games for Project and System scopes; the given games for Games): the result lists the questionable matches in
+  system, game and slot order, with counts (looked at, confident, questionable, none, locked). A slot whose node is `Locked` is not listed. Nothing is
+  changed. For 5,000 games and 10,000 files see the measurements.
+* **Accept** (`PixelcadeAccept::Accept(document, stack, entry)`): the slot's node becomes the candidate file with source `Pixelcade` (absolute path, size
+  and pixel size read from the file) and is **locked**, in one undo step "Accept Pixelcade Marquee"; the `ScraperSystem` and `ScraperGame` nodes and the
+  game's `CacheName` are made as a selection makes them. It uses `MediaNodeEdit` and `ScrapedNodes`, the layer under `MediaSelection` and `LocalMedia`,
+  but writes **no cache record** (a Pixelcade file is in no cache, so no cache lock and nothing outside the project changes). It refuses, changing
+  nothing, when the game or slot is gone, the file is gone or not an image, or the node is locked and holds another image.
+* **Texts.** The scrape report summary says "Pixelcade marquees: N matched, N to review", the by-type table has a `PC=` column when it is not zero, the
+  detail lists `Pixelcade -> <file>` per slot, and a "PIXELCADE MATCHES TO REVIEW" section lists game, slot, file and score. The Output panel headline says
+  "N Pixelcade marquees matched, N to review" and lists up to the usual cap of `review:` lines.
+
 ## Not here (stage 7)
 
 Fetching alternatives and their counts, re-evaluating best matches, verifying the media cache, repairing cross-game locations, bulk
@@ -219,6 +268,8 @@ classify and the exhaustive mode.
 * A cache hit whose file is missing is removed and resolved live (the old tool kept the record).
 * Candidate caps (5 per source, 16 for a dimension search) are new.
 * LaunchBox peeks and downloads share the one-download gate.
+* Pixelcade: a questionable match (0.5 to 0.85) is listed for review and never applied (the old tool applied it and logged a line); a system id with a
+  hyphen is matched by its known prefix instead of being split at the first hyphen.
 
 ## Measurements
 
@@ -230,6 +281,10 @@ Trial project in memory (246 included snes and nes games), working copy of the c
 * The project's own configuration (box front with a dimension search, a mix logo), network on, 20 games the cache does not know: 42 slots, 33
   downloaded, 9 copied from files already in the cache, none failed; 72 new records, 41 of them peeked-only; 20 ScreenScraper ids learned. The
   same scope again had nothing left to do. `CacheDump verify` found every file identical afterwards.
+
+Pixelcade review list (`RETRO_PERF=1 RetroManagerTests -tc="Listing the review*"`, `App/Tests/PixelcadeScrapeTests.cpp`): 5,000 games against 10,000 marquee
+files of one system (3,000 titles, variants of each; folder scan and matching included), 2026-12-28: 0.066 s in Release, 1.33 s in Debug (most of it
+the scan of the folder in Debug).
 
 The account dialog's label adds that the stored login is the entry the old RetroScraper uses, so Save and Remove change it for both programs.
 

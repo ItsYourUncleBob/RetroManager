@@ -199,7 +199,8 @@ void Session::ApplyGameResult(ScraperGame& game, const ScrapeSlotResult& result,
     }
 
     const bool makesNode = result.hasRecord && (result.outcome == ScrapeOutcome::Downloaded || result.outcome == ScrapeOutcome::FromCache ||
-                                                result.outcome == ScrapeOutcome::Seeded || result.outcome == ScrapeOutcome::StaticFile);
+                                                result.outcome == ScrapeOutcome::Seeded || result.outcome == ScrapeOutcome::StaticFile ||
+                                                result.outcome == ScrapeOutcome::Pixelcade);
     if (!makesNode)
         return;
     auto created = GDRegistry::Instance().Create<ScraperGameMedia>(CreateMode::New);
@@ -346,7 +347,7 @@ void Session::Run(GDItem& scrapedData, GDItem& systems, const ScrapeRunResult& r
         // HasAlternatives: more than one version of the image in the cache.
         for (ScraperGameMedia* media : touched)
         {
-            if (media->Locked() || media->Source() == MediaSource::Local)
+            if (media->Locked() || media->Source() == MediaSource::Local || media->Source() == MediaSource::Pixelcade)
                 continue;
             const auto* owner = dynamic_cast<const ScraperGame*>(media->Owner());
             const auto* retroGame = dynamic_cast<const RetroGame*>(owner != nullptr ? m_document.Find(owner->GameRef().id) : nullptr);

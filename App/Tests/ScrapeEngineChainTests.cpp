@@ -258,22 +258,6 @@ TEST_CASE("System images: a scope of its own, the system list is asked once")
     CHECK(fixture.http.Count("mediaSysteme.php") == 1);
 }
 
-TEST_CASE("Pixelcade is not supported yet: the slot is skipped with that reason")
-{
-    TestScrapeFixture fixture("ScrapePixelcade");
-    fixture.AddGame("Mystic Quest");
-    fixture.AddSlot("Marquee", GameImageMediaType::Marquee, ImageSource::PixelcadeOnly);
-    fixture.UseLaunchBox();
-    fixture.UseScreenScraper();
-    fixture.RouteScreenScraperAnswers();
-    const ScrapeRunResult run = fixture.Run(fixture.Snapshot());
-    const ScrapeSlotResult* result = TestScrapeFixture::Find(run, "Mystic Quest", "Marquee");
-    REQUIRE(result != nullptr);
-    CHECK(result->outcome == ScrapeOutcome::Skipped);
-    CHECK(result->failure.find("not supported yet") != std::string::npos);
-    CHECK(fixture.http.Total() == 0);
-}
-
 TEST_CASE("Dimension search: candidates are measured, ranked and the winner downloaded; the losers are remembered as peeked-only")
 {
     TestScrapeFixture fixture("ScrapeDimensions");

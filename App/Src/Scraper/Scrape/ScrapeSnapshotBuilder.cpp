@@ -31,6 +31,7 @@
 #include "Data/Scraper/StaticFileFallback.h"
 #include "Path.h"
 #include "Scraper/Cache/ScrapeCachePaths.h"
+#include "Scraper/Pixelcade/PixelcadeIndex.h"
 #include "Scraper/Scrape/ScrapeSlotCatalog.h"
 #include "Scraper/Scrape/SlotConfigMatch.h"
 
@@ -142,7 +143,10 @@ struct Reader
 
 std::filesystem::path FileOf(const Reader& reader, const std::string& systemId, const std::string& location)
 {
-    if (location.empty() || reader.cacheRoot.empty())
+    if (location.empty())
+        return {};
+    // A file used in place (a Pixelcade marquee, a local image) needs no cache.
+    if (reader.cacheRoot.empty() && !ScrapeCachePaths::IsAbsoluteLocation(location))
         return {};
     return ScrapeCachePaths::ResolveStorageLocation(reader.cacheRoot, systemId, location);
 }
@@ -187,6 +191,7 @@ std::expected<ScrapeSnapshot, Error> ScrapeSnapshotBuilder::Build(const GenericD
         snapshot.cacheRoot = cache.lexically_normal();
     }
     reader.cacheRoot = snapshot.cacheRoot;
+    snapshot.pixelcadeFolder = PixelcadeIndex::ResolveFolder(config->PixelcadeMarqueesPath(), snapshot.projectFolder);
     for (const RegionEnum region : config->RegionPriority())
         if (region != RegionEnum::Any)
             reader.globalRegions.push_back(region);
@@ -244,6 +249,7 @@ std::expected<ScrapeSnapshot, Error> ScrapeSnapshotBuilder::Build(const GenericD
             work.screenScraperId = info->screenScraperId;
             work.launchBoxNames = info->launchBoxNames;
             work.isArcade = info->isArcade;
+            work.pixelcadeId = info->pixelcadeId;
         }
 
         // The configurations that cover the system, and from them the slots (shared by every game of the system).
@@ -402,7 +408,9 @@ std::expected<ScrapeSnapshot, Error> ScrapeSnapshotBuilder::Build(const GenericD
                     if (slot.chain.empty() || slot.chain.front().kind != ScrapeCandidate::Kind::GameMedia)
                         return;
                     // Filled by a fallback: a node of another type, or a local file (a static file fallback made it; the user's own choices are locked).
-                    const bool fallbackFilled = own->MediaType() != config.MediaType() || own->Source() == MediaSource::Local;
+                    // (A Pixelcade marquee from a fallback level counts as filled by a fallback when the primary level is not Pixelcade itself.)
+                    const bool fallbackFilled = own->MediaType() != config.MediaType() || own->Source() == MediaSource::Local ||
+                                                (own->Source() == MediaSource::Pixelcade && slot.chain.front().source != ImageSource::PixelcadeOnly);
                     if (!fallbackFilled && !slot.chain.front().HasDimensionSearch())
                         return;
                     slot.fallbackFilled = fallbackFilled;
@@ -426,7 +434,8 @@ std::expected<ScrapeSnapshot, Error> ScrapeSnapshotBuilder::Build(const GenericD
                     if (FileExists(FileOf(reader, tableId, location)))
                     {
                         // The user's own choices (a file used in place) are never replaced by the configuration rule; another image fits or does not.
-                        if (ScrapeCachePaths::IsAbsoluteLocation(location))
+                        // A Pixelcade marquee is also used in place but is not the user's own choice: the configuration judges it like any scraped image.
+                        if (ScrapeCachePaths::IsAbsoluteLocation(location) && own->Source() != MediaSource::Pixelcade)
                         {
                             ++snapshot.slotsSatisfied;
                             ++snapshot.slotsOwnFile;
@@ -450,9 +459,10 @@ std::expected<ScrapeSnapshot, Error> ScrapeSnapshotBuilder::Build(const GenericD
                         gameWork.slots.push_back(std::move(slot));
                         return;
                     }
-                    if (ScrapeCachePaths::IsAbsoluteLocation(location))
+                    if (ScrapeCachePaths::IsAbsoluteLocation(location) && own->Source() != MediaSource::Pixelcade)
                     {
-                        // A file the user referred to: never replaced, never removed.
+                        // A file the user referred to: never replaced, never removed. (A Pixelcade marquee whose file is gone is scraped again like a
+                        // cache image whose file is gone.)
                         ++snapshot.slotsSatisfied;
                         snapshot.notes.push_back(std::format("the file '{}' that '{}' of '{}' refers to is missing; the reference is left as it is",
                                                               location, config.Name(), game->Name()));

@@ -75,7 +75,7 @@ processed images (the old `ProcessedGameImageConfig` was not carried over).
 - [ ] 1 Library: image operations
 - [ ] 2 Library: canvas view
 - [x] 3 Core: layout, operations, plan, compositor, staleness, generated files (`App/Src/Imaging`, `Docs/Design/Mixes.md`; 1920 x 360 compose 0.15 s Release; 61 new tests)
-- [ ] 4 Core: Pixelcade source
+- [x] 4 Core: Pixelcade source (`App/Src/Scraper/Pixelcade`, `Docs/Design/Scraping.md` "Pixelcade"; outcome `ScrapeOutcome::Pixelcade`; review list for 5,000 games 0.07 s Release)
 - [ ] 5 UI: mix editor
 - [ ] 6 UI: mix previews, generate commands, Pixelcade review, Add Marquee Mix
 - [ ] 7 Trial and documents

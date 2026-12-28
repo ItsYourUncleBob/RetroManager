@@ -76,7 +76,7 @@ std::size_t ScrapeLogText::ImageCount(const ScrapeRunResult& run)
     for (const ScrapeSlotResult& slot : run.slots)
     {
         if (slot.outcome == ScrapeOutcome::Downloaded || slot.outcome == ScrapeOutcome::FromCache || slot.outcome == ScrapeOutcome::StaticFile ||
-            slot.outcome == ScrapeOutcome::SystemImage)
+            slot.outcome == ScrapeOutcome::SystemImage || slot.outcome == ScrapeOutcome::Pixelcade)
             ++count;
     }
     return count;
@@ -90,6 +90,8 @@ std::string ScrapeLogText::Headline(std::string_view command, const ScrapeRunRes
     const std::string screenScraper = ScreenScraperPart(run.screenScraper);
     if (!screenScraper.empty())
         text += "; " + screenScraper;
+    if (c.pixelcade != 0 || c.pixelcadeToReview != 0)
+        text += std::format("; {} Pixelcade marquees matched, {} to review", c.pixelcade, c.pixelcadeToReview);
     if (c.cleared != 0)
         text += std::format("; {} cleared", c.cleared);
     if (c.kept != 0)
@@ -150,6 +152,16 @@ std::string ScrapeLogText::Scrape(std::string_view command, const ScrapeRunResul
     }
     if (listed > MaxLoggedFailures)
         text += std::format("\n  ... and {} more image(s) that no longer matched (the report lists them)", listed - MaxLoggedFailures);
+    // The questionable Pixelcade matches (not applied), capped.
+    std::size_t reviews = 0;
+    for (const PixelcadeReviewEntry& entry : run.pixelcadeReview)
+    {
+        if (++reviews > MaxLoggedFailures)
+            continue;
+        text += std::format("\n  review: {} [{}], {}: {} (score {:.2f})", entry.gameName, entry.systemId, entry.slotName, entry.fileName, entry.score);
+    }
+    if (reviews > MaxLoggedFailures)
+        text += std::format("\n  review: ... and {} more Pixelcade match(es) to review (the report lists them)", reviews - MaxLoggedFailures);
     AppendNotes(text, run.notes);
     AppendApplyNotes(text, applied);
     if (!reportFile.empty())

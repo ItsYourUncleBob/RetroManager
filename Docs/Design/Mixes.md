@@ -1,9 +1,9 @@
 # Mixes
 
-How a mix is turned into a picture (stage 8, steps 3 and 4). The data classes are in `App/Src/Data/Mix` (`MixImage`, `MixImageFallback`,
+How a mix is turned into a picture (stage 8, step 3). The data classes are in `App/Src/Data/Mix` (`MixImage`, `MixImageFallback`,
 `MixLayer`, the image operations, the sources; see `ProjectData.md`); the code that draws them is in `App/Src/Imaging/` and is part of
-`RetroManagerCore` (no UI). Pixelcade marquees, the other half of stage 8's core, are at the end of this document. The image operations are
-those of the library (`GDImage`, `GDImageOps`, `GDPngEncoder`; `GenericDataFramework.md`, "Image operations").
+`RetroManagerCore` (no UI). Pixelcade marquees, the other half of stage 8's core, are a scraper source and are described in `Scraping.md`
+("Pixelcade"). The image operations are those of the library (`GDImage`, `GDImageOps`, `GDPngEncoder`; `GenericDataFramework.md`, "Image operations").
 
 A mix is an image built from other images: layers on a canvas, each showing a scraped picture of the game or its system, a static picture or a
 solid colour. It is built in four steps, so that a worker never touches the model:

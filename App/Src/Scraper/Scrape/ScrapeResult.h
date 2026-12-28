@@ -5,6 +5,7 @@
 
 #include "Data/RetroEnums.h"
 #include "Scraper/Cache/MediaRecord.h"
+#include "Scraper/Pixelcade/PixelcadeReviewEntry.h"
 #include "UniqueId.h"
 
 namespace RetroManager
@@ -29,7 +30,7 @@ enum class ScrapeOutcome
     NotFound,
     // An error stopped the slot (the failure text says which).
     Failed,
-    // Not run (cancelled, or the source of the slot is not supported yet).
+    // Not run (cancelled).
     Skipped,
     // Re-evaluate Best Matches: the slot's current image is still the best; nothing is to be changed (appended: never reorder).
     Unchanged,
@@ -38,7 +39,10 @@ enum class ScrapeOutcome
     Kept,
     // A slot whose image no longer fits the configuration, and every source the configuration allows answered that it has no image: the slot's node is
     // removed (the result's staleNodeId names it); the cache keeps the old record and file (appended).
-    Cleared
+    Cleared,
+    // A Pixelcade marquee matched with confidence (score 0.85 or more) supplied the image: the record has source Pixelcade and the absolute path of the file
+    // where it is (nothing is copied into the cache and no cache record is made) (appended).
+    Pixelcade
 };
 
 [[nodiscard]] const char* ScrapeOutcomeName(ScrapeOutcome outcome);
@@ -65,7 +69,8 @@ struct ScrapeSlotResult
 
     // The level of the chain that won (0 is the slot itself); -1 when none.
     int level = -1;
-    // Downloaded, FromCache, Seeded, SystemImage: the cache record the node mirrors; StaticFile: a record with source Local and the absolute path.
+    // Downloaded, FromCache, Seeded, SystemImage: the cache record the node mirrors; StaticFile: a record with source Local and the absolute path; Pixelcade:
+    // a record with source Pixelcade and the absolute path (it is in no cache).
     bool hasRecord = false;
     MediaRecord record;
     // A scrape of a slot whose node no longer fit the configuration: why (SlotConfigMatch's text). With a record the node is replaced; when the allowed
@@ -104,6 +109,9 @@ struct ScrapeCounts
     std::size_t unchanged = 0;
     std::size_t kept = 0;
     std::size_t cleared = 0;
+    // Slots filled by a confident Pixelcade match, and questionable matches listed for review (ScrapeRunResult::pixelcadeReview).
+    std::size_t pixelcade = 0;
+    std::size_t pixelcadeToReview = 0;
     // A fetch of alternatives: the records it added to the cache.
     std::size_t alternativesAdded = 0;
 
@@ -140,6 +148,8 @@ struct ScrapeRunResult
     bool cancelled = false;
     // A fetch of alternatives: the records it added to the cache, in the order they arrived (with their ids).
     std::vector<MediaRecord> alternatives;
+    // The questionable Pixelcade matches of the run, one per slot, in the order they were found. They are never applied.
+    std::vector<PixelcadeReviewEntry> pixelcadeReview;
     // Notes for the report (ScreenScraper switched off, LaunchBox missing, a referenced file that is missing, ...).
     std::vector<std::string> notes;
     double seconds = 0.0;

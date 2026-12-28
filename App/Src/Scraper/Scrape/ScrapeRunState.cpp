@@ -172,6 +172,7 @@ void ScrapeRunState::AddResult(ScrapeSlotResult result)
         case ScrapeOutcome::Unchanged: ++m_counts.unchanged; break;
         case ScrapeOutcome::Kept: ++m_counts.kept; break;
         case ScrapeOutcome::Cleared: ++m_counts.cleared; break;
+        case ScrapeOutcome::Pixelcade: ++m_counts.pixelcade; break;
         }
         counts = m_counts;
         m_results.push_back(result);
@@ -189,6 +190,15 @@ void ScrapeRunState::AddAlternative(const MediaRecord& record)
     }
     if (m_sink != nullptr)
         m_sink->OnAlternativeAdded(record);
+}
+
+void ScrapeRunState::AddPixelcadeReview(const PixelcadeReviewEntry& entry)
+{
+    const std::scoped_lock lock(m_mutex);
+    if (!m_pixelcadeReviewKeys.insert(entry.gameId.ToString() + "\n" + entry.slotId.ToString()).second)
+        return;
+    m_pixelcadeReview.push_back(entry);
+    ++m_counts.pixelcadeToReview;
 }
 
 void ScrapeRunState::LearnGameId(const ScrapeLearnedGameId& learned)
@@ -211,6 +221,7 @@ ScrapeRunResult ScrapeRunState::Finish(bool cancelled, double seconds)
     run.slots = std::move(m_results);
     run.learnedIds = std::move(m_learned);
     run.alternatives = std::move(m_alternatives);
+    run.pixelcadeReview = std::move(m_pixelcadeReview);
     run.counts = m_counts;
     run.screenScraper = m_status;
     run.screenScraper.enabled = !m_screenScraperOff.load() && m_status.enabled;

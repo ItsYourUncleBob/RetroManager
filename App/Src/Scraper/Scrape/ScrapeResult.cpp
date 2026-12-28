@@ -19,6 +19,7 @@ const char* ScrapeOutcomeName(ScrapeOutcome outcome)
     case ScrapeOutcome::Unchanged: return "Unchanged";
     case ScrapeOutcome::Kept: return "Kept";
     case ScrapeOutcome::Cleared: return "Cleared";
+    case ScrapeOutcome::Pixelcade: return "Pixelcade";
     }
     return "Unknown";
 }

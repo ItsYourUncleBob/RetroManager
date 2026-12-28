@@ -2,12 +2,14 @@
 
 #include <algorithm>
 #include <format>
+#include <fstream>
 #include <set>
 
 #include "Scraper/Cache/CacheEnumNames.h"
 #include "Scraper/Cache/CacheFileIo.h"
 #include "Scraper/Cache/ScrapeCachePaths.h"
 #include "Scraper/LaunchBox/LaunchBoxNameKey.h"
+#include "Scraper/Pixelcade/PixelcadeMatcher.h"
 #include "Scraper/Scrape/ImageSizeProbe.h"
 #include "Scraper/Scrape/ScrapeDimensionRanker.h"
 #include "Scraper/Scrape/ScrapeSourceOrder.h"
@@ -28,7 +30,32 @@ CacheString Str(const std::string& text)
 
 std::string SourceLabel(MediaSource source)
 {
-    return source == MediaSource::ScreenScraper ? "ScreenScraper" : "LaunchBox";
+    return source == MediaSource::ScreenScraper ? "ScreenScraper" : source == MediaSource::Pixelcade ? "Pixelcade" : "LaunchBox";
+}
+
+// The failure texts of the Pixelcade source that are answers (see IsDefinitiveFailure).
+constexpr const char* PixelcadeNoId = "Pixelcade has no id for this system";
+constexpr const char* PixelcadeNoMarquee = "Pixelcade has no marquee for this game";
+constexpr const char* PixelcadeNoConfidentMatch = "Pixelcade has no confident match for this game (the closest is listed for review)";
+constexpr const char* PixelcadeNoSystemImages = "Pixelcade has no images of systems";
+
+// The size of an image file from its first bytes; false when it is not one the program can read.
+bool ProbeFile(const std::filesystem::path& file, std::uint64_t& size, int& width, int& height)
+{
+    std::error_code ec;
+    size = std::filesystem::file_size(file, ec);
+    std::ifstream in(file, std::ios::binary);
+    if (ec || !in)
+        return false;
+    std::string prefix(262144, '\0');
+    in.read(prefix.data(), static_cast<std::streamsize>(prefix.size()));
+    prefix.resize(static_cast<std::size_t>(in.gcount()));
+    const auto probed = ImageSizeProbe::Probe(prefix);
+    if (!probed)
+        return true;
+    width = probed->width;
+    height = probed->height;
+    return true;
 }
 
 bool EqualsIgnoreCase(std::string_view a, std::string_view b)
@@ -66,7 +93,7 @@ std::vector<const ScreenScraperMediaEntry*> OrderByRegion(const std::vector<cons
 // reports (an error, switched off, no data, a failed download) means it could not be asked.
 bool IsDefinitiveFailure(const std::string& text)
 {
-    return text == "ScreenScraper has no id for this system";
+    return text == "ScreenScraper has no id for this system" || text.starts_with("Pixelcade has no ");
 }
 
 std::string Joined(const std::vector<std::string>& texts)
@@ -523,6 +550,65 @@ ScrapeSlotProcessor::Step ScrapeSlotProcessor::ResolveStaticFile(const ScrapeCan
     return Step::Found;
 }
 
+ScrapeSlotProcessor::Step ScrapeSlotProcessor::ResolvePixelcade(const GameContext& context, const ScrapeCandidate& candidate, Found& found,
+                                                                std::vector<std::string>& failures) const
+{
+    const PixelcadeIndex* index = m_services.pixelcade;
+    if (index == nullptr || !index->Ready())
+    {
+        NoteFailure(failures, "Pixelcade: " + (index == nullptr ? std::string("the marquees folder is not available") : index->StateText()));
+        return Step::Missing;
+    }
+    const ScrapeSystemWork& system = *context.system;
+    const ScrapeGameWork& game = *context.game;
+    if (system.pixelcadeId.empty())
+    {
+        NoteFailure(failures, PixelcadeNoId);
+        return Step::Missing;
+    }
+    const PixelcadeMatch match = PixelcadeMatcher::Match(*index, system.pixelcadeId, game.romFileName, game.name);
+    if (match.kind == PixelcadeMatch::Kind::None)
+    {
+        NoteFailure(failures, PixelcadeNoMarquee);
+        return Step::Missing;
+    }
+    if (match.kind == PixelcadeMatch::Kind::Questionable)
+    {
+        PixelcadeReviewEntry entry;
+        entry.systemId = system.systemId;
+        entry.gameId = game.gameId;
+        entry.gameName = game.name;
+        entry.slotId = context.slot->slotId;
+        entry.slotName = context.slot->slotName;
+        entry.mediaType = candidate.gameType;
+        entry.file = match.file;
+        entry.fileName = match.fileName;
+        entry.score = match.score;
+        m_services.state->AddPixelcadeReview(entry);
+        NoteFailure(failures, PixelcadeNoConfidentMatch);
+        return Step::Missing;
+    }
+    MediaRecord record;
+    record.SetSource(MediaSource::Pixelcade);
+    record.SetMediaType(candidate.gameType);
+    record.storageLocation = CacheString(std::filesystem::absolute(match.file).lexically_normal().generic_string());
+    std::uint64_t size = 0;
+    int width = 0;
+    int height = 0;
+    if (!ProbeFile(match.file, size, width, height))
+    {
+        NoteFailure(failures, "Pixelcade: the marquee file '" + match.fileName + "' cannot be read");
+        return Step::Missing;
+    }
+    record.fileSize = size;
+    record.imageWidth = width;
+    record.imageHeight = height;
+    found.outcome = ScrapeOutcome::Pixelcade;
+    found.record = record;
+    found.hasRecord = true;
+    return Step::Found;
+}
+
 ScrapeSlotProcessor::Step ScrapeSlotProcessor::ResolveSystemImage(const ScrapeSystemWork& system, const ScrapeCandidate& candidate, Found& found,
                                                                   std::vector<std::string>& failures)
 {
@@ -727,7 +813,6 @@ void ScrapeSlotProcessor::RunGameSlot(const ScrapeSystemWork& system, const Scra
     }
 
     std::vector<std::string> failures;
-    bool unsupported = false;
     for (std::size_t level = 0; level < slot.chain.size(); ++level)
     {
         const ScrapeCandidate& candidate = slot.chain[level];
@@ -736,18 +821,20 @@ void ScrapeSlotProcessor::RunGameSlot(const ScrapeSystemWork& system, const Scra
         switch (candidate.kind)
         {
         case ScrapeCandidate::Kind::GameMedia:
-            if (ScrapeSourceOrder::IsUnsupported(candidate.source))
-            {
-                unsupported = true;
-                NoteFailure(failures, "Pixelcade is not supported yet");
-                break;
-            }
-            step = ResolveGameMedia(context, candidate, static_cast<int>(level), found, failures);
+            if (candidate.source == ImageSource::PixelcadeOnly)
+                step = ResolvePixelcade(context, candidate, found, failures);
+            else
+                step = ResolveGameMedia(context, candidate, static_cast<int>(level), found, failures);
             break;
         case ScrapeCandidate::Kind::StaticFile:
             step = ResolveStaticFile(candidate, found, failures);
             break;
         case ScrapeCandidate::Kind::SystemMedia:
+            if (candidate.source == ImageSource::PixelcadeOnly)
+            {
+                NoteFailure(failures, PixelcadeNoSystemImages);
+                break;
+            }
             step = ResolveSystemImage(system, candidate, found, failures);
             if (step == Step::Found && found.outcome == ScrapeOutcome::SystemImage)
             {
@@ -798,15 +885,15 @@ void ScrapeSlotProcessor::RunGameSlot(const ScrapeSystemWork& system, const Scra
 
     if (!slot.mismatchReason.empty())
     {
-        FinishMismatched(std::move(result), slot, failures, unsupported);
+        FinishMismatched(std::move(result), slot, failures);
         return;
     }
-    if (unsupported && failures.size() == 1 && slot.chain.size() == 1)
-    {
-        result.outcome = ScrapeOutcome::Skipped;
-        result.failure = failures.front();
-    }
-    else if (!failures.empty())
+    // Only a source that could not be asked is a failure; "no marquee for this game" is an answer (NotFound).
+    std::vector<std::string> notAsked;
+    for (const std::string& failure : failures)
+        if (!IsDefinitiveFailure(failure))
+            notAsked.push_back(failure);
+    if (!notAsked.empty())
     {
         result.outcome = ScrapeOutcome::Failed;
         result.failure = Joined(failures);
@@ -819,26 +906,22 @@ void ScrapeSlotProcessor::RunGameSlot(const ScrapeSystemWork& system, const Scra
 // A slot whose image no longer fits the configuration and for which nothing was found. Only a definitive answer clears it: every source the
 // configuration allows was asked and has no image of the chain's types for the game (or does not know the game or system). A source that could not be
 // asked (an error, ScreenScraper off for the run, no LaunchBox data, a failed download) is no answer: the old image stays.
-void ScrapeSlotProcessor::FinishMismatched(ScrapeSlotResult result, const ScrapeSlot& slot, const std::vector<std::string>& failures, bool unsupported)
+void ScrapeSlotProcessor::FinishMismatched(ScrapeSlotResult result, const ScrapeSlot& slot, const std::vector<std::string>& failures)
 {
     std::vector<std::string> notAsked;
     for (const std::string& failure : failures)
         if (!IsDefinitiveFailure(failure))
             notAsked.push_back(failure);
 
-    if (unsupported && failures.size() == 1 && slot.chain.size() == 1)
-    {
-        result.staleNodeId = GenericData::UniqueId();
-        result.keptOldImage = true;
-        Finish(std::move(result), ScrapeOutcome::Skipped, failures.front());
-        return;
-    }
     if (!notAsked.empty())
     {
         std::vector<std::string> names;
         for (const std::string& failure : notAsked)
         {
-            const std::string name = failure.starts_with("LaunchBox") ? "LaunchBox" : failure.starts_with("ScreenScraper") ? "ScreenScraper" : std::string();
+            const std::string name = failure.starts_with("LaunchBox")       ? "LaunchBox"
+                                     : failure.starts_with("ScreenScraper") ? "ScreenScraper"
+                                     : failure.starts_with("Pixelcade")     ? "Pixelcade"
+                                                                            : std::string();
             if (!name.empty() && std::find(names.begin(), names.end(), name) == names.end())
                 names.push_back(name);
         }
@@ -855,9 +938,14 @@ void ScrapeSlotProcessor::FinishMismatched(ScrapeSlotResult result, const Scrape
     std::vector<MediaSource> asked;
     for (const ScrapeCandidate& candidate : slot.chain)
         if (candidate.kind == ScrapeCandidate::Kind::GameMedia)
-            for (const MediaSource source : ScrapeSourceOrder::For(candidate.source))
+        {
+            std::vector<MediaSource> sources = ScrapeSourceOrder::For(candidate.source);
+            if (candidate.source == ImageSource::PixelcadeOnly)
+                sources.push_back(MediaSource::Pixelcade);
+            for (const MediaSource source : sources)
                 if (std::find(asked.begin(), asked.end(), source) == asked.end())
                     asked.push_back(source);
+        }
     std::string who;
     for (const MediaSource source : asked)
         who += (who.empty() ? "" : " and ") + SourceLabel(source);
@@ -886,9 +974,8 @@ void ScrapeSlotProcessor::RunSystemSlot(const ScrapeSystemWork& system, const Sc
         Step step = Step::Missing;
         if (candidate.kind == ScrapeCandidate::Kind::SystemMedia)
         {
-            if (ScrapeSourceOrder::IsUnsupported(candidate.source))
-                NoteFailure(failures, "Pixelcade is not supported yet");
-            else
+            // Pixelcade has no images of systems: an answer, not a failure.
+            if (candidate.source != ImageSource::PixelcadeOnly)
                 step = ResolveSystemImage(system, candidate, found, failures);
         }
         else if (candidate.kind == ScrapeCandidate::Kind::StaticFile)
@@ -967,16 +1054,20 @@ void ScrapeSlotProcessor::RunReevaluateSlot(const ScrapeSystemWork& system, cons
         return;
     }
     const ScrapeCandidate& candidate = slot.chain.front();
-    if (ScrapeSourceOrder::IsUnsupported(candidate.source))
+    const bool pixelcade = candidate.source == ImageSource::PixelcadeOnly;
+    // A Pixelcade slot has nothing to rank: its marquee is the one the matcher finds. Only a slot filled by a fallback tries it again.
+    if (pixelcade && !slot.fallbackFilled)
     {
-        Finish(std::move(result), ScrapeOutcome::Skipped, "Pixelcade is not supported yet");
+        Finish(std::move(result), ScrapeOutcome::Unchanged);
         return;
     }
 
     std::vector<std::string> failures;
     Found found;
     Step step = Step::Missing;
-    if (slot.fallbackFilled)
+    if (pixelcade)
+        step = ResolvePixelcade(context, candidate, found, failures);
+    else if (slot.fallbackFilled)
         step = ResolveGameMedia(context, candidate, 0, found, failures);
     else
     {
@@ -1027,9 +1118,10 @@ void ScrapeSlotProcessor::RunReevaluateSlot(const ScrapeSystemWork& system, cons
         state.AddResult(std::move(result));
         return;
     }
+    const bool notAsked = std::any_of(failures.begin(), failures.end(), [](const std::string& failure) { return !IsDefinitiveFailure(failure); });
     if (step == Step::Found)
         Finish(std::move(result), ScrapeOutcome::Unchanged);
-    else if (!failures.empty())
+    else if (notAsked)
         Finish(std::move(result), ScrapeOutcome::Failed, Joined(failures));
     else
         Finish(std::move(result), ScrapeOutcome::Unchanged);
@@ -1097,7 +1189,7 @@ void ScrapeSlotProcessor::FetchSystemAlternatives(const ScrapeSystemWork& system
         if (candidate.kind != ScrapeCandidate::Kind::SystemMedia || !done.insert(candidate.systemType).second)
             continue;
         // Only ScreenScraper has images of systems.
-        if (ScrapeSourceOrder::IsUnsupported(candidate.source) || candidate.source == ImageSource::LaunchBoxOnly)
+        if (candidate.source == ImageSource::PixelcadeOnly || candidate.source == ImageSource::LaunchBoxOnly)
             continue;
         if (m_services.catalog == nullptr || m_services.screenScraper == nullptr || !state.ScreenScraperEnabled())
         {

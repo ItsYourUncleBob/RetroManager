@@ -53,6 +53,8 @@ public:
     void AddResult(ScrapeSlotResult result);
     // A fetch of alternatives added a record to the cache: kept for the result and reported to the sink.
     void AddAlternative(const MediaRecord& record);
+    // A questionable Pixelcade match: kept for the result (one per game and slot); counted as "to review".
+    void AddPixelcadeReview(const PixelcadeReviewEntry& entry);
     // The id learned for a game; the first one wins (a game is learned once per run).
     void LearnGameId(const ScrapeLearnedGameId& learned);
     void SlotStarted(const std::string& systemId, const std::string& gameName, const std::string& slotName);
@@ -70,6 +72,8 @@ private:
     ScrapeCounts m_counts;
     std::vector<ScrapeSlotResult> m_results;
     std::vector<MediaRecord> m_alternatives;
+    std::vector<PixelcadeReviewEntry> m_pixelcadeReview;
+    std::set<std::string> m_pixelcadeReviewKeys;
     std::vector<ScrapeLearnedGameId> m_learned;
     std::set<std::string> m_learnedKeys;
     std::vector<std::string> m_notes;
