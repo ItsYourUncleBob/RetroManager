@@ -15,6 +15,7 @@
 #include "Dialogs/GDEFileDialog.h"
 #include "Rendering/GDEDrawListRecorder.h"
 #include "Dialogs/GDEMessageDialog.h"
+#include "EnumTypeHandler.h"
 #include "GDRegistry.h"
 #include "GDSetPropertyCommand.h"
 #include "JsonValue.h"
@@ -208,11 +209,15 @@ TEST_SUITE("RetroMediaPanel")
         RetroMediaPanel& panel = m.Panel();
         m.ScrapeMystic();
         REQUIRE(panel.Model().ItemCount() == 3);
-        const int mixItem = m.ItemOf("Mix Logo");
+        // A mix input says what it is: the source's name and the mix that uses it; the tooltip names the real class.
+        const int mixItem = m.ItemOf("Mix Logo (input of Marquee Mix)");
         REQUIRE(mixItem >= 0);
         const MediaCell& mixCell = *panel.Model().CellAt(mixItem);
         CHECK(mixCell.isMix);
         CHECK(mixCell.priorityText.empty());
+        CHECK(mixCell.toolTip == "Mix Logo is a MixGameMediaSource: an input of Marquee Mix.");
+        CHECK(panel.Model().ToolTipOfItem(mixItem) == mixCell.toolTip);
+        CHECK(panel.Model().ToolTipOfItem(m.ItemOf("Logo")).empty());
 
         // The Logo node becomes a Marquee: "Logo > Marquee".
         ScraperGameMedia* logo = m.NodeOf("Logo");
@@ -227,6 +232,46 @@ TEST_SUITE("RetroMediaPanel")
         REQUIRE(orphan >= 0);
         CHECK(panel.Model().CellAt(orphan)->kind == MediaCell::Kind::Orphan);
         CHECK(panel.Model().CellAt(m.ItemOf("Logo"))->IsMissing());
+    }
+
+    TEST_CASE("A resolved image that no longer fits the slot's configuration gets a warning mark and a tooltip, and the slot is not missing")
+    {
+        UiMediaFixture m("UiMediaMismatch");
+        RetroMediaPanel& panel = m.Panel();
+        m.ScrapeMystic();
+        const int box = m.ItemOf("Box");
+        REQUIRE(box >= 0);
+        CHECK_FALSE(panel.Model().Look(box).configMismatch);
+        CHECK(panel.Model().ToolTipOfItem(box).empty());
+        const UniqueId slotId = panel.Model().CellAt(box)->slotId;
+
+        // The Box slot now allows ScreenScraper only; its LaunchBox image stays in place and is marked.
+        GDObject* slot = m.f.ui.document->Find(slotId);
+        REQUIRE(slot != nullptr);
+        const DDProperty* property = slot->FindProperty("Source");
+        REQUIRE(property != nullptr);
+        const auto* handler = dynamic_cast<const EnumTypeHandler*>(property->Handler());
+        REQUIRE(handler != nullptr);
+        auto command = GDSetPropertyCommand::Create(*slot, "Source", Value(*property->Handler(), *handler->ValueOf("ScreenScraperOnly")));
+        REQUIRE(command.has_value());
+        m.f.ui.editor->Stack().Execute(std::move(*command));
+        panel.Refresh();
+        m.f.ui.Settle();
+        const MediaCell& cell = *panel.Model().CellAt(box);
+        CHECK(cell.resolved);
+        CHECK_FALSE(cell.IsMissing());
+        CHECK_FALSE(cell.fitsConfig);
+        CHECK(panel.Model().Look(box).configMismatch);
+        CHECK(panel.Model().Look(box).line2.starts_with("LaunchBox"));
+        const std::string tip = "Does not match the configuration: source LaunchBox no longer allowed. Scrape to replace it.";
+        CHECK(panel.Model().ToolTipOfItem(box) == tip);
+        // The grid shows it for the cell under the pointer (the panel is not laid out in a window here: give the grid a size).
+        panel.Grid()->SetGeometry({0.0f, 0.0f, 800.0f, 600.0f});
+        const GDERect rect = panel.Grid()->ItemRect(box);
+        GDERect region;
+        CHECK(panel.Grid()->ToolTipAt({rect.x + rect.width * 0.5f, rect.y + rect.height * 0.5f}, region) == tip);
+        CHECK(region.width == rect.width);
+        CHECK_FALSE(panel.Model().Look(m.ItemOf("Logo")).configMismatch);
     }
 
     TEST_CASE("The thumbnail size is remembered in the settings next to the other view state")

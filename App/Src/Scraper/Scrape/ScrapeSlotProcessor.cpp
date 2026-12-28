@@ -11,6 +11,7 @@
 #include "Scraper/Scrape/ImageSizeProbe.h"
 #include "Scraper/Scrape/ScrapeDimensionRanker.h"
 #include "Scraper/Scrape/ScrapeSourceOrder.h"
+#include "Scraper/Scrape/SlotConfigMatch.h"
 #include "Scraper/ScreenScraper/ScreenScraperSystemMap.h"
 
 namespace RetroManager
@@ -93,6 +94,7 @@ ScrapeSlotResult ScrapeSlotProcessor::NewResult(const GameContext& context) cons
     result.slotId = context.slot->slotId;
     result.slotName = context.slot->slotName;
     result.staleNodeId = context.slot->staleNodeId;
+    result.mismatchReason = context.slot->mismatchReason;
     result.isSystemSlot = context.slot->isSystemSlot;
     if (!context.slot->chain.empty())
     {
@@ -454,8 +456,11 @@ ScrapeSlotProcessor::Step ScrapeSlotProcessor::ResolveGameMedia(const GameContex
     {
         int removed = 0;
         std::vector<std::string> notes;
+        // Only a file of a source the candidate allows: a cached ScreenScraper image does not fill a LaunchBox only slot (a record pinned for the type
+        // is the user's choice and is always taken).
         const std::optional<MediaRecord> seed = m_services.cache->FindSeed(context.system->platform, context.game->cacheName,
-                                                                           static_cast<std::int32_t>(candidate.gameType), context.system->systemId, removed, notes);
+                                                                           static_cast<std::int32_t>(candidate.gameType), context.system->systemId, removed, notes,
+                                                                           candidate.source);
         state.CountStaleRemoved(removed);
         for (const std::string& note : notes)
             state.Note(note);
@@ -699,6 +704,21 @@ void ScrapeSlotProcessor::RunGameSlot(const ScrapeSystemWork& system, const Scra
         return;
     }
 
+    // A slot whose image no longer fits the configuration: a record the user pinned for it is their choice, and stays. (Decided here, not by the
+    // snapshot builder, because the cache is loaded and read under its lock only in the run.)
+    if (!slot.mismatchReason.empty() && !slot.chain.empty())
+    {
+        const bool pinned = m_services.cache->IsPinned(system.platform, game.cacheName, static_cast<std::int32_t>(slot.chain.front().gameType)) ||
+                            (slot.current.present && m_services.cache->IsPinned(system.platform, game.cacheName, slot.current.mediaType));
+        if (pinned)
+        {
+            result.staleNodeId = GenericData::UniqueId();
+            result.keptOldImage = true;
+            Finish(std::move(result), ScrapeOutcome::Kept, "a record is pinned as the preferred image for this slot");
+            return;
+        }
+    }
+
     std::vector<std::string> failures;
     bool unsupported = false;
     for (std::size_t level = 0; level < slot.chain.size(); ++level)
@@ -769,6 +789,12 @@ void ScrapeSlotProcessor::RunGameSlot(const ScrapeSystemWork& system, const Scra
         }
     }
 
+    // Nothing was found: a node that no longer fits the configuration stays as it is (the applier removes only a node the result names).
+    if (!slot.mismatchReason.empty())
+    {
+        result.staleNodeId = GenericData::UniqueId();
+        result.keptOldImage = true;
+    }
     if (unsupported && failures.size() == 1 && slot.chain.size() == 1)
     {
         result.outcome = ScrapeOutcome::Skipped;
@@ -778,6 +804,11 @@ void ScrapeSlotProcessor::RunGameSlot(const ScrapeSystemWork& system, const Scra
     {
         result.outcome = ScrapeOutcome::Failed;
         result.failure = Joined(failures);
+    }
+    else if (result.keptOldImage)
+    {
+        result.outcome = ScrapeOutcome::Kept;
+        result.failure = "no image from the sources the configuration allows";
     }
     else
         result.outcome = ScrapeOutcome::NotFound;

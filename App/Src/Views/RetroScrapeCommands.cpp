@@ -597,6 +597,8 @@ void RetroScrapeCommands::BeginScrape(ScrapeScopeRequest request, std::string co
         std::string text = std::format("{}: nothing to scrape: {} image(s) are already in the project", command, snapshot->slotsSatisfied);
         if (snapshot->slotsLocked != 0)
             text += std::format(", {} are locked", snapshot->slotsLocked);
+        if (snapshot->slotsOwnFile != 0)
+            text += std::format(", {} use your own file", snapshot->slotsOwnFile);
         if (snapshot->gamesInScope == 0)
             text += "; no game is in scope (only included games are scraped, except with Scrape Game)";
         for (const std::string& note : snapshot->notes)

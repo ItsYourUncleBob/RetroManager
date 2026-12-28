@@ -242,7 +242,8 @@ void Session::Run(GDItem& scrapedData, GDItem& systems, const ScrapeRunResult& r
     // Group the results by system, then by game, in the order they were made.
     std::map<std::string, std::vector<const ScrapeSlotResult*>> bySystem;
     for (const ScrapeSlotResult& result : run.slots)
-        if (result.outcome != ScrapeOutcome::Skipped && result.outcome != ScrapeOutcome::Unchanged)
+        if (result.outcome != ScrapeOutcome::Skipped && result.outcome != ScrapeOutcome::Unchanged &&
+            result.outcome != ScrapeOutcome::Kept)
             bySystem[result.systemId].push_back(&result);
     std::map<std::string, std::vector<const ScrapeLearnedGameId*>> learnedBySystem;
     for (const ScrapeLearnedGameId& learned : run.learnedIds)

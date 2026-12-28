@@ -21,7 +21,8 @@ namespace RetroManager
 
 // Fills one slot (plan 7.3, 7.4, 7.5): walks the chain of candidates lazily, level 0 first, and stops at the first that gives an image. For
 // a game media candidate: the cache seed (level 0 only), then the sources in order; a source gives its candidates best first, the first
-// that is already in the cache (same URL or CRC on the platform) or downloads wins. With a preferred size the candidates of both sources are
+// that is already in the cache (same URL or CRC on the platform) or downloads wins. A slot with a `mismatchReason` (its node no longer fits the
+// configuration) is kept as it is, with outcome `Kept`, when a record is pinned for it or nothing is found; a found image replaces the node. With a preferred size the candidates of both sources are
 // measured first and ranked (ScrapeDimensionRanker). The finished slot goes to ScrapeRunState::AddResult. Any number of threads may call it.
 class ScrapeSlotProcessor
 {

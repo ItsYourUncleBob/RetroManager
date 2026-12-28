@@ -99,3 +99,17 @@ Not in this stage: mix previews in the Media panel and the mix editor (stage 8);
   main thread.
 - Step 2 and 3 notes: no new data class or property was added. One stage 6 bug was found and fixed on the way (a picture that exists under two
   games was copied again at every fetch; the engine now prefers the game's own record). The decisions are in `Docs/Design/ScraperViews.md`.
+
+### Trial fixes (user's trial of stage 7)
+
+- **A changed slot configuration did not make a filled slot need a scrape** ("nothing to scrape: 4 image(s) are already in the project" after a Clear Logo
+  slot was changed to LaunchBox only). A node with a file now has to fit its slot's configuration: its media type in the chain, its source allowed by a
+  level of that type (`SlotConfigMatch`, used by the snapshot builder and the resolver). Not compared: regions and wished dimensions. Never replaced: a
+  locked node, an absolute file, a record pinned as preferred (decided by the slot processor, which can read the cache). A replacement is one undo step; when
+  nothing is found the old image stays (`ScrapeOutcome::Kept`, appended). The cache seed only counts when its source is allowed. System slots are unchanged.
+  The Media panel and Bulk Classify mark an image that no longer fits. Decisions in `Docs/Design/Scraping.md` ("When a slot needs a scrape") and
+  `Docs/Design/ScraperViews.md`.
+- **The "Clear Logo Source" cell** was a `MixGameMediaSource` (an input of the Marquee mix) whose media type, in the made-up sample, had never been set
+  (so it showed a box front). Mix input cells are now labelled "Name (input of Mix)" with a tooltip naming the class; the sample sets the media types its
+  names promise (`TestProjectBuilder`: Clear Logo Source is a clear logo, the game "Wheel Fallback" a WheelCarbon, "Box Back Fallback" a box back, the
+  system "Wheel Fallback" a system wheel) and `App/Tests/Data/SmallProject` was regenerated (four `MediaType` lines).

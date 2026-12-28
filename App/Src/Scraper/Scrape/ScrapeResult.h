@@ -32,7 +32,9 @@ enum class ScrapeOutcome
     // Not run (cancelled, or the source of the slot is not supported yet).
     Skipped,
     // Re-evaluate Best Matches: the slot's current image is still the best; nothing is to be changed (appended: never reorder).
-    Unchanged
+    Unchanged,
+    // A slot whose image no longer fits the configuration was left as it is: nothing better was found, or the user pinned a record for it (appended).
+    Kept
 };
 
 [[nodiscard]] const char* ScrapeOutcomeName(ScrapeOutcome outcome);
@@ -62,6 +64,10 @@ struct ScrapeSlotResult
     // Downloaded, FromCache, Seeded, SystemImage: the cache record the node mirrors; StaticFile: a record with source Local and the absolute path.
     bool hasRecord = false;
     MediaRecord record;
+    // A scrape of a slot whose node no longer fit the configuration: why (SlotConfigMatch's text). With a record the node is replaced; without, the old
+    // image is kept (`keptOldImage`, and `staleNodeId` is cleared so that the applier leaves it).
+    std::string mismatchReason;
+    bool keptOldImage = false;
     // Why the slot failed or was skipped; never holds a credential or an unredacted ScreenScraper URL.
     std::string failure;
 };
@@ -91,6 +97,7 @@ struct ScrapeCounts
     std::size_t failed = 0;
     std::size_t skipped = 0;
     std::size_t unchanged = 0;
+    std::size_t kept = 0;
     // A fetch of alternatives: the records it added to the cache.
     std::size_t alternativesAdded = 0;
 

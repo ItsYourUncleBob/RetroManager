@@ -32,6 +32,7 @@
 #include "Path.h"
 #include "Scraper/Cache/ScrapeCachePaths.h"
 #include "Scraper/Scrape/ScrapeSlotCatalog.h"
+#include "Scraper/Scrape/SlotConfigMatch.h"
 
 namespace RetroManager
 {
@@ -424,7 +425,29 @@ std::expected<ScrapeSnapshot, Error> ScrapeSnapshotBuilder::Build(const GenericD
                     const std::string& location = own->StorageLocation();
                     if (FileExists(FileOf(reader, tableId, location)))
                     {
-                        ++snapshot.slotsSatisfied;
+                        // The user's own choices (a file used in place) are never replaced by the configuration rule; another image fits or does not.
+                        if (ScrapeCachePaths::IsAbsoluteLocation(location))
+                        {
+                            ++snapshot.slotsSatisfied;
+                            ++snapshot.slotsOwnFile;
+                            return;
+                        }
+                        const SlotConfigMatch::Result match = SlotConfigMatch::Check(config, reader.defaultSource, own->MediaType(), own->Source());
+                        if (match.fits)
+                        {
+                            ++snapshot.slotsSatisfied;
+                            return;
+                        }
+                        // It has a file, but the configuration no longer allows it: the slot is scraped again; the old image stays when nothing is found.
+                        ScrapeSlot slot = reader.SlotOf(config, false);
+                        slot.staleNodeId = own->Id();
+                        slot.mismatchReason = match.reason;
+                        slot.current.present = true;
+                        slot.current.sourceUrl = own->SourceUrl();
+                        slot.current.crc = own->Crc();
+                        slot.current.mediaType = static_cast<std::int32_t>(own->MediaType());
+                        ++snapshot.slotsMismatched;
+                        gameWork.slots.push_back(std::move(slot));
                         return;
                     }
                     if (ScrapeCachePaths::IsAbsoluteLocation(location))

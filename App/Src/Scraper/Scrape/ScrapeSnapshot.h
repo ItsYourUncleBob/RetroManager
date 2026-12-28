@@ -67,6 +67,9 @@ struct ScrapeSlot
     // Re-evaluate only: the node the slot has now, and whether a fallback filled it (then the primary is tried again).
     ScrapeCurrentMedia current;
     bool fallbackFilled = false;
+    // A normal scrape only: the slot's unlocked node has a file but no longer fits the configuration (SlotConfigMatch); the text says why. The node is
+    // `staleNodeId` and `current` describes it. It is replaced when a better image is found, and kept when none is.
+    std::string mismatchReason;
 };
 
 // What the engine needs to know about one game. Games whose slots are all satisfied are not in a snapshot.
@@ -154,6 +157,11 @@ struct ScrapeSnapshot
     std::size_t slotsLocked = 0;
     // Slots whose node points at a file that is gone.
     std::size_t slotsStale = 0;
+    // Slots left out because the node refers to a file outside the cache that exists (the user's own choice: never replaced by the configuration rule).
+    // Also counted in slotsSatisfied.
+    std::size_t slotsOwnFile = 0;
+    // Slots in the snapshot only because their node (with a file) no longer fits the configuration; the processor may still keep them (a pinned record).
+    std::size_t slotsMismatched = 0;
     // Text notes for the report (a system the table does not know, ...).
     std::vector<std::string> notes;
 

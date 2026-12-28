@@ -22,7 +22,9 @@ namespace RetroManager
 // `cacheNames` (optional) is what the cache already holds: a game without a CacheName gets the name the cache knows it by (ScrapeCacheNames::Choose);
 // without it the game's own name is used.
 //
-// A slot is left out when its own ScraperGameMedia (ConfigRef = the slot) has a file on disk, or is Locked (never touched). A node whose
+// A slot is left out when its own ScraperGameMedia (ConfigRef = the slot) has a file on disk that still fits the slot's configuration
+// (SlotConfigMatch), uses a file of the user's (an absolute location), or is Locked (never touched). A node with a file that no longer fits is in the
+// snapshot with `mismatchReason` (kept by the slot processor when nothing better is found, or when a record is pinned for it). A node whose
 // file is gone does not count: the slot is in the snapshot with that node as `staleNodeId`. A node that refers to a file outside the cache
 // that is missing is a user's reference: it is never replaced, and is noted. Every game of a result is stored under its CacheName.
 class ScrapeSnapshotBuilder

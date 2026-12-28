@@ -14,6 +14,8 @@
 #include "Data/Scraper/ScraperGame.h"
 #include "Data/Scraper/ScraperGameMedia.h"
 #include "Dialogs/GDEMessageDialog.h"
+#include "EnumTypeHandler.h"
+#include "GDSetPropertyCommand.h"
 #include "Dialogs/GDEProgressDialog.h"
 #include "GDFakeHttpClient.h"
 #include "Menus/GDEMenuModel.h"
@@ -265,6 +267,78 @@ TEST_SUITE("RetroScrapeCommands")
         CHECK(f.Scrape().LastStatus().starts_with("Scrape Project: nothing to scrape: 2 image(s) are already in the project"));
         CHECK(f.data.http.Total() == requests);
         CHECK(f.ui.editor->Stack().Count() == undoBefore + 1);
+    }
+
+    TEST_CASE("Changing a slot's source makes Scrape Game replace the image: one undo step, and no 'nothing to scrape'")
+    {
+        UiScrapeFixture f("UiScrapeConfigChange");
+        f.data.AddGame("Mystic Quest");
+        const UniqueId slotId = f.data.AddSlot("Box", GameImageMediaType::BoxFront, ImageSource::ScreenScraperOnly)->Id();
+        f.Open();
+        const auto sourceOfNode = [&]() {
+            std::vector<MediaSource> sources;
+            struct Walker
+            {
+                static void Run(const GDItem& item, std::vector<MediaSource>& out)
+                {
+                    for (const auto& child : item.Children())
+                    {
+                        if (const auto* media = dynamic_cast<const ScraperGameMedia*>(child.get()))
+                            out.push_back(media->Source());
+                        Run(*child, out);
+                    }
+                }
+            };
+            Walker::Run(*f.ui.document->Root(), sources);
+            return sources;
+        };
+
+        // The user's steps: scrape the game (ScreenScraper only) ...
+        f.ui.Select("Games/Systems/snes/Mystic Quest");
+        f.Scrape().ScrapeGame();
+        REQUIRE(f.WaitForRuns(1));
+        REQUIRE(sourceOfNode() == std::vector<MediaSource>{MediaSource::ScreenScraper});
+        const std::size_t undoAfterFirst = f.ui.editor->Stack().Count();
+
+        // ... scraping again says there is nothing to do ...
+        f.Scrape().ScrapeGame();
+        CHECK(f.Scrape().LastStatus().starts_with("Scrape Game (Mystic Quest): nothing to scrape: 1 image(s) are already in the project"));
+
+        // ... change the slot to LaunchBox only, through the document's command stack ...
+        GDObject* slot = f.ui.document->Find(slotId);
+        REQUIRE(slot != nullptr);
+        const DDProperty* property = slot->FindProperty("Source");
+        REQUIRE(property != nullptr);
+        const auto* handler = dynamic_cast<const EnumTypeHandler*>(property->Handler());
+        REQUIRE(handler != nullptr);
+        auto command = GDSetPropertyCommand::Create(*slot, "Source", Value(*property->Handler(), *handler->ValueOf("LaunchBoxOnly")));
+        REQUIRE(command.has_value());
+        f.ui.editor->Stack().Execute(std::move(*command));
+        const std::size_t undoBeforeSecond = f.ui.editor->Stack().Count();
+        CHECK(undoBeforeSecond == undoAfterFirst + 1);
+
+        // ... and scrape the game again: the image is replaced, with no "nothing to scrape".
+        TestLogCapture log;
+        f.Scrape().ScrapeGame();
+        REQUIRE(f.WaitForRuns(2));
+        CHECK(f.Scrape().LastStatus().find("nothing to scrape") == std::string::npos);
+        CHECK(sourceOfNode() == std::vector<MediaSource>{MediaSource::LaunchBox});
+        CHECK(f.ui.editor->Stack().Count() == undoBeforeSecond + 1);
+        CHECK(f.Scrape().LastLogText().find("replaced: Mystic Quest [snes], Box: replaced, source ScreenScraper no longer allowed, now LaunchBox") != std::string::npos);
+        CHECK(log.Count(LogLevel::Info, "replaced: Mystic Quest [snes], Box") == 1);
+        CHECK(f.Scrape().LastLogText().find("(one undo step)") != std::string::npos);
+
+        // one undo step brings the ScreenScraper image back
+        f.ui.editor->Stack().Undo();
+        f.ui.Settle();
+        CHECK(sourceOfNode() == std::vector<MediaSource>{MediaSource::ScreenScraper});
+        f.ui.editor->Stack().Redo();
+        f.ui.Settle();
+        CHECK(sourceOfNode() == std::vector<MediaSource>{MediaSource::LaunchBox});
+
+        // it fits now
+        f.Scrape().ScrapeGame();
+        CHECK(f.Scrape().LastStatus().starts_with("Scrape Game (Mystic Quest): nothing to scrape: 1 image(s) are already in the project"));
     }
 
     TEST_CASE("Scrape System, Scrape Game and Scrape System Images cover exactly their scope")

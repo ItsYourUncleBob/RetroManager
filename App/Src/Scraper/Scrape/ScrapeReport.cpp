@@ -7,6 +7,7 @@
 
 #include "FileUtil.h"
 #include "Scraper/Cache/CacheEnumNames.h"
+#include "Scraper/Scrape/SlotConfigMatch.h"
 
 namespace RetroManager
 {
@@ -30,7 +31,7 @@ struct TypeTally
 
 bool IsWork(const ScrapeSlotResult& result)
 {
-    return result.outcome == ScrapeOutcome::Downloaded || result.outcome == ScrapeOutcome::NotFound || result.outcome == ScrapeOutcome::Failed ||
+    return !result.mismatchReason.empty() || result.outcome == ScrapeOutcome::Kept || result.outcome == ScrapeOutcome::Downloaded || result.outcome == ScrapeOutcome::NotFound || result.outcome == ScrapeOutcome::Failed ||
            result.outcome == ScrapeOutcome::SystemImage || (result.outcome == ScrapeOutcome::Skipped && result.failure != "cancelled");
 }
 
@@ -51,6 +52,13 @@ std::string ScrapeReport::Text(const ScrapeRunResult& run, std::string_view proj
                        c.bytesDownloaded);
     out += std::format("Cache hits (no download needed): {} (already known: {}, file of this game: {})\n", c.fromCache + c.seeded, c.fromCache, c.seeded);
     out += std::format("Static files: {}\n", c.staticFile);
+    std::size_t replaced = 0;
+    for (const ScrapeSlotResult& result : run.slots)
+        if (!result.mismatchReason.empty() && result.hasRecord)
+            ++replaced;
+    if (replaced != 0 || c.kept != 0)
+        out += std::format("Images that no longer matched the configuration: {} replaced, {} kept ({})\n", replaced, c.kept,
+                           "kept: nothing better was found, or a record is pinned for the slot");
     out += std::format("Satisfied by the system's own image: {}\n", c.systemMedia);
     out += std::format("Not found on any configured source: {}\n", c.notFound);
     out += std::format("Failed: {}\n", c.failed);
@@ -126,6 +134,19 @@ std::string ScrapeReport::Text(const ScrapeRunResult& run, std::string_view proj
             if (!IsWork(*result))
                 continue;
             const std::string type = result->typeName.empty() && result->hasRecord ? CacheEnumNames::GameMediaType(result->record.mediaType) : result->typeName;
+            if (!result->mismatchReason.empty() && result->hasRecord)
+            {
+                out += std::format("  {}: replaced, {}, now {} -> {}\n", Pad(result->slotName.empty() ? type : result->slotName, 16), result->mismatchReason,
+                                   SlotConfigMatch::SourceName(result->record.Source()), result->record.storageLocation.text);
+                continue;
+            }
+            if (result->outcome == ScrapeOutcome::Kept)
+            {
+                out += std::format("  {}: kept: {}\n", Pad(result->slotName.empty() ? type : result->slotName, 16), result->failure);
+                continue;
+            }
+            if (result->keptOldImage && result->outcome == ScrapeOutcome::Failed)
+                out += std::format("  {}: the old image was kept ({})\n", Pad(result->slotName.empty() ? type : result->slotName, 16), result->mismatchReason);
             switch (result->outcome)
             {
             case ScrapeOutcome::Downloaded:

@@ -114,7 +114,8 @@ TestProjectBuilder::TestProjectBuilder(TestProjectMode mode)
     p.mix = Make<MixImage>(*mixData, "Marquee Mix");
     Make<ScraperStaticImageConfig>(*mixData, "Frame");
     auto* mixGameSource = Make<MixGameMediaSource>(*mixSources, "Clear Logo Source");
-    Make<ScraperGameMediaFallback>(*mixGameSource, "Wheel Fallback");
+    mixGameSource->SetMediaType(GameImageMediaType::ClearLogo);
+    Make<ScraperGameMediaFallback>(*mixGameSource, "Wheel Fallback")->SetMediaType(GameImageMediaType::WheelCarbon);
     Make<MixSystemMediaSource>(*mixSources, "System Logo Source");
     p.logoLayer = Make<MixLayer>(*p.mix, "Logo");
     p.backgroundLayer = Make<MixLayer>(*p.mix, "Background");
@@ -129,12 +130,12 @@ TestProjectBuilder::TestProjectBuilder(TestProjectMode mode)
     auto* systemConfig = Make<ScraperSystemConfig>(*scraperConfig, "All Systems");
     auto* gameConfig = Make<ScraperGameConfig>(*systemConfig, "Games");
     p.boxSlot = Make<ScraperGameMediaConfig>(*gameConfig, "Box Front");
-    Make<ScraperGameMediaFallback>(*p.boxSlot, "Box Back Fallback");
+    Make<ScraperGameMediaFallback>(*p.boxSlot, "Box Back Fallback")->SetMediaType(GameImageMediaType::BoxBack);
     Make<ScraperSystemMediaFallback>(*p.boxSlot, "System Logo Fallback");
     Make<StaticFileFallback>(*p.boxSlot, "Placeholder");
     auto* mixSlot = Make<ScraperGameMixConfig>(*gameConfig, "Marquee");
     auto* systemSlot = Make<ScraperSystemMediaConfig>(*systemConfig, "System Logo");
-    Make<ScraperSystemMediaFallback>(*systemSlot, "Wheel Fallback");
+    Make<ScraperSystemMediaFallback>(*systemSlot, "Wheel Fallback")->SetMediaType(SystemImageMediaType::SystemWheel);
     Make<StaticFileFallback>(*systemSlot, "Placeholder");
 
     // --- Scraped data ---

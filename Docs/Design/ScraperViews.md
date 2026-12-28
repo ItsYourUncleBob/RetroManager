@@ -18,6 +18,14 @@ Everything here is in `RetroManagerCore`, folder `App/Src/Scraper/Media/` (the r
   static-file fallback when that gives a file.
 - Label: the slot name; "Slot > Actual Type" when a fallback of another type filled it; "Static Image" for a static file; " [Config name]"
   is added only when two applicable configurations would show the same label. Source text: "ScreenScraper (US)", "LaunchBox".
+- A mix input (a `MixGameMediaSource` or `MixSystemMediaSource` a mix needs) explains itself: "Clear Logo Source (input of Marquee Mix)", the first
+  mix that uses it, then " +n" when others do too ("... (input of Marquee Mix +2)"), "(not used by a mix)" for a source no mix layer refers to
+  (`ScrapeSlotCatalog` lists the names of all mixes that use a source). The "> Actual Type" suffix comes first, the mix text last. The cell's tooltip names the
+  real class: "Clear Logo Source is a MixGameMediaSource: an input of Marquee Mix."
+- **Does not match the configuration.** A slot with an unlocked node, a file in the cache (not an absolute one) and a node that no longer fits the slot
+  (`SlotConfigMatch`, see `Scraping.md`) gets `ResolvedSlot::fitsConfig == false` and the reason. It still counts as having an image (it is not missing, and
+  `MissingMediaIndex` ignores the flag); a scrape replaces it. A record pinned in the cache is not known here (the scrape keeps such an image), so the mark can
+  show for an image a scrape will keep.
 - Type names are shown with spaces before capitals (`MediaTypeNames`); real class names are never replaced.
 - Orphans: nodes with no config reference, or a reference to no applicable slot (for a system: a type no slot has).
 - `MediaFileCheck` caches the file checks (thread safe).
@@ -99,6 +107,10 @@ A fixed tab named "Media" beside "Games" (icon `mix_image`, `RetroEditorExtensio
 - **A cell** (`MediaCell`, made by `MediaCellBuilder`): the thumbnail, or "No Image" in its place; the label ("Box", "Box > Clear Logo" when a fallback
   filled it); the source and region, or "Missing" in the warning colour; for a missing configured slot "Priority: High"; for a resolved one its pixel size;
   a lock mark; a mark when the slot has alternatives. The cell holds ids, not pointers.
+- **The mismatch mark.** A cell whose image no longer fits the configuration (`MediaCell::fitsConfig`) draws a warning icon (theme token `@Warning`) in the
+  top left corner of the picture, in the Media panel and in Bulk Classify. The tooltip (`RetroMediaGridView`, `RetroBulkClassifyGridView`, through
+  `RetroMediaToolTipSource` on the model): "Does not match the configuration: source ScreenScraper no longer allowed. Scrape to replace it."; a mix input's tooltip
+  also says what it is.
 - **Costly things are asked for painted cells only** and remembered until the next refresh: the pixel size (the file's header), and the alternatives mark
   (`MediaAvailability` over `AlternativeCounts`: the media cache read once from disk, the ScreenScraper shards, the LaunchBox index when its data is in the
   cache; no network, no lock, nothing written). Thumbnails come from a `GDEThumbnailCache` of the panel (up to 320 px), which decodes on the workers; the

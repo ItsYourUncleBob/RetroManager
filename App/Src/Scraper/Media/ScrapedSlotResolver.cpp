@@ -23,6 +23,7 @@
 #include "Scraper/Media/MediaTypeNames.h"
 #include "Scraper/Scrape/ScrapeServices.h"
 #include "Scraper/Scrape/ScrapedNodes.h"
+#include "Scraper/Scrape/SlotConfigMatch.h"
 
 namespace RetroManager
 {
@@ -45,6 +46,17 @@ std::filesystem::path StaticFileOf(const StaticFileFallback& fallback, const std
     if (path.is_relative() && !path.empty() && !projectFolder.empty())
         path = projectFolder / path;
     return path;
+}
+
+// What a mix source's label says about what it is: the first mix that uses it, and how many more.
+std::string MixSuffix(const std::vector<std::string>& mixNames)
+{
+    if (mixNames.empty())
+        return " (not used by a mix)";
+    std::string text = " (input of " + mixNames.front();
+    if (mixNames.size() > 1)
+        text += " +" + std::to_string(mixNames.size() - 1);
+    return text + ")";
 }
 
 bool SamePath(const std::filesystem::path& a, const std::string& location)
@@ -82,7 +94,10 @@ void ScrapedSlotResolver::Load()
         if (const auto* scraper = dynamic_cast<const ScraperData*>(child.get()))
             for (const auto& inner : scraper->Children())
                 if (const auto* config = dynamic_cast<const ScraperConfig*>(inner.get()))
+                {
                     m_configs = ScrapeSlotCatalog::Configs(*config);
+                    m_defaultSource = config->DefaultSource();
+                }
 }
 
 ScrapedSlotResolver::SystemInfo& ScrapedSlotResolver::InfoOf(const RetroSystem& system)
@@ -132,6 +147,7 @@ ResolvedSlot ScrapedSlotResolver::ResolveGameSlot(const ScrapeSlotCatalog::GameS
     r.slotName = std::string(config.Name());
     r.isMix = slot.isMix;
     r.ownerName = slot.ownerName;
+    r.mixNames = slot.mixNames;
     r.priority = slot.priority;
     if (full)
         r.gameTypes = GameTypesOf(config);
@@ -193,6 +209,12 @@ ResolvedSlot ScrapedSlotResolver::ResolveGameSlot(const ScrapeSlotCatalog::GameS
     if (!full)
         return r;
     r.label = r.slotName;
+    if (r.via == ResolvedSlot::Via::OwnNode && r.resolved && !r.locked && !ScrapeCachePaths::IsAbsoluteLocation(r.storageLocation))
+    {
+        const SlotConfigMatch::Result match = SlotConfigMatch::Check(config, m_defaultSource, r.gameNode->MediaType(), r.gameNode->Source());
+        r.fitsConfig = match.fits;
+        r.configMismatch = match.reason;
+    }
     switch (r.via)
     {
     case ResolvedSlot::Via::OwnNode:
@@ -230,6 +252,11 @@ ResolvedSlot ScrapedSlotResolver::ResolveGameSlot(const ScrapeSlotCatalog::GameS
     case ResolvedSlot::Via::None:
         break;
     }
+    if (r.isMix)
+    {
+        r.label += MixSuffix(r.mixNames);
+        r.configClass = std::string(config.GdObjectClassName());
+    }
     return r;
 }
 
@@ -243,6 +270,7 @@ ResolvedSlot ScrapedSlotResolver::ResolveSystemSlot(const ScrapeSlotCatalog::Sys
     r.isSystemSlot = true;
     r.isMix = slot.isMix;
     r.ownerName = slot.ownerName;
+    r.mixNames = slot.mixNames;
     if (full)
         r.systemTypes = SystemTypesOf(config);
 
@@ -299,6 +327,11 @@ ResolvedSlot ScrapedSlotResolver::ResolveSystemSlot(const ScrapeSlotCatalog::Sys
         r.actualTypeText = "Static Image";
         r.label += " > Static Image";
         r.sourceText = MediaTypeNames::SourceAndRegion(MediaSource::Local, {});
+    }
+    if (r.isMix)
+    {
+        r.label += MixSuffix(r.mixNames);
+        r.configClass = std::string(config.GdObjectClassName());
     }
     return r;
 }

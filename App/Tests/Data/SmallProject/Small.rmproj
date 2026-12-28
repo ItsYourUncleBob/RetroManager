@@ -154,7 +154,7 @@
                             "PreferredDimensions": [ 0, 0 ],
                             "DimensionTolerance": 1.5,
                             "DimensionMatchMode": "Density",
-                            "MediaType": "BoxFront",
+                            "MediaType": "BoxBack",
                             "$children": []
                           },
                           {
@@ -223,7 +223,7 @@
                         "PreferredDimensions": [ 0, 0 ],
                         "DimensionTolerance": 1.5,
                         "DimensionMatchMode": "Density",
-                        "MediaType": "SystemLogo",
+                        "MediaType": "SystemWheel",
                         "$children": []
                       },
                       {
@@ -279,7 +279,7 @@
                     "PreferredDimensions": [ 0, 0 ],
                     "DimensionTolerance": 1.5,
                     "DimensionMatchMode": "Density",
-                    "MediaType": "BoxFront",
+                    "MediaType": "ClearLogo",
                     "$children": [
                       {
                         "$type": "ScraperGameMediaFallback",
@@ -292,7 +292,7 @@
                         "PreferredDimensions": [ 0, 0 ],
                         "DimensionTolerance": 1.5,
                         "DimensionMatchMode": "Density",
-                        "MediaType": "BoxFront",
+                        "MediaType": "WheelCarbon",
                         "$children": []
                       }
                     ]

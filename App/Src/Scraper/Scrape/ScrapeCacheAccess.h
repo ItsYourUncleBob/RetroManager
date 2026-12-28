@@ -42,8 +42,9 @@ public:
 
     // A record of this game and image type whose file is on disk, the one preferred for the type first, else the oldest. A record whose file
     // is gone is removed (self-heal; counted in `removedStale`); a record that names a missing absolute file is left and noted in `notes`.
+    // `allowedBy`: only a record whose source that setting allows (SlotConfigMatch::Allows), or that is pinned for the type, is taken; empty: any.
     [[nodiscard]] std::optional<MediaRecord> FindSeed(std::int32_t platform, std::string_view gameName, std::int32_t mediaType, std::string_view systemId,
-                                                      int& removedStale, std::vector<std::string>& notes);
+                                                      int& removedStale, std::vector<std::string>& notes, std::optional<ImageSource> allowedBy = std::nullopt);
     // The same for the system's own image of a type.
     [[nodiscard]] std::optional<MediaRecord> FindSystemSeed(std::int32_t platform, std::int32_t systemMediaType, std::string_view systemId, int& removedStale,
                                                             std::vector<std::string>& notes);
@@ -93,7 +94,7 @@ private:
     void Changed();
     void SaveLocked();
     std::optional<MediaRecord> SeedFrom(const std::vector<const MediaRecord*>& records, std::int32_t slotType, bool system, std::string_view systemId,
-                                        int& removedStale, std::vector<std::string>& notes);
+                                        int& removedStale, std::vector<std::string>& notes, std::optional<ImageSource> allowedBy = std::nullopt);
 
     std::filesystem::path m_root;
     MediaCacheStore& m_media;

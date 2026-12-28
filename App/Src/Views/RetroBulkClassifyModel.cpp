@@ -79,6 +79,7 @@ RetroMediaCellLook RetroBulkClassifyModel::Look(int item) const
         look.line3 = m_sizes[index];
     }
     look.locked = cell.locked;
+    look.configMismatch = !cell.fitsConfig;
     if (m_alternatives[index] < 0)
     {
         ++m_asked;
@@ -90,6 +91,12 @@ RetroMediaCellLook RetroBulkClassifyModel::Look(int item) const
     }
     look.alternatives = m_alternatives[index] == 1;
     return look;
+}
+
+std::string RetroBulkClassifyModel::ToolTipOfItem(int item) const
+{
+    const Item* entry = ItemAt(item);
+    return entry != nullptr ? entry->cell.toolTip : std::string();
 }
 
 std::string RetroBulkClassifyModel::ItemText(int item) const

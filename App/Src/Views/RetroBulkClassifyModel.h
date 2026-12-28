@@ -10,6 +10,7 @@
 #include "Scraper/Media/ResolvedSlot.h"
 #include "UniqueId.h"
 #include "Views/RetroMediaCellLook.h"
+#include "Views/RetroMediaToolTipSource.h"
 
 namespace GenericData
 {
@@ -23,7 +24,7 @@ namespace RetroManager
 // RetroMediaCellPainter) with the game's name as its label. What costs something is asked for painted cells only and remembered until the next
 // SetItems: the pixel size and the alternatives mark. Thumbnails come from the dialog's GDEThumbnailCache (decoded on the workers), requested while
 // painting, so only the visible cells of the page load.
-class RetroBulkClassifyModel : public GenericData::GDEGridModel
+class RetroBulkClassifyModel : public GenericData::GDEGridModel, public RetroMediaToolTipSource
 {
 public:
     struct Item
@@ -49,6 +50,7 @@ public:
     [[nodiscard]] int AlternativesAsked() const { return m_asked; }
 
     int ItemCount() const override { return static_cast<int>(m_items.size()); }
+    std::string ToolTipOfItem(int item) const override;
     std::string ItemText(int item) const override;
     GenericData::GDESize CellSize() const override;
     void PaintItem(GenericData::GDEPaintContext& context, int item, const GenericData::GDERect& rect, GenericData::GDEWidgetState state) const override;

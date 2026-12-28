@@ -85,6 +85,7 @@ private:
     MediaFileCheck* m_files;
     bool m_loaded = false;
     std::filesystem::path m_cacheRoot;
+    ImageSource m_defaultSource = ImageSource::LaunchBoxFirst;
     std::vector<const ScraperSystemConfig*> m_configs;
     std::unordered_map<GenericData::UniqueId, SystemInfo> m_systems;
 };

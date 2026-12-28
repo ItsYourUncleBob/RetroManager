@@ -34,6 +34,7 @@
 #include "Views/RetroScrapeCommands.h"
 #include "Views/RetroViewSettings.h"
 #include "Widgets/GDEButton.h"
+#include "Views/RetroMediaGridView.h"
 #include "Widgets/GDEGridView.h"
 #include "Widgets/GDELabel.h"
 #include "Widgets/GDESlider.h"
@@ -108,7 +109,7 @@ RetroMediaPanel::RetroMediaPanel(GDEEditorApplication& editor, RetroScrapeComman
     column->AddWidget(toolbar, 0.0f);
     m_model.SetCellWidth(width);
 
-    m_grid = AddChild(std::make_unique<GDEGridView>());
+    m_grid = AddChild(std::make_unique<RetroMediaGridView>());
     m_grid->SetSelectionMode(GDESelectionMode::Single);
     m_grid->SetModel(&m_model);
     column->AddWidget(m_grid, 1.0f);

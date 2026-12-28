@@ -62,6 +62,8 @@ void RetroMediaCellPainter::Paint(GDEPaintContext& context, const GDERect& rect,
         context.DrawText(waiting.empty() ? look.placeholder : waiting, area, "ui", muted, GDEAlignment::Center);
 
     // The marks in the corners of the picture area.
+    if (look.configMismatch)
+        context.DrawIcon("warning", {area.x, area.y, MarkSize, MarkSize}, context.ResolveColor("@Warning"));
     float right = area.Right() - MarkSize;
     if (look.locked)
     {

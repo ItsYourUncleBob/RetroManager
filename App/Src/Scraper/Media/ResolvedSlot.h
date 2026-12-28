@@ -39,8 +39,12 @@ struct ResolvedSlot
     bool isSystemSlot = false;
     // A mix source: it feeds a mix, has no priority and does not count as missing.
     bool isMix = false;
+    // A mix source: the real class name of its configuration (MixGameMediaSource, MixSystemMediaSource); empty otherwise. Only in a full resolution.
+    std::string configClass;
     // The name of the configuration the slot comes from (ScraperGameConfig, ScraperSystemConfig or the mix's configuration).
     std::string ownerName;
+    // A mix source: the names of the mixes (MixImage) that use it, in the order found; empty for a slot that is not a mix source.
+    std::vector<std::string> mixNames;
     MediaPriority priority = MediaPriority::Low;
 
     // The slot's media types, its own first, then those of its game media (or, for a system slot, system media) fallbacks, each once. A game slot
@@ -63,11 +67,18 @@ struct ResolvedSlot
     bool locked = false;
     // The node's own HasAlternatives flag.
     bool hasAlternativesFlag = false;
+    // A game slot with an unlocked node of its own that has a file in the cache and no longer fits the slot's configuration (SlotConfigMatch: the media
+    // type left the chain, or the source is no longer allowed). The slot still has its image (`resolved`, not missing); a scrape replaces it. Only in a
+    // full resolution. `configMismatch` is the reason ("source ScreenScraper no longer allowed"). The user's own choices (locked, a file used in place)
+    // never show it. A record pinned in the cache is not known here (the scrape keeps such an image).
+    bool fitsConfig = true;
+    std::string configMismatch;
 
     // --- display text (only in a full resolution) ---
     // The type name of what fills the slot ("Box Front"), "Static Image" for a static file; empty when nothing does.
     std::string actualTypeText;
-    // "SlotName", "SlotName > Actual Type" when a fallback of another type filled it, "SlotName > Static Image"; with " [OwnerName]" appended
+    // "SlotName", "SlotName > Actual Type" when a fallback of another type filled it, "SlotName > Static Image"; a mix source then has " (input of Marquee
+    // Mix)" (" +2" after the name when other mixes use it too; " (not used by a mix)" when none does); with " [OwnerName]" appended
     // only when another applicable slot would show the same label from another configuration.
     std::string label;
     // "ScreenScraper (US)", "LaunchBox", "Local"; empty when unresolved.

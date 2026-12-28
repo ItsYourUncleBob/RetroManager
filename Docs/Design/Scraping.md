@@ -87,6 +87,45 @@ the cache folder does not exist, when the lock is held, or when `MediaCache.dat`
 
 Cancel is polled between steps and passed to the HTTP client; a cancelled run returns the results so far (the rest as `Skipped`).
 
+## When a slot needs a scrape
+
+A normal scrape (Scrape Project, System, Game) works on the slots that need it. A slot needs nothing when it has its own `ScraperGameMedia` whose
+file exists **and still fits the configuration**, or when the node is the user's choice. The rule is one class, `SlotConfigMatch`, which the
+snapshot builder (which slots to scrape) and `ScrapedSlotResolver` (the mark on a cell) both use.
+
+A node of an unlocked slot with an existing file **fits** when
+
+- its media type is one of the slot's chain types (the slot's own type, or the type of one of its game media fallbacks), and
+- its source is allowed by at least one level of the chain that has that media type. `Source` of a level is read as: `ScreenScraperOnly` allows
+  ScreenScraper; `LaunchBoxOnly` allows LaunchBox; `Any`, `ScreenScraperFirst` and `LaunchBoxFirst` allow both (`Any` is the project's
+  `DefaultSource` first, and that, when it is `Any` too, is `LaunchBoxFirst`); `PixelcadeOnly` allows Pixelcade (and Local, which is how a Pixelcade
+  match is recorded). A node with source `Unknown` (imported) is never judged. A node with source `Local` fits only where the chain has a
+  `StaticFileFallback`.
+
+**Not compared, on purpose:** the regions (they are a priority order, not a requirement: a game that has only a Japanese image keeps it when the
+order changes) and the wished dimensions (ranking by size again is what Re-evaluate Best Matches does; a size tweak must not download everything
+again).
+
+A slot that does not fit is scraped like a stale slot and carries the reason ("media type no longer in the chain", "source ScreenScraper no longer
+allowed"). The user's own choices are **never** replaced by this rule:
+
+- a `Locked` node (Select, Select and Make Preferred and Use Local Image lock it): counted as locked, as before;
+- a node whose storage location is absolute (a file used in place): counted in `slotsOwnFile`, and as satisfied;
+- a node whose cache record is pinned as preferred for the slot (`preferredForTypes`, also the old tool's flag). The snapshot builder runs before the
+  cache is loaded, so the **slot processor** decides: it asks `ScrapeCacheAccess::IsPinned` first and ends the slot as `Kept` ("a record is pinned as the
+  preferred image for this slot") without any request.
+
+When a slot that does not fit is scraped, a seed in the cache only counts when its source is allowed (a cached ScreenScraper file does not fill a
+LaunchBox only slot; a pinned record always counts). If an image is found, the node is replaced in the same undo step as the rest of the scrape
+(the applier removes the old node and adds the new one), and the report and the Output panel list it ("Clear Logo: replaced, source ScreenScraper no
+longer allowed, now LaunchBox"). If **nothing is found, the old image is kept**: the node is neither removed nor changed (the result carries no
+`staleNodeId`), the outcome is `Kept` ("no image from the sources the configuration allows"), and the report counts the kept slots. A node whose
+file is gone is a different case (a stale node): it keeps its old handling, including removal.
+
+"Nothing to scrape" is shown only when no slot needs work; it names the locked slots and the slots that use the user's own file. Re-evaluate Best
+Matches and Fetch Alternatives do not use this rule; a cache fill is not affected. **System media slots** keep the old rule (a node with a file is
+satisfied): a system node has no lock and no configuration reference to compare, and LaunchBox has no system images, so there is no clean rule yet.
+
 ## Apply
 
 `ScrapeResultApplier::Apply(document, stack, run, cache, undoText)` creates `ScraperSystem` and `ScraperGame` nodes as needed, sets

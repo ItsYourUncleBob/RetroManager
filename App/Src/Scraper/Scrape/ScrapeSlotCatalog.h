@@ -39,6 +39,8 @@ public:
         std::string ownerName;
         // Of a ScraperGameMediaConfig; Low for a mix source.
         MediaPriority priority = MediaPriority::Low;
+        // A mix source: the names of the mixes (MixImage) that use it, in the order they were found (never empty for a slot of the catalog).
+        std::vector<std::string> mixNames;
     };
 
     struct SystemSlot
@@ -46,6 +48,7 @@ public:
         const SystemMediaSourceConfig* config = nullptr;
         bool isMix = false;
         std::string ownerName;
+        std::vector<std::string> mixNames;
     };
 
     struct SystemSlots

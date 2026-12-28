@@ -23,6 +23,8 @@ struct RetroMediaCellLook
     bool locked = false;
     // The alternatives mark: the slot has other pictures.
     bool alternatives = false;
+    // The warning mark: the image no longer fits the slot's configuration (the tooltip says why; a scrape replaces it).
+    bool configMismatch = false;
     // The Alternatives dialog's marks: the image the slot shows now, and the one pinned as preferred.
     bool current = false;
     bool preferred = false;

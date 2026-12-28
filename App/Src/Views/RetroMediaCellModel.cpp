@@ -141,8 +141,15 @@ RetroMediaCellLook RetroMediaCellModel::Look(int item) const
     look.line2Warning = cell->IsMissing();
     look.line3 = cell->IsMissing() ? cell->priorityText : SizeText(item);
     look.locked = cell->locked;
+    look.configMismatch = !cell->fitsConfig;
     look.alternatives = HasAlternatives(item);
     return look;
+}
+
+std::string RetroMediaCellModel::ToolTipOfItem(int item) const
+{
+    const MediaCell* cell = CellAt(item);
+    return cell != nullptr ? cell->toolTip : std::string();
 }
 
 std::string RetroMediaCellModel::ItemText(int item) const

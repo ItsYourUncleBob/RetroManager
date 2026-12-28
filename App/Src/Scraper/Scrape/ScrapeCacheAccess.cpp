@@ -6,6 +6,7 @@
 
 #include "Scraper/Cache/CacheFileIo.h"
 #include "Scraper/Cache/ScrapeCachePaths.h"
+#include "Scraper/Scrape/SlotConfigMatch.h"
 
 namespace RetroManager
 {
@@ -52,13 +53,21 @@ void ScrapeCacheAccess::SaveLocked()
 }
 
 std::optional<MediaRecord> ScrapeCacheAccess::SeedFrom(const std::vector<const MediaRecord*>& records, std::int32_t slotType, bool system, std::string_view systemId,
-                                                       int& removedStale, std::vector<std::string>& notes)
+                                                       int& removedStale, std::vector<std::string>& notes, std::optional<ImageSource> allowedBy)
 {
     // The preferred record first, then the oldest; peeked-only records have no file.
     std::vector<const MediaRecord*> ordered;
     for (const MediaRecord* record : records)
         if (!record->isPeekedOnly && !record->storageLocation.text.empty())
+        {
+            const bool pinned = system ? record->IsPreferredForSystem(slotType) : record->IsPreferredFor(slotType);
+            // A local file has no source to judge; the others must be allowed by the candidate's setting.
+            const MediaSource source = record->Source();
+            const bool judged = source == MediaSource::ScreenScraper || source == MediaSource::LaunchBox || source == MediaSource::Pixelcade;
+            if (allowedBy && judged && !pinned && !SlotConfigMatch::Allows(*allowedBy, source))
+                continue;
             ordered.push_back(record);
+        }
     std::stable_sort(ordered.begin(), ordered.end(), [&](const MediaRecord* a, const MediaRecord* b) {
         const bool pa = system ? a->IsPreferredForSystem(slotType) : a->IsPreferredFor(slotType);
         const bool pb = system ? b->IsPreferredForSystem(slotType) : b->IsPreferredFor(slotType);
@@ -91,14 +100,14 @@ std::optional<MediaRecord> ScrapeCacheAccess::SeedFrom(const std::vector<const M
 }
 
 std::optional<MediaRecord> ScrapeCacheAccess::FindSeed(std::int32_t platform, std::string_view gameName, std::int32_t mediaType, std::string_view systemId,
-                                                       int& removedStale, std::vector<std::string>& notes)
+                                                       int& removedStale, std::vector<std::string>& notes, std::optional<ImageSource> allowedBy)
 {
     const std::scoped_lock lock(m_mutex);
     std::vector<const MediaRecord*> records;
     for (const MediaRecord* record : m_media.RecordsForGameAndType(platform, gameName, mediaType))
         if (!record->isSystemMedia)
             records.push_back(record);
-    return SeedFrom(records, mediaType, false, systemId, removedStale, notes);
+    return SeedFrom(records, mediaType, false, systemId, removedStale, notes, allowedBy);
 }
 
 std::optional<MediaRecord> ScrapeCacheAccess::FindSystemSeed(std::int32_t platform, std::int32_t systemMediaType, std::string_view systemId, int& removedStale,

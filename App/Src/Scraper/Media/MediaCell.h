@@ -47,6 +47,11 @@ struct MediaCell
     bool lockable = false;
     // A mix source: it feeds a mix.
     bool isMix = false;
+    // False for a game slot whose image no longer fits the slot's configuration (ResolvedSlot::fitsConfig); the cell shows a mark.
+    bool fitsConfig = true;
+    // What the cell's tooltip says: that it does not match the configuration and why, and for a mix source what it is ("Clear Logo Source is a
+    // MixGameMediaSource: an input of Marquee Mix."); empty when there is nothing to add to the label.
+    std::string toolTip;
 
     [[nodiscard]] bool IsMissing() const { return !resolved; }
 };

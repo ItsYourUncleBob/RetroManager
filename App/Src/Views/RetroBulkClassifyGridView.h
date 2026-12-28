@@ -5,6 +5,7 @@
 
 #include "Foundation/GDEEvent.h"
 #include "Signals.h"
+#include "Views/RetroMediaToolTipSource.h"
 #include "Widgets/GDEGridView.h"
 
 namespace RetroManager
@@ -19,6 +20,12 @@ public:
     GenericData::Signal<int> PageRequested;
     // The cell under the pointer and the files dropped on it. Files dropped on empty space are not handled.
     GenericData::Signal<int, const std::vector<std::string>&> FilesDroppedOn;
+
+    std::string ToolTipAt(GenericData::GDEPoint local, GenericData::GDERect& region) const override
+    {
+        std::string text = RetroMediaToolTipSource::TextAt(*this, local, region);
+        return text.empty() ? GDEGridView::ToolTipAt(local, region) : text;
+    }
 
     bool OnKeyDown(const GenericData::GDEKeyEvent& event) override
     {

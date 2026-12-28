@@ -8,6 +8,7 @@
 #include "Scraper/Media/MediaCell.h"
 #include "Scraper/Media/ResolvedSlot.h"
 #include "Views/RetroMediaCellLook.h"
+#include "Views/RetroMediaToolTipSource.h"
 
 namespace GenericData
 {
@@ -26,7 +27,7 @@ class RetroGame;
 //
 // The model keeps the resolution (pointers into the project) until the next SetGame / SetSystem / Clear: the panel refreshes it on every change of
 // the project, and an action looks the slot up again by its id.
-class RetroMediaCellModel : public GenericData::GDEGridModel
+class RetroMediaCellModel : public GenericData::GDEGridModel, public RetroMediaToolTipSource
 {
 public:
     // Both must outlive the model.
@@ -60,6 +61,8 @@ public:
     [[nodiscard]] bool HasAlternatives(int item) const;
     // How often the alternatives were asked since the last SetGame / SetSystem (the mark of a cell is asked once, and only when it is painted).
     [[nodiscard]] int AlternativesAsked() const { return m_asked; }
+
+    std::string ToolTipOfItem(int item) const override;
 
     int ItemCount() const override { return static_cast<int>(m_cells.size()); }
     std::string ItemText(int item) const override;

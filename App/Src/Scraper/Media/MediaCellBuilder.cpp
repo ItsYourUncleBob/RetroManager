@@ -42,6 +42,22 @@ std::vector<MediaCell> MediaCellBuilder::Build(const ResolvedSlots& resolved)
         cell.isMix = slot.isMix;
         cell.locked = slot.gameNode != nullptr && slot.locked;
         cell.lockable = slot.gameNode != nullptr;
+        cell.fitsConfig = slot.fitsConfig;
+        if (slot.isMix && !slot.configClass.empty())
+        {
+            cell.toolTip = slot.slotName + " is a " + slot.configClass + ": ";
+            if (slot.mixNames.empty())
+                cell.toolTip += "not used by a mix.";
+            else
+            {
+                cell.toolTip += "an input of ";
+                for (std::size_t n = 0; n < slot.mixNames.size(); ++n)
+                    cell.toolTip += (n == 0 ? "" : ", ") + slot.mixNames[n];
+                cell.toolTip += ".";
+            }
+        }
+        if (!slot.fitsConfig)
+            cell.toolTip += std::string(cell.toolTip.empty() ? "" : " ") + "Does not match the configuration: " + slot.configMismatch + ". Scrape to replace it.";
         if (slot.resolved)
             cell.sourceText = slot.sourceText;
         else

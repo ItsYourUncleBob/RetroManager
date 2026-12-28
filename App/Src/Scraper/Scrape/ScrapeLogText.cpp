@@ -5,6 +5,7 @@
 #include "Browser/BrowserFormat.h"
 #include "Scraper/Scrape/ScrapeProgressState.h"
 #include "Scraper/Scrape/ScrapeProgressText.h"
+#include "Scraper/Scrape/SlotConfigMatch.h"
 
 namespace RetroManager
 {
@@ -87,6 +88,8 @@ std::string ScrapeLogText::Headline(std::string_view command, const ScrapeRunRes
     const std::string screenScraper = ScreenScraperPart(run.screenScraper);
     if (!screenScraper.empty())
         text += "; " + screenScraper;
+    if (c.kept != 0)
+        text += std::format("; {} kept", c.kept);
     text += std::format("; {:.1f} s", run.seconds);
     if (run.cancelled)
         text += "; cancelled";
@@ -114,6 +117,28 @@ std::string ScrapeLogText::Scrape(std::string_view command, const ScrapeRunResul
     }
     if (failures > MaxLoggedFailures)
         text += std::format("\n  failed: ... and {} more (the report lists them)", failures - MaxLoggedFailures);
+    // The images that no longer fitted the configuration: replaced, or kept because nothing better was found (or the user pinned one).
+    std::size_t listed = 0;
+    for (const ScrapeSlotResult& slot : run.slots)
+    {
+        if (slot.mismatchReason.empty())
+            continue;
+        const std::string what = slot.gameName.empty() ? "system images of " + slot.systemId : slot.gameName + " [" + slot.systemId + "]";
+        if (slot.hasRecord)
+        {
+            if (++listed > MaxLoggedFailures)
+                continue;
+            text += std::format("\n  replaced: {}, {}: replaced, {}, now {}", what, slot.slotName, slot.mismatchReason, SlotConfigMatch::SourceName(slot.record.Source()));
+        }
+        else if (slot.keptOldImage && (slot.outcome == ScrapeOutcome::Kept || slot.outcome == ScrapeOutcome::NotFound))
+        {
+            if (++listed > MaxLoggedFailures)
+                continue;
+            text += std::format("\n  kept: {}, {}: kept, {}: {}", what, slot.slotName, slot.mismatchReason, slot.failure);
+        }
+    }
+    if (listed > MaxLoggedFailures)
+        text += std::format("\n  kept: ... and {} more (the report lists them)", listed - MaxLoggedFailures);
     AppendNotes(text, run.notes);
     AppendApplyNotes(text, applied);
     if (!reportFile.empty())
