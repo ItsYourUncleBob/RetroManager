@@ -114,6 +114,8 @@ std::expected<ScrapeRunResult, Error> ScrapeEngine::Execute(Kind kind, const Scr
     {
         catalog = std::make_unique<ScreenScraperGameCatalog>(*m_inputs.screenScraper, *m_inputs.throttle, cache, state, m_options);
         state.SetScreenScraperLimits(m_inputs.screenScraperMaxThreads, m_inputs.screenScraperRequestsPerMinute, m_inputs.throttle->DailyRemaining());
+        // The throttle may have served an earlier run: its counters start now, and the sink reads it live until EndLive.
+        state.StartLive(*m_inputs.throttle);
     }
     else
         state.DisableScreenScraper("it is not set up");
@@ -172,6 +174,7 @@ std::expected<ScrapeRunResult, Error> ScrapeEngine::Execute(Kind kind, const Scr
     const Work work = kind == Kind::Reevaluate ? Work::Reevaluate : (kind == Kind::Alternatives ? Work::Alternatives : Work::Scrape);
     std::atomic<std::size_t> next{0};
     const int threadCount = std::max(1, std::min<int>(m_options.workerThreads, static_cast<int>(items.size())));
+    state.SetWorkerThreads(threadCount);
     std::vector<std::thread> threads;
     for (int i = 1; i < threadCount; ++i)
         threads.emplace_back(&WorkLoop, std::cref(items), std::ref(next), std::ref(processor), std::ref(cache), work);
@@ -179,6 +182,7 @@ std::expected<ScrapeRunResult, Error> ScrapeEngine::Execute(Kind kind, const Scr
     for (std::thread& thread : threads)
         thread.join();
 
+    state.EndLive();
     ScrapeRunResult run = state.Finish(cancel.load(), std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
     if (auto saved = cache.SaveAll(); !saved)
         run.notes.push_back("The scrape cache could not be saved completely: " + std::string(saved.error().Message()));

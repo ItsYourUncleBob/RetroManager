@@ -77,6 +77,8 @@ struct ScreenScraperCacheFillResult
     // Set when ScreenScraper became unusable (login, closed, quota, ...): the run stopped cleanly, what was learned is saved.
     bool stoppedEarly = false;
     std::string stopReason;
+    // The limits of the account and what the run used: the peak of requests in flight, the requests made.
+    ScrapeScreenScraperStatus screenScraper;
     std::vector<std::string> notes;
     double seconds = 0.0;
 

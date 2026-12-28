@@ -136,6 +136,13 @@ struct ScrapeScreenScraperStatus
     int maxThreads = 0;
     int requestsPerMinute = 0;
     long long dailyRemaining = -1;
+    // The number of simultaneous requests allowed (the account's maxThreads, or the lower cap of the user); 0: not known.
+    int threadLimit = 0;
+    // At the end of the run: the most requests in flight at once, and the ScreenScraper requests made (permits given).
+    int peakInFlight = 0;
+    long long requestsMade = 0;
+    // The slot workers the scrape started (they bound the requests); 0: not a scrape, or not started.
+    int workerThreads = 0;
 };
 
 // Everything a finished run hands to the applier and the report.

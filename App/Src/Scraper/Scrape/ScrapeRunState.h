@@ -8,6 +8,7 @@
 
 #include "Scraper/Scrape/ScrapeProgressSink.h"
 #include "Scraper/Scrape/ScrapeResult.h"
+#include "Scraper/ScreenScraper/ScreenScraperThrottle.h"
 
 namespace RetroManager
 {
@@ -33,6 +34,13 @@ public:
     void SetScreenScraperLimits(int maxThreads, int requestsPerMinute, long long dailyRemaining);
     void SetScreenScraperRemaining(long long dailyRemaining);
     [[nodiscard]] ScrapeScreenScraperStatus ScreenScraperStatus() const;
+    // The slot workers a scrape starts; reported to the sink with the status.
+    void SetWorkerThreads(int workers);
+    // The run starts to use the throttle: its counters start from 0 and the sink may read it live (OnScreenScraperLive).
+    void StartLive(ScreenScraperThrottle& throttle);
+    // The run ends its use of the throttle: the peak, the requests made, the limit and the day's remainder go into the status and the sink
+    // gets null. Does nothing when StartLive was not called. Call it before Finish.
+    void EndLive();
 
     // --- counts ---
     void SetTotals(std::size_t slots, std::size_t games);
@@ -66,6 +74,7 @@ private:
     const std::atomic<bool>& m_cancel;
     ScrapeProgressSink* m_sink;
     std::atomic<bool> m_screenScraperOff{false};
+    ScreenScraperThrottle* m_liveThrottle = nullptr;
     mutable std::mutex m_mutex;
     std::string m_screenScraperOffReason;
     ScrapeScreenScraperStatus m_status;

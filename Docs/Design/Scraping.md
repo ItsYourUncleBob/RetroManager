@@ -87,6 +87,36 @@ the cache folder does not exist, when the lock is held, or when `MediaCache.dat`
 
 Cancel is polled between steps and passed to the HTTP client; a cancelled run returns the results so far (the rest as `Skipped`).
 
+### How many requests run at once
+
+* A **scrape** starts `ScrapeEngineOptions::workerThreads` slot workers (default 4, never more than the number of slots). A worker takes
+  one slot at a time, so at most that many ScreenScraper requests are in flight, whatever the account allows.
+* A **cache fill** starts as many workers as the throttle allows (the account's `maxthreads`, or the lower cap the user set).
+* The request limiter (`ScreenScraperThrottle`) is the authority over ScreenScraper's limits: a request starts only while fewer than the
+  allowed number are in flight, within the requests per minute and the day's budget. A worker that is refused waits.
+* Several workers on slots of the same game wait for that game's single ScreenScraper answer (it is asked once per game).
+* LaunchBox downloads go one at a time.
+
+### What the progress line and the report show
+
+While a scrape or a fill runs, the progress dialog reads the throttle live (the run hands it to the `ScrapeProgressState` as a
+`ScreenScraperLiveSource` when it starts, and takes it back, leaving a last copy, before it returns; nothing is pushed per request):
+
+    ScreenScraper: 3 of 6 threads busy (peak 4), 120 requests, 49880 left today | 4 workers
+
+"3 of 6": requests in flight now and the number allowed (a user cap below the account's limit gives "(peak 3, account allows 6)"); "peak":
+the most in flight at once in this run; "requests": ScreenScraper requests made in this run. Without a daily limit the last number is left out;
+"| 4 workers" (the slot workers) is added for a scrape only. Off: `ScreenScraper: off (reason)`. Numbers have no thousands separator (the
+project has no helper for it). The throttle's counters (`PeakInFlight`, `RequestsMade`) are reset by `ScrapeRunState::StartLive` at the start
+of each run, because the throttle lives as long as the services of the job.
+
+The report, the Output panel headline and the fill's status line say what was used:
+
+    ScreenScraper: on (account allows 6 threads; at most 4 were busy at once; 120 requests made; 60 requests a minute allowed; 49880 requests left today)
+
+(with ", limited to N here" after the threads when the user capped them; the per-minute and daily parts are left out when there is no such
+limit). The numbers are in `ScrapeScreenScraperStatus` (`threadLimit`, `peakInFlight`, `requestsMade`, `workerThreads`).
+
 ## When a slot needs a scrape
 
 A normal scrape (Scrape Project, System, Game) works on the slots that need it. A slot needs nothing when it has its own `ScraperGameMedia` whose

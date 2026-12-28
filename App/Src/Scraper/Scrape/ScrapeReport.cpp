@@ -7,6 +7,7 @@
 
 #include "FileUtil.h"
 #include "Scraper/Cache/CacheEnumNames.h"
+#include "Scraper/Scrape/ScrapeProgressText.h"
 #include "Scraper/Scrape/SlotConfigMatch.h"
 
 namespace RetroManager
@@ -71,11 +72,7 @@ std::string ScrapeReport::Text(const ScrapeRunResult& run, std::string_view proj
                        c.screenScraperGameInfoRequests, c.screenScraperSystemListRequests, c.peeks);
     out += std::format("New cache records: {}, files written: {}, stale records removed: {}\n", c.newRecords, c.filesWritten, c.staleRecordsRemoved);
     out += std::format("Time: {:.1f} s\n", run.seconds);
-    if (run.screenScraper.enabled)
-        out += std::format("ScreenScraper: on (up to {} threads, {} requests a minute, {} requests left today)\n", run.screenScraper.maxThreads,
-                           run.screenScraper.requestsPerMinute, run.screenScraper.dailyRemaining);
-    else
-        out += std::format("ScreenScraper: off{}\n", run.screenScraper.disabledReason.empty() ? "" : " (" + run.screenScraper.disabledReason + ")");
+    out += ScrapeProgressText::ScreenScraperSummary(run.screenScraper) + "\n";
     out += "(\"Not found\" means every configured source answered and none has the image; \"Failed\" means an error stopped the search.)\n\n";
 
     if (!run.notes.empty())

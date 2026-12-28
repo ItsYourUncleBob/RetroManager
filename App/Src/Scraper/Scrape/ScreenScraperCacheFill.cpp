@@ -136,6 +136,8 @@ std::expected<ScreenScraperCacheFillResult, Error> ScreenScraperCacheFill::Run(c
     ScrapeCacheAccess cache(m_inputs.cacheRoot, unusedMediaCache, *m_inputs.screenScraperCache, settings);
     ScreenScraperGameCatalog catalog(*m_inputs.screenScraper, *m_inputs.throttle, cache, state, m_options.engine);
     state.SetScreenScraperLimits(m_inputs.screenScraperMaxThreads, m_inputs.screenScraperRequestsPerMinute, m_inputs.throttle->DailyRemaining());
+    // The throttle may have served an earlier run: its counters start now, and the sink reads it live until EndLive.
+    state.StartLive(*m_inputs.throttle);
 
     // The games to ask about: no shard entry, or (refresh) an entry that is too old.
     FillShared shared;
@@ -169,6 +171,7 @@ std::expected<ScreenScraperCacheFillResult, Error> ScreenScraperCacheFill::Run(c
 
     int threads = m_options.workerThreads > 0 ? m_options.workerThreads : m_inputs.throttle->EffectiveThreads();
     threads = std::max(1, std::min<int>(threads, static_cast<int>(items.size())));
+    state.SetWorkerThreads(threads);
     std::vector<std::thread> pool;
     for (int i = 1; i < threads; ++i)
         pool.emplace_back(&Fill, std::ref(shared));
@@ -176,6 +179,7 @@ std::expected<ScreenScraperCacheFillResult, Error> ScreenScraperCacheFill::Run(c
     for (std::thread& thread : pool)
         thread.join();
 
+    state.EndLive();
     ScreenScraperCacheFillResult result;
     result.counts = shared.counts;
     result.counts.requests = state.Counts().screenScraperGameInfoRequests;
@@ -189,6 +193,7 @@ std::expected<ScreenScraperCacheFillResult, Error> ScreenScraperCacheFill::Run(c
     }
     ScrapeRunResult finished = state.Finish(result.cancelled, 0.0);
     result.notes = finished.notes;
+    result.screenScraper = finished.screenScraper;
     if (auto saved = cache.SaveAll(); !saved)
         result.notes.push_back("The ScreenScraper cache could not be saved completely: " + std::string(saved.error().Message()));
     result.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();

@@ -86,6 +86,38 @@ int ScreenScraperThrottle::InFlight() const
     return m_inFlight;
 }
 
+int ScreenScraperThrottle::PeakInFlight() const
+{
+    const std::lock_guard lock(m_mutex);
+    return m_peakInFlight;
+}
+
+long long ScreenScraperThrottle::RequestsMade() const
+{
+    const std::lock_guard lock(m_mutex);
+    return m_requestsMade;
+}
+
+void ScreenScraperThrottle::ResetCounters()
+{
+    const std::lock_guard lock(m_mutex);
+    m_peakInFlight = m_inFlight;
+    m_requestsMade = 0;
+}
+
+ScreenScraperLiveSource::Numbers ScreenScraperThrottle::Live() const
+{
+    const std::lock_guard lock(m_mutex);
+    Numbers numbers;
+    numbers.inFlight = m_inFlight;
+    numbers.threadLimit = EffectiveThreadsLocked();
+    numbers.accountThreads = m_maxThreads;
+    numbers.peakInFlight = m_peakInFlight;
+    numbers.requestsMade = m_requestsMade;
+    numbers.dailyRemaining = m_dailyRemaining;
+    return numbers;
+}
+
 void ScreenScraperThrottle::ReleaseOne()
 {
     {
@@ -119,6 +151,8 @@ std::expected<ScreenScraperThrottle::Permit, ScreenScraperFailure> ScreenScraper
             if (m_requestsPerMinute <= 0 || static_cast<int>(m_recent.size()) < m_requestsPerMinute)
             {
                 ++m_inFlight;
+                m_peakInFlight = std::max(m_peakInFlight, m_inFlight);
+                ++m_requestsMade;
                 m_recent.push_back(now);
                 if (m_dailyRemaining > 0)
                     --m_dailyRemaining;

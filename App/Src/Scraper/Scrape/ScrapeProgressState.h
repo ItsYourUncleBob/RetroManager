@@ -11,7 +11,8 @@ namespace RetroManager
 {
 
 // The sink of a scrape or a cache fill that the progress dialog reads: the workers store numbers under a short lock (nothing else), the
-// main thread takes a copy with Get whenever it wants to show them. Every method of the sink may be called from any worker thread.
+// main thread takes a copy with Get whenever it wants to show them (Get also reads the live ScreenScraper numbers from the throttle, which
+// takes its own short lock; the throttle never calls back here, so the two locks cannot deadlock). Every method of the sink may be called from any worker thread.
 class ScrapeProgressState : public ScreenScraperCacheFillSink
 {
 public:
@@ -30,6 +31,10 @@ public:
         // ScreenScraper's limits or the reason it was switched off; known once the run reported it.
         bool screenScraperKnown = false;
         ScrapeScreenScraperStatus screenScraper;
+        // How busy ScreenScraper is: read from the throttle when Get is called while the run is on, the last copy after it. Valid when
+        // `liveKnown`.
+        bool liveKnown = false;
+        ScreenScraperLiveSource::Numbers live;
         // The cache fill's own counts (valid when `isFill`).
         bool isFill = false;
         ScreenScraperCacheFillCounts fill;
@@ -47,12 +52,15 @@ public:
     void OnSlotFinished(const ScrapeSlotResult& result, const ScrapeCounts& counts) override;
     void OnBytes(std::uint64_t totalBytes) override;
     void OnScreenScraperStatus(const ScrapeScreenScraperStatus& status) override;
+    void OnScreenScraperLive(const ScreenScraperLiveSource* source) override;
     void OnNote(const std::string& text) override;
     void OnFillProgress(const ScreenScraperCacheFillCounts& counts) override;
 
 private:
     mutable std::mutex m_mutex;
     View m_view;
+    // Valid only between OnScreenScraperLive(source) and OnScreenScraperLive(nullptr); read and changed under m_mutex.
+    const ScreenScraperLiveSource* m_live = nullptr;
 };
 
 } // namespace RetroManager

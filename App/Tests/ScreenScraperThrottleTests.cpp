@@ -302,3 +302,90 @@ TEST_CASE("ScreenScraperThrottle never lets more than the limit through at once 
     CHECK(highest >= 1);
     CHECK(throttle.InFlight() == 0);
 }
+
+TEST_CASE("ScreenScraperThrottle counts the permits given and the most in use at once, and resets both")
+{
+    ScreenScraperFakeClock clock;
+    ScreenScraperThrottle throttle(clock);
+    throttle.Configure(Limits(3, 0, 100, 10));
+    CHECK(throttle.PeakInFlight() == 0);
+    CHECK(throttle.RequestsMade() == 0);
+
+    {
+        auto a = throttle.Acquire();
+        auto b = throttle.Acquire();
+        REQUIRE(a.has_value());
+        REQUIRE(b.has_value());
+        CHECK(throttle.InFlight() == 2);
+        CHECK(throttle.PeakInFlight() == 2);
+        a->Release();
+        CHECK(throttle.InFlight() == 1);
+        CHECK(throttle.PeakInFlight() == 2);
+        auto c = throttle.Acquire();
+        REQUIRE(c.has_value());
+        CHECK(throttle.PeakInFlight() == 2);
+        CHECK(throttle.RequestsMade() == 3);
+    }
+    CHECK(throttle.InFlight() == 0);
+    CHECK(throttle.PeakInFlight() == 2);
+    CHECK(throttle.RequestsMade() == 3);
+
+    // A refused request (the quota is used up) is not counted.
+    throttle.MarkDailyQuotaReached();
+    CHECK_FALSE(throttle.Acquire().has_value());
+    CHECK(throttle.RequestsMade() == 3);
+
+    // The counters start again; a permit still in use counts for the new peak.
+    throttle.Configure(Limits(3, 0, 100, 10));
+    auto held = throttle.Acquire();
+    REQUIRE(held.has_value());
+    throttle.ResetCounters();
+    CHECK(throttle.PeakInFlight() == 1);
+    CHECK(throttle.RequestsMade() == 0);
+}
+
+TEST_CASE("ScreenScraperThrottle::Live reports the limits and the counters together")
+{
+    ScreenScraperFakeClock clock;
+    ScreenScraperThrottle throttle(clock);
+    throttle.Configure(Limits(6, 0, 100, 40));
+    auto permit = throttle.Acquire();
+    REQUIRE(permit.has_value());
+    ScreenScraperLiveSource::Numbers live = throttle.Live();
+    CHECK(live.inFlight == 1);
+    CHECK(live.threadLimit == 6);
+    CHECK(live.accountThreads == 6);
+    CHECK(live.peakInFlight == 1);
+    CHECK(live.requestsMade == 1);
+    CHECK(live.dailyRemaining == 59);
+
+    throttle.SetUserThreadCap(2);
+    live = throttle.Live();
+    CHECK(live.threadLimit == 2);
+    CHECK(live.accountThreads == 6);
+
+    // No daily limit: -1.
+    throttle.Configure(Limits(6, 0, 0, 0));
+    CHECK(throttle.Live().dailyRemaining == -1);
+}
+
+TEST_CASE("ScreenScraperThrottle never has more permits in use than allowed, and the peak shows it")
+{
+    ScreenScraperFakeClock clock;
+    ScreenScraperThrottle throttle(clock);
+    throttle.Configure(Limits(2, 0, 0, 0));
+    Waiter first(throttle);
+    Waiter second(throttle);
+    REQUIRE(first.WaitDone(Patience));
+    REQUIRE(second.WaitDone(Patience));
+    Waiter third(throttle);
+    CHECK(third.StaysBlocked());
+    CHECK(throttle.InFlight() == 2);
+    CHECK(throttle.PeakInFlight() == 2);
+    first.Release();
+    REQUIRE(third.WaitDone(Patience));
+    CHECK(throttle.PeakInFlight() == 2);
+    CHECK(throttle.RequestsMade() == 3);
+    second.Release();
+    third.Release();
+}

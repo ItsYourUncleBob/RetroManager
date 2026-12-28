@@ -58,6 +58,43 @@ ScrapeScreenScraperStatus ScrapeRunState::ScreenScraperStatus() const
     return m_status;
 }
 
+void ScrapeRunState::SetWorkerThreads(int workers)
+{
+    ScrapeScreenScraperStatus status;
+    {
+        const std::scoped_lock lock(m_mutex);
+        m_status.workerThreads = workers;
+        status = m_status;
+    }
+    if (m_sink != nullptr)
+        m_sink->OnScreenScraperStatus(status);
+}
+
+void ScrapeRunState::StartLive(ScreenScraperThrottle& throttle)
+{
+    throttle.ResetCounters();
+    m_liveThrottle = &throttle;
+    if (m_sink != nullptr)
+        m_sink->OnScreenScraperLive(&throttle);
+}
+
+void ScrapeRunState::EndLive()
+{
+    if (m_liveThrottle == nullptr)
+        return;
+    const ScreenScraperLiveSource::Numbers numbers = m_liveThrottle->Live();
+    {
+        const std::scoped_lock lock(m_mutex);
+        m_status.threadLimit = numbers.threadLimit;
+        m_status.peakInFlight = numbers.peakInFlight;
+        m_status.requestsMade = numbers.requestsMade;
+        m_status.dailyRemaining = numbers.dailyRemaining;
+    }
+    m_liveThrottle = nullptr;
+    if (m_sink != nullptr)
+        m_sink->OnScreenScraperLive(nullptr);
+}
+
 void ScrapeRunState::SetTotals(std::size_t slots, std::size_t games)
 {
     {

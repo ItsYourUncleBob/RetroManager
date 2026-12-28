@@ -100,6 +100,23 @@ std::string TestScrapeHttp::WrongUserAgent(std::string_view expected) const
     return {};
 }
 
+void TestScrapeHttp::Hold(bool hold)
+{
+    {
+        const std::scoped_lock lock(m_holdMutex);
+        m_hold = hold;
+    }
+    m_holdChanged.notify_all();
+}
+
+bool TestScrapeHttp::WaitForInFlight(int count, int milliseconds) const
+{
+    const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(milliseconds);
+    while (m_inFlight.load() < count && std::chrono::steady_clock::now() < end)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    return m_inFlight.load() >= count;
+}
+
 void TestScrapeHttp::Clear()
 {
     const std::scoped_lock lock(m_mutex);
@@ -125,6 +142,11 @@ TestScrapeHttp::Result TestScrapeHttp::Send(const GDHttpRequest& request, const 
         std::atomic<int>& counter;
         ~Leave() { --counter; }
     } leave{m_inFlight};
+    {
+        std::unique_lock holdLock(m_holdMutex);
+        while (m_hold)
+            m_holdChanged.wait(holdLock);
+    }
     std::this_thread::sleep_for(std::chrono::milliseconds(3));
     {
         const std::scoped_lock lock(m_mutex);

@@ -6,7 +6,13 @@ namespace RetroManager
 ScrapeProgressState::View ScrapeProgressState::Get() const
 {
     std::lock_guard lock(m_mutex);
-    return m_view;
+    View view = m_view;
+    if (m_live != nullptr)
+    {
+        view.liveKnown = true;
+        view.live = m_live->Live();
+    }
+    return view;
 }
 
 void ScrapeProgressState::SetScreenScraper(const ScrapeScreenScraperStatus& status)
@@ -50,6 +56,23 @@ void ScrapeProgressState::OnScreenScraperStatus(const ScrapeScreenScraperStatus&
     std::lock_guard lock(m_mutex);
     m_view.screenScraperKnown = true;
     m_view.screenScraper = status;
+}
+
+void ScrapeProgressState::OnScreenScraperLive(const ScreenScraperLiveSource* source)
+{
+    std::lock_guard lock(m_mutex);
+    if (source != nullptr)
+    {
+        m_view.liveKnown = true;
+        m_view.live = source->Live();
+    }
+    else if (m_live != nullptr)
+    {
+        // The run is ending: keep the last numbers, with nothing in flight.
+        m_view.live = m_live->Live();
+        m_view.live.inFlight = 0;
+    }
+    m_live = source;
 }
 
 void ScrapeProgressState::OnNote(const std::string& text)

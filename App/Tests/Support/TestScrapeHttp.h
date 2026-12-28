@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <condition_variable>
 #include <cstddef>
 #include <expected>
 #include <mutex>
@@ -40,6 +41,13 @@ public:
     [[nodiscard]] std::size_t CountLimited() const;
     // The most requests that were in flight together (every answer takes a few milliseconds).
     [[nodiscard]] int MaxConcurrent() const;
+    // The requests being answered now.
+    [[nodiscard]] int InFlightNow() const { return m_inFlight.load(); }
+    // While held, a request waits (counted as in flight) before it is answered; Hold(false) lets all of them go. For tests that look at a
+    // run while its requests are under way. Always Hold(false) before the object goes away.
+    void Hold(bool hold);
+    // True when `count` requests are in flight, waiting up to `milliseconds` for it.
+    [[nodiscard]] bool WaitForInFlight(int count, int milliseconds) const;
     [[nodiscard]] std::uint64_t BiggestLimit() const;
     // The User-Agent of every request must be this (the test of the softname); empty when all were.
     [[nodiscard]] std::string WrongUserAgent(std::string_view expected) const;
@@ -61,6 +69,9 @@ private:
     std::vector<RouteEntry> m_routes;
     std::vector<std::string> m_urls;
     std::vector<std::string> m_agents;
+    std::mutex m_holdMutex;
+    std::condition_variable m_holdChanged;
+    bool m_hold = false;
     mutable std::atomic<int> m_inFlight{0};
     mutable std::atomic<int> m_maxInFlight{0};
     std::vector<std::uint64_t> m_limits;

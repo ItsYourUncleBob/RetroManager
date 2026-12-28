@@ -13,14 +13,6 @@ namespace RetroManager
 namespace
 {
 
-std::string ScreenScraperPart(const ScrapeScreenScraperStatus& status)
-{
-    ScrapeProgressState::View view;
-    view.screenScraperKnown = true;
-    view.screenScraper = status;
-    return ScrapeProgressText::ScreenScraper(view);
-}
-
 std::string AppliedLine(const ScrapeApplyReport& applied)
 {
     if (!applied.changed)
@@ -87,9 +79,7 @@ std::string ScrapeLogText::Headline(std::string_view command, const ScrapeRunRes
     const ScrapeCounts& c = run.counts;
     std::string text = std::format("{}: {} of {} image(s) done: {} downloaded ({}), {} from cache, {} not found, {} failed", command, c.slotsDone, c.slotsTotal,
                                    c.downloaded, BrowserFormat::Size(c.bytesDownloaded), c.fromCache + c.seeded, c.notFound, c.failed);
-    const std::string screenScraper = ScreenScraperPart(run.screenScraper);
-    if (!screenScraper.empty())
-        text += "; " + screenScraper;
+    text += "; " + ScrapeProgressText::ScreenScraperSummary(run.screenScraper);
     if (c.pixelcade != 0 || c.pixelcadeToReview != 0)
         text += std::format("; {} Pixelcade marquees matched, {} to review", c.pixelcade, c.pixelcadeToReview);
     if (c.cleared != 0)
@@ -182,7 +172,9 @@ std::string ScrapeLogText::FillStatusLine(std::string_view command, const Screen
     const ScreenScraperCacheFillCounts& c = fill.counts;
     std::string text = std::format("{}: {} game(s) asked about: {} found, {} not found, {} failed; {} already known", command, c.done, c.found, c.notFound, c.failed,
                                    c.alreadyKnown);
-    if (c.dailyRemaining >= 0)
+    if (fill.screenScraper.enabled || !fill.screenScraper.disabledReason.empty())
+        text += "; " + ScrapeProgressText::ScreenScraperSummary(fill.screenScraper);
+    else if (c.dailyRemaining >= 0)
         text += std::format("; {} requests left today", c.dailyRemaining);
     if (fill.stoppedEarly)
         text += "; stopped: " + fill.stopReason;

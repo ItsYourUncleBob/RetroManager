@@ -9,6 +9,7 @@
 
 #include "Scraper/ScreenScraper/ScreenScraperClock.h"
 #include "Scraper/ScreenScraper/ScreenScraperFailure.h"
+#include "Scraper/ScreenScraper/ScreenScraperLiveSource.h"
 #include "Scraper/ScreenScraper/ScreenScraperUserInfo.h"
 
 namespace RetroManager
@@ -20,7 +21,7 @@ namespace RetroManager
 // - fewer than requestsPerMinute permits were given in the last 60 seconds (when the account reports such a limit), and
 // - the day's budget is not used up (maxRequestsPerDay minus the requests already made today, counted here as permits are given).
 // Safe to use from any number of threads.
-class ScreenScraperThrottle
+class ScreenScraperThrottle : public ScreenScraperLiveSource
 {
 public:
     // The proof of a permit; giving it up (destruction) frees the place for another request.
@@ -68,6 +69,15 @@ public:
     // The number of simultaneous requests allowed now.
     [[nodiscard]] int EffectiveThreads() const;
 
+    // The most permits in use at once, and the permits given, since the last ResetCounters. The throttle may live across runs (it belongs
+    // to the services of a job), so each run resets them when it starts.
+    [[nodiscard]] int PeakInFlight() const;
+    [[nodiscard]] long long RequestsMade() const;
+    // The peak starts again from the permits in use now; the requests made start at 0.
+    void ResetCounters();
+    // All the numbers the progress display shows, read under one lock.
+    [[nodiscard]] Numbers Live() const override;
+
 private:
     void ReleaseOne();
     int EffectiveThreadsLocked() const;
@@ -81,6 +91,8 @@ private:
     // -1: no daily limit.
     std::int64_t m_dailyRemaining = -1;
     int m_inFlight = 0;
+    int m_peakInFlight = 0;
+    long long m_requestsMade = 0;
     // When each permit of the last minute was given.
     std::deque<std::int64_t> m_recent;
 };
