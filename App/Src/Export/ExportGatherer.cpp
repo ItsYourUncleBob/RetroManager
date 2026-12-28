@@ -7,6 +7,7 @@
 #include <optional>
 #include <set>
 
+#include "Export/ExportComposedMedia.h"
 #include "Export/ExportFileTimes.h"
 #include "Export/ExportPathRules.h"
 #include "Export/RomArtifacts.h"
@@ -280,6 +281,8 @@ private:
     // any more (the source's medium for the tag then stays).
     bool GatherPublished(const ExportGameSnapshot& game, const ExportPublishedMedia& media, ExportGameWanted& output)
     {
+        if (media.kind == ExportOriginKind::Composed)
+            return GatherComposed(game, media, output);
         const std::filesystem::path native = GenericData::Path::FromUtf8(media.file);
         std::error_code ec;
         const std::filesystem::file_status status = std::filesystem::status(native, ec);
@@ -303,6 +306,28 @@ private:
         file.origin.sourceName = media.kind == ExportOriginKind::CacheFile ? "scrape cache" : "local file";
         file.origin.size = size;
         file.origin.time = *time;
+        output.media.emplace_back(media.tag, "./" + relative);
+        AddWanted(std::move(file));
+        return true;
+    }
+
+    // The picture of a mix: nothing to look at (it is composed at the copy); its size is the estimate and its identity the tag of its plan.
+    bool GatherComposed(const ExportGameSnapshot& game, const ExportPublishedMedia& media, ExportGameWanted& output)
+    {
+        if (media.plan == nullptr)
+            return false;
+        const std::string relative = "media/" + media.tag + "/" + game.mediaName + ".png";
+        ExportWantedFile file;
+        file.path = ExportPathRules::Join("roms/" + m_system.folderName, relative);
+        file.role = ExportFileRole::Media;
+        file.system = m_system.folderName;
+        file.game = game.values.name;
+        file.origin.kind = ExportOriginKind::Composed;
+        file.origin.identity = media.identity;
+        file.origin.sourceName = "mix";
+        file.origin.size = ExportComposedMedia::EstimateBytes(*media.plan);
+        file.plan = media.plan;
+        file.sizeEstimated = true;
         output.media.emplace_back(media.tag, "./" + relative);
         AddWanted(std::move(file));
         return true;

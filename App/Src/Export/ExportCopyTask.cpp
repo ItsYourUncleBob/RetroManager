@@ -2,6 +2,7 @@
 
 #include <format>
 
+#include "Export/ExportComposedMedia.h"
 #include "Export/ExportFileCopier.h"
 #include "Export/ExportPathRules.h"
 #include "Path.h"
@@ -17,6 +18,11 @@ void ExportCopyTask::Run()
     if (m_state->cancelled.load() || IsCancelled())
     {
         m_outcome.status = ExportCopyStatus::Cancelled;
+        return;
+    }
+    if (item.origin.kind == ExportOriginKind::Composed)
+    {
+        RunComposed(plan, item);
         return;
     }
     std::string problem;
@@ -52,6 +58,21 @@ void ExportCopyTask::Run()
     request.replace = item.action == ExportAction::Replace;
     request.verify = m_state->verify;
     m_outcome = ExportFileCopier::Copy(request, &m_state->cancelled, &m_state->bytesDone);
+}
+
+// A mix picture: composed here, on the worker, from the plan of the item (nothing is read from a source). The progress counts the estimate
+// the plan holds for it once the picture is done or has failed, so the bytes done never pass the total whatever the real size is.
+void ExportCopyTask::RunComposed(const ExportRunPlan& plan, const ExportRunPlanItem& item)
+{
+    if (item.plan == nullptr)
+    {
+        m_outcome.status = ExportCopyStatus::Failed;
+        m_outcome.error = "the plan has no mix plan for this picture";
+        return;
+    }
+    m_outcome = ExportComposedMedia::Write(*item.plan, ExportPathRules::ToNative(plan.root, item.path), item.action == ExportAction::Replace, &m_state->cancelled);
+    if (m_outcome.status != ExportCopyStatus::Cancelled)
+        m_state->bytesDone += item.size;
 }
 
 } // namespace RetroManager

@@ -1,8 +1,10 @@
 #pragma once
 
+#include <memory>
 #include <string>
 
 #include "Export/ExportOrigin.h"
+#include "Imaging/MixPlan.h"
 
 namespace RetroManager
 {
@@ -15,11 +17,14 @@ struct ExportPublishedMedia
     std::string tag;
     // The slot's name, for messages.
     std::string slot;
-    // Absolute, UTF-8.
+    // Absolute, UTF-8. Empty for a Composed picture.
     std::string file;
-    // CacheFile or PlaceFile, and the identity (see ExportOrigin).
+    // CacheFile, PlaceFile or Composed, and the identity (see ExportOrigin).
     ExportOriginKind kind = ExportOriginKind::PlaceFile;
     std::string identity;
+    // Composed only: the plan of the picture (a copy made on the main thread: the active level only, no pointer into the model), composed by
+    // the export on a worker. The identity is the MixTag of the plan.
+    std::shared_ptr<const MixPlan> plan;
 };
 
 } // namespace RetroManager

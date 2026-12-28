@@ -11,7 +11,11 @@
 #include "Data/Scraper/ScraperGameMediaConfig.h"
 #include "Data/Scraper/ScraperGameMixConfig.h"
 #include "Export/ExportPathRules.h"
+#include "Data/Mix/MixImage.h"
+#include "Data/Scraper/ScraperGame.h"
 #include "Imaging/MediaName.h"
+#include "Imaging/MixPlanBuilder.h"
+#include "Imaging/MixTag.h"
 #include "Path.h"
 #include "Scraper/Media/ScrapedSlotResolver.h"
 
@@ -26,8 +30,8 @@ constexpr std::size_t MaxProblemsPerSystem = 10;
 class Filler
 {
 public:
-    Filler(const RetroSystem& system, ExportSystemSnapshot& snapshot, ScrapedSlotResolver& resolver, std::vector<ExportProblem>& problems)
-        : m_system(system), m_snapshot(snapshot), m_resolver(resolver), m_problems(problems)
+    Filler(const RetroSystem& system, ExportSystemSnapshot& snapshot, ScrapedSlotResolver& resolver, MixPlanBuilder& plans, std::vector<ExportProblem>& problems)
+        : m_system(system), m_snapshot(snapshot), m_resolver(resolver), m_plans(plans), m_problems(problems)
     {
     }
 
@@ -51,6 +55,8 @@ public:
                 ChooseSlots(resolved);
             for (const std::size_t index : m_slots)
                 Add(item, resolved.slots[index], resolved);
+            for (MixEntry& entry : m_mixes)
+                AddMix(item, *games[i], entry);
             if (item.published.empty())
                 continue;
             item.mediaName = MediaName::Of(item.values.romPath);
@@ -73,6 +79,11 @@ public:
             }
             m_owners.emplace(key, item.values.name);
         }
+        for (const MixEntry& entry : m_mixes)
+        {
+            if (entry.noLayout != 0)
+                AddProblem(ExportProblemKind::Note, std::format("{} game(s) have no complete layout for {}; nothing is published for them", entry.noLayout, entry.name));
+        }
         Flush(m_missing, "media file(s) that slots record are not on disk");
         Flush(m_unusable, "game(s) have no usable media name");
         Flush(m_duplicates, "game(s) share a media name with another game");
@@ -83,6 +94,15 @@ private:
     {
         ExportProblemKind kind = ExportProblemKind::Note;
         std::size_t count = 0;
+    };
+
+    // A mix configuration that publishes (its tag is the first claim); `noLayout` counts the games it has no complete layout for.
+    struct MixEntry
+    {
+        const ScraperGameMixConfig* config = nullptr;
+        const MixImage* mix = nullptr;
+        std::string name;
+        std::size_t noLayout = 0;
     };
 
     // The slots that publish, in order; a tag that a slot or a mix configuration already has is a problem and the later one is left out.
@@ -107,9 +127,49 @@ private:
         }
         for (const ScraperGameMixConfig* mix : m_resolver.MixConfigsOf(m_system))
         {
-            if (!mix->OutputTag().empty() && ExportNames::IsSafe(mix->OutputTag()))
-                Claim(tags, mix->OutputTag(), std::string(mix->Name()));
+            if (mix->OutputTag().empty())
+                continue; // feeds another mix: not published
+            if (!ExportNames::IsSafe(mix->OutputTag()))
+            {
+                AddProblem(ExportProblemKind::InvalidPath,
+                           std::format("the output tag '{}' of '{}' cannot be a folder name; the mix is not published", mix->OutputTag(), std::string(mix->Name())));
+                continue;
+            }
+            if (!Claim(tags, mix->OutputTag(), std::string(mix->Name())))
+                continue;
+            const MixImage* image = m_plans.MixOf(*mix);
+            if (image == nullptr)
+            {
+                AddProblem(ExportProblemKind::Note, std::format("the mix configuration '{}' has no Mix; nothing is published for it", std::string(mix->Name())));
+                continue;
+            }
+            m_mixes.push_back({mix, image, std::string(mix->Name()), 0});
         }
+    }
+
+    // The picture of a mix for a game, as the Media tab's mix cell has it: the plan of the scraped game, or of the game alone when it was never
+    // scraped. A game with no complete layout publishes nothing (and is counted).
+    void AddMix(ExportGameSnapshot& item, const RetroGame& game, MixEntry& entry)
+    {
+        const ScraperGame* scraped = m_plans.Resolver().ScrapedGameOf(game);
+        MixPlan plan = scraped != nullptr ? m_plans.Build(*entry.config, *scraped) : m_plans.Build(*entry.mix, &game);
+        if (!plan.HasActiveLevel())
+        {
+            ++entry.noLayout;
+            return;
+        }
+        ExportPublishedMedia media;
+        media.tag = entry.config->OutputTag();
+        media.slot = entry.name;
+        media.kind = ExportOriginKind::Composed;
+        media.identity = MixTag::Compute(plan);
+        // Only the active level is kept: a copy for a worker, small, and exactly what the compositor draws (the tag was made from the whole plan).
+        MixLevelPlan level = std::move(plan.levels[static_cast<std::size_t>(plan.activeLevel)]);
+        plan.levels.clear();
+        plan.levels.push_back(std::move(level));
+        plan.activeLevel = 0;
+        media.plan = std::make_shared<const MixPlan>(std::move(plan));
+        item.published.push_back(std::move(media));
     }
 
     bool Claim(std::map<std::string, std::string>& tags, const std::string& tag, const std::string& name)
@@ -175,8 +235,10 @@ private:
     const RetroSystem& m_system;
     ExportSystemSnapshot& m_snapshot;
     ScrapedSlotResolver& m_resolver;
+    MixPlanBuilder& m_plans;
     std::vector<ExportProblem>& m_problems;
     std::vector<std::size_t> m_slots;
+    std::vector<MixEntry> m_mixes;
     std::map<std::string, std::string> m_owners;
     Counter m_missing{ExportProblemKind::MissingInSource};
     Counter m_unusable{ExportProblemKind::InvalidPath};
@@ -185,9 +247,10 @@ private:
 
 } // namespace
 
-void ExportPublishList::Fill(const RetroSystem& system, ExportSystemSnapshot& snapshot, ScrapedSlotResolver& resolver, std::vector<ExportProblem>& problems)
+void ExportPublishList::Fill(const RetroSystem& system, ExportSystemSnapshot& snapshot, ScrapedSlotResolver& resolver, MixPlanBuilder& plans,
+                             std::vector<ExportProblem>& problems)
 {
-    Filler(system, snapshot, resolver, problems).Run();
+    Filler(system, snapshot, resolver, plans, problems).Run();
 }
 
 } // namespace RetroManager

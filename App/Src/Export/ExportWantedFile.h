@@ -1,10 +1,12 @@
 #pragma once
 
 #include <cstddef>
+#include <memory>
 #include <string>
 
 #include "Export/ExportFileRole.h"
 #include "Export/ExportOrigin.h"
+#include "Imaging/MixPlan.h"
 
 namespace RetroManager
 {
@@ -19,6 +21,9 @@ struct ExportWantedFile
     ExportFileRole role = ExportFileRole::Artifact;
     // The source file: its size and modification time are those the plan compares and the copy expects.
     ExportOrigin origin;
+    // Composed origin only: the plan the picture is composed from. `origin.size` is then an estimate (`sizeEstimated`).
+    std::shared_ptr<const MixPlan> plan;
+    bool sizeEstimated = false;
     // The index in ExportSnapshot::sources (the file is read from there at origin.sharePath).
     std::size_t sourceIndex = NoSource;
     // What the file belongs to, for the plan dialog and the manifest: the system's id (the roms folder name) and the game's name in the

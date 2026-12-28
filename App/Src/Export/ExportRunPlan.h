@@ -43,7 +43,11 @@ struct ExportRunPlan
     std::size_t removed = 0;
     std::size_t forgotten = 0;
     std::size_t conflicts = 0;
+    // Includes the estimate of every composed picture that is to be written (see composedToCopy).
     std::uint64_t bytesToCopy = 0;
+    // How many of the files to add or replace are mix pictures composed by the export, and the part of bytesToCopy that is an estimate for them.
+    std::size_t composedToCopy = 0;
+    std::uint64_t bytesEstimated = 0;
     std::uint64_t bytesToRemove = 0;
     double seconds = 0.0;
 

@@ -122,6 +122,13 @@ where it is shown: in the Mix tab (`RetroMixComposeRun`), in the Media tab's mix
 destination. So a picture always comes from the pictures scraped now. (Stage 8 wrote them to a `Generated` folder beside the project; D29 of the plan
 removed that.) Composing never changes the project: nothing is written to a property, no undo step, the document is not made dirty.
 
+## In the export
+
+The export publishes the picture of every `ScraperGameMixConfig` with an output tag for the games that have a complete layout, composing it straight to the destination; see "Media" in
+`Export.md`. The snapshot builds each game's plan with `MixPlanBuilder` (the same call as the Media tab's mix cell), keeps the active level and the `MixTag`; the worker composes and encodes it
+(`ExportComposedMedia`), so the file at the destination is the picture the Media tab shows. The tag is the identity recorded in the destination's manifest: the picture is written again when the tag
+changes (a layer property, a source picture's path, size or time) and not otherwise. The plan's size for it is an estimate (2 bytes per pixel of the canvas) until the picture is written.
+
 ## Threading
 
 The model and the files are read on the main thread (`MixPlanBuilder`). `MixCompositor`, `MixImageOps` and `MixTag` take plain data and may run on any

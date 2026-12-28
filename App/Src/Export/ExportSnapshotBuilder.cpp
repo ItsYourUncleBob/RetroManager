@@ -11,6 +11,7 @@
 #include "Data/Games/RetroSystems.h"
 #include "Export/ExportPublishList.h"
 #include "Export/RomArtifacts.h"
+#include "Imaging/MixPlanBuilder.h"
 #include "Import/ImportSnapshotBuilder.h"
 #include "Path.h"
 #include "Scraper/Media/MediaFileCheck.h"
@@ -110,6 +111,7 @@ std::expected<ExportSnapshot, Error> ExportSnapshotBuilder::Build(const GenericD
     // Slot files are looked at once each (a cached check); the resolver is the Media tab's, so what a slot shows is what it publishes.
     MediaFileCheck files(true);
     ScrapedSlotResolver resolver(document, &files);
+    MixPlanBuilder plans(document, &files);
     for (const auto& child : systems->Children())
     {
         const auto* system = dynamic_cast<const RetroSystem*>(child.get());
@@ -130,7 +132,7 @@ std::expected<ExportSnapshot, Error> ExportSnapshotBuilder::Build(const GenericD
         if (item.games.empty())
             continue;
         if (snapshot.destination.exportMedia)
-            ExportPublishList::Fill(*system, item, resolver, snapshot.problems);
+            ExportPublishList::Fill(*system, item, resolver, plans, snapshot.problems);
         snapshot.systems.push_back(std::move(item));
     }
     return snapshot;

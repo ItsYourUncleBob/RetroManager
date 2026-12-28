@@ -34,7 +34,7 @@ A file record is `{"path","size","time","role", optionally "system" and "game", 
 | `role` | `rom` (the file a game's `<path>` names, or every file below a folder game), `artifact` (discs, tracks, the rest of a ROM set), `media`, `text`, `bios`, `gamelist`, `backup` |
 | `source`, `sourceId`, `share`, `sourceSize`, `sourceTime` | the origin: the source's name and id in the project, the share path in it, the size and time the source file had when it was copied |
 | `system`, `game` | what the file belongs to: the system's id and the game's name in the project (optional; the game is absent for a system's own files such as text files, game lists and the BIOS of a console; a BIOS file of an arcade set names the set as its game). Only shown to the user (the plan dialog and the Output panel); nothing decides on them |
-| `originKind`, `originPath` | optional, for a file that is not in a source (a published picture): `cache` with the path below the scrape cache folder (`snes/Example Quest/BoxFront.png`, `/` separators, so the record survives a moved cache folder), or `file` with the absolute path of a file used where it is (a Pixelcade marquee, a local file, a static file). The source fields of such a record are empty strings (an older reader takes it as a source file) and `sourceSize` / `sourceTime` are the picture's size and time. A record without `originKind` is a source file. An unknown kind is an error. A later kind, one the export makes itself and identifies by a text rather than by size and time, is another kind name whose `originPath` is that text: no new field |
+| `originKind`, `originPath` | optional, for a file that is not in a source (a published picture): `cache` with the path below the scrape cache folder (`snes/Example Quest/BoxFront.png`, `/` separators, so the record survives a moved cache folder), or `file` with the absolute path of a file used where it is (a Pixelcade marquee, a local file, a static file), or `mix` with the tag (`MixTag`, a SHA-1 in hex) of the plan of a picture the export composed itself. The source fields of such a record are empty strings (an older reader takes it as a source file) and `sourceSize` / `sourceTime` are the picture's size and time (for `mix`: those of the file as written, not an estimate). A record without `originKind` is a source file. An unknown kind is an error |
 | `generated` | the file was made by the export (a game list or its backup) |
 | `pending` | the files of an export that was started and not finished (see "Interrupted exports") |
 
@@ -65,6 +65,8 @@ For a wanted file W (from a source) with the manifest record M and the destinati
 | M, D has M's size and time (as written), W has the size and time M recorded for the source | **keep** |
 | M, D as written, the source file changed (size or time) | **replace** |
 | M, D as written, the file comes from another origin (another pick of a slot, another file, a source file now a cache file or the other way round) | **replace**, whatever the sizes and times ("another file is published now"). Export New Data does not trust a record whose origin differs |
+| M, D as written, a composed picture (origin kind `mix`) with another tag than M's | **replace** ("the mix or its pictures changed"), in both modes. The same tag is **keep** whatever sizes and times the sources have now: the tag already holds the identity (path, size, time) of every picture the mix draws |
+| no M, D exists, a composed picture | **conflict**, as for any file: there is nothing to compare D with (no size or time of a source), so it is never "identical to the source". Exception: D was marked pending by an interrupted export: **replace** (it is composed again; the write is whole or not at all) |
 | M, D is not as written (the user or the device changed it) | **conflict** (never replaced). Exception: D is identical to W (size and time): **keep**, the record is refreshed |
 | M, not wanted any more, D as written | **remove** |
 | M, not wanted any more, D gone | **forget** (the record is dropped) |
@@ -72,7 +74,8 @@ For a wanted file W (from a source) with the manifest record M and the destinati
 
 No hash is used in the plan (the plan reads no file contents, so it is fast on a share); size and modification time are the whole test. `ExportOptions::verify`
 (default **off**) makes the copy read the written file back and compare CRC-32, MD5 and SHA-1 with those of the bytes read from the source; it costs
-a second read of every copied byte and three hashes (see "Measurements"). The size of what was read is always checked against the plan.
+a second read of every copied byte and three hashes (see "Measurements"). The size of what was read is always checked against the plan. The option does not apply to a composed picture: there is
+nothing it was copied from to compare the file with, so it is written without being read back.
 
 Nothing is removed (or forgotten) while a source could not be opened or read (`ExportWanted::sourceFailure`): a missing image would otherwise look like
 "every game is gone". The plan says so in a problem.
@@ -132,7 +135,7 @@ file, as `ScrapedSlotResolver` resolves it for the Media tab (the slot's own nod
 - **Where it is computed.** `ExportSnapshotBuilder` on the main thread, through `ExportPublishList::Fill` and a `ScrapedSlotResolver` with a cached `MediaFileCheck`: per game
   `ExportGameSnapshot::mediaName` and `published` (tag, slot name, absolute file, origin kind and identity: plain values). The worker (`ExportGatherer`) reads the size and time of each file, so a file
   that vanished since is reported (`MissingInSource`, ten per system) and not published.
-- **Origins.** A published file is `cache` (below the project's scrape cache folder) or `file` (anywhere else, used in place). The copy reads it through a folder source of its own folder, with the same
+- **Origins.** A published file is `cache` (below the project's scrape cache folder), `file` (anywhere else, used in place) or `mix` (composed by the export, below). The copy reads it through a folder source of its own folder, with the same
   atomic copier, verify option and time setting as any file; the manifest records the origin (see the manifest table). Only the individual files are looked at: the cache folder is never listed.
 - **Precedence.** A published file for a tag replaces the source's own medium for the same tag for that game (the source's file is then neither wanted nor written); a tag nothing publishes keeps the
   source's medium. A slot that stops publishing (its tag emptied, its file gone) is a removal through the manifest like any other; its tag is dropped from the game list by the rule for removed
@@ -141,7 +144,22 @@ file, as `ScrapedSlotResolver` resolves it for the Media tab (the slot's own nod
   tags of mix configurations, which will publish into the same tags) are `DuplicateDestination`, serious, and the first publishes; an output tag or media name that cannot be used is `InvalidPath`; two
   included games of a system with one media name are `DuplicateDestination` and the first one publishes; a slot whose node records a file that is not on disk is `MissingInSource` and counts as
   empty (ten lines per system, then a count).
-- Mix pictures are not published yet (stage 9 holds them until it is decided where they are made).
+- **Mixes** (D29). Every `ScraperGameMixConfig` of the system with a usable `OutputTag` (no tag: it only feeds another mix) and a complete layout for the game publishes a **composed** picture
+  `roms/<system>/media/<tag>/<media name>.png`, named in the game list like any published file. The snapshot (main thread, `ExportPublishList` with a `MixPlanBuilder` that shares the file check
+  of the resolver) builds the plan exactly as the Media tab's mix cell does (the plan of the scraped game, or of the game alone when it was never scraped), computes its `MixTag` (the origin
+  identity) and keeps a copy of the **active level only** in `ExportPublishedMedia::plan` (a `shared_ptr<const MixPlan>`; the compositor draws only that level, and the tag was made from the whole plan
+  first). A game that has no complete layout publishes nothing for that mix (the source's medium for the tag stays); they are counted, one `Note` per system and mix ("N game(s) have no complete
+  layout for <mix>; nothing is published for them"), not listed. A configuration without a Mix is one `Note`; an output tag that cannot be a folder name is `InvalidPath`. Of two configurations with
+  one tag the first publishes (media slots before mixes): the mix that loses publishes nothing.
+- **Composing** (`ExportComposedMedia`). Nothing is read from a source: the copy task composes the picture on the worker (`MixCompositor::Compose`), encodes a PNG (`GDPngEncoder`) and writes it as any
+  file is written: a part file beside the target, renamed at the end; an Add never replaces a file that appeared meanwhile (`Conflict`); a cancel leaves no part file. A picture that cannot be composed
+  or encoded (a source picture that cannot be decoded, a layer without a file) is an `ExportFailure` for that file and the run goes on with the others; the result is failed. The manifest records the
+  real size and time of the file as written and the tag. Two machines with different cache folders have different tags (the tag holds the source files' paths), so the first export from another
+  machine composes the pictures again once.
+- **Size.** The real size is known only when the picture is composed, so the wanted file and the plan item carry an **estimate**: canvas width x height x 2 bytes (about half of the uncompressed RGBA, which
+  is what a PNG of artwork comes to; it errs high so that the free-space check is careful), with `sizeEstimated` set (`ExportRunPlanItem::sizeEstimated`). `ExportRunPlan::bytesToCopy` includes it,
+  `composedToCopy` counts the pictures to compose and `bytesEstimated` is the part of `bytesToCopy` that is estimated (the UI says "about" when it is not 0). The progress counts the estimate of a
+  composed file when it is done or has failed, so the bytes done never pass the total whatever the real size; `ExportRunResult::bytesCopied` has the real size.
 
 **Differences from the old exporter**: it renamed every medium to `media/<tag>/<romBase>.<ext>` (`videos/` and `manuals/` for those two), which made two ROMs of one name in two
 subfolders overwrite each other; here a media name keeps the subfolders. Scraped media of slots with an output tag are published the same way; the media a source carries for a tag nothing
@@ -290,6 +308,9 @@ Release, this machine (local SSD, a folder source and destination; `RETRO_PERF=1
 | plan, nothing changed, Export New Data | 0.042 s |
 | export of 32 files, 256 MB, 4 workers, verify off | 0.18 s (about 1.4 GB/s, from the file cache) |
 | the same with verify on (re-read, CRC-32 + MD5 + SHA-1) | 1.17 s (about 220 MB/s) |
+
+The snapshot (main thread, `RETRO_PERF=1 RetroManagerTests -tc="snapshot time*"`) for 5,000 games: with 6 published slots each (30,000 files) 0.19 s in Release; with one marquee mix of three layers
+(5,000 composed pictures: a plan, a file identity per layer and a tag for each game) 0.69 s in Release (2.98 s in Debug), of which the plan building dominates (about 145 us a game); the rest of the snapshot is 0.02 s.
 
 The plan figures exclude the gather (reading the sources' listings) and the destination listing, which depend on the source and the share; they are measured by the trial run of step 5.
 Verification costs about six times the plain copy, which is why it is off by default.

@@ -23,7 +23,17 @@ constexpr std::string_view FormatName = "RetroManager.ExportManifest";
 // How the manifest names an origin kind that is not a source file. A new kind is a new name; a reader that does not know one fails on the record.
 std::string_view KindName(ExportOriginKind kind)
 {
-    return kind == ExportOriginKind::CacheFile ? "cache" : "file";
+    switch (kind)
+    {
+    case ExportOriginKind::CacheFile:
+        return "cache";
+    case ExportOriginKind::Composed:
+        return "mix";
+    case ExportOriginKind::PlaceFile:
+    case ExportOriginKind::Source:
+        break;
+    }
+    return "file";
 }
 
 JsonValue ToJson(const ExportManifestFile& file)
@@ -110,6 +120,8 @@ std::expected<ExportManifestFile, std::string> FromJson(const JsonValue& value)
             file.origin.kind = ExportOriginKind::CacheFile;
         else if (kind == "file")
             file.origin.kind = ExportOriginKind::PlaceFile;
+        else if (kind == "mix")
+            file.origin.kind = ExportOriginKind::Composed;
         else if (!kind.empty())
             return std::unexpected(std::format("the record of '{}' has an unknown origin kind '{}'", file.path, kind));
         file.origin.identity = StringOr(value, "originPath");

@@ -156,6 +156,12 @@ void ExportExecutor::RecordCopied(std::size_t itemIndex, const ExportCopyOutcome
     recorded.game = item.game;
     recorded.size = outcome.size;
     recorded.time = outcome.time;
+    if (item.origin.kind == ExportOriginKind::Composed)
+    {
+        // The plan only had an estimate: the record has what was written.
+        recorded.origin.size = outcome.size;
+        recorded.origin.time = outcome.time;
+    }
     m_manifest.Set(std::move(recorded));
     if (item.action == ExportAction::Add)
         ++m_result.added;

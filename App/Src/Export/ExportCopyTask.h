@@ -21,6 +21,8 @@ public:
     [[nodiscard]] const ExportCopyOutcome& Outcome() const { return m_outcome; }
 
 private:
+    void RunComposed(const ExportRunPlan& plan, const ExportRunPlanItem& item);
+
     std::size_t m_itemIndex;
     std::shared_ptr<ExportExecutorState> m_state;
     ExportCopyOutcome m_outcome;

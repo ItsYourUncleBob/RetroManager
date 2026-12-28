@@ -8,14 +8,16 @@ namespace RetroManager
 
 // What kind of place a file comes from. Source: a file of a source of the project (sourceId and sharePath say which). The two local kinds are
 // files that are not in a source: CacheFile in the scrape cache folder, PlaceFile used where it is (a Pixelcade marquee, a local file, a
-// static file). `identity` says which file: for a kind other than Source it is what makes two origins the same or different. A later kind
-// that is made by the export itself and identified by a text (a tag) rather than by size and time uses `identity` for that text: the
-// manifest stores the kind by name and the identity as a string, so it needs no new field.
+// static file). `identity` says which file: for a kind other than Source it is what makes two origins the same or different. Composed is a
+// file the export makes itself, the picture of a mix: there is nothing to read, and it is identified by a text, the MixTag of its plan, which
+// is kept in `identity` (so size and time play no part in "unchanged" for it). The manifest stores the kind by name and the identity as a
+// string, so no field was added for it.
 enum class ExportOriginKind
 {
     Source,
     CacheFile,
     PlaceFile,
+    Composed,
 };
 
 // Where a file of the destination came from: a file of a source (identified by the source's id and name in the project and the share
@@ -25,15 +27,16 @@ struct ExportOrigin
     bool generated = false;
     ExportOriginKind kind = ExportOriginKind::Source;
     // CacheFile: the path below the scrape cache folder ("snes/Example Quest/BoxFront.png", '/' separators); PlaceFile: the absolute path
-    // ('/' separators). Empty for a Source.
+    // ('/' separators); Composed: the MixTag of the plan (hex text). Empty for a Source.
     std::string identity;
     // Where to read a local file (absolute, UTF-8). Of the plan only: the manifest does not record it (the cache folder can move).
     std::string localFile;
     std::string sourceName;
     std::string sourceId;
     std::string sharePath;
+    // For Composed, in a wanted file or a plan: an estimate (see ExportComposedMedia); in a manifest record: the real size of the written file.
     std::uint64_t size = 0;
-    // Seconds since 1970.
+    // Seconds since 1970. Composed: 0 until written; in a manifest record the time of the written file.
     std::int64_t time = 0;
 };
 

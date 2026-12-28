@@ -33,7 +33,8 @@ std::string Describe(const ExportOrigin& origin)
 }
 
 // The same place as the record says. A source file counts by its size and time only (the same file of another source is the same bytes); a
-// local file is the same only when it is the same file: another pick of a slot with the same size and time is another file.
+// local file is the same only when it is the same file: another pick of a slot with the same size and time is another file; a composed
+// picture is the same when its tag is.
 bool SameIdentity(const ExportOrigin& recorded, const ExportOrigin& wanted)
 {
     if (recorded.kind != wanted.kind)
@@ -169,7 +170,12 @@ private:
 
     static bool SourceUnchanged(const ExportManifestFile& recorded, const ExportWantedFile& wanted)
     {
-        return !recorded.origin.generated && SameIdentity(recorded.origin, wanted.origin) && recorded.origin.size == wanted.origin.size && ExportFileTimes::Match(recorded.origin.time, wanted.origin.time);
+        if (recorded.origin.generated || !SameIdentity(recorded.origin, wanted.origin))
+        return false;
+    // A composed picture has no size or time to compare (the wanted size is an estimate): the same tag is the same picture.
+    if (wanted.origin.kind == ExportOriginKind::Composed)
+        return true;
+    return recorded.origin.size == wanted.origin.size && ExportFileTimes::Match(recorded.origin.time, wanted.origin.time);
     }
 
     ExportRunPlanItem MakeItem(const ExportWantedFile& wanted, ExportAction action, std::string reason)
@@ -179,6 +185,9 @@ private:
         item.action = action;
         item.role = wanted.role;
         item.size = wanted.origin.size;
+        item.sizeEstimated = wanted.sizeEstimated;
+        if (action == ExportAction::Add || action == ExportAction::Replace)
+            item.plan = wanted.plan;
         item.reason = std::move(reason);
         item.origin = wanted.origin;
         item.sourceIndex = wanted.sourceIndex;
@@ -204,12 +213,19 @@ private:
                 Emit(MakeItem(*wanted, ExportAction::Conflict, "a folder is in the way"));
                 continue;
             }
-            const bool sameAsSource = found.exists && found.size == wanted->origin.size && ExportFileTimes::Match(found.time, wanted->origin.time);
+            // A composed picture has nothing to compare a file with (its size is an estimate): it is never "identical to the source".
+            const bool sameAsSource = found.exists && wanted->origin.kind != ExportOriginKind::Composed && found.size == wanted->origin.size &&
+                                      ExportFileTimes::Match(found.time, wanted->origin.time);
             if (recorded == nullptr)
             {
                 if (!found.exists)
                 {
                     Emit(MakeItem(*wanted, ExportAction::Add, "new"));
+                }
+                else if (wanted->origin.kind == ExportOriginKind::Composed && m_manifest.IsPending(path))
+                {
+                    // An interrupted export was writing it (the file is written whole or not at all): it is composed again.
+                    Emit(MakeItem(*wanted, ExportAction::Replace, "an export that was interrupted may have written it; composed again"));
                 }
                 else if (sameAsSource && m_manifest.IsPending(path))
                 {
@@ -232,7 +248,12 @@ private:
                 if (SourceUnchanged(*recorded, *wanted))
                     Emit(MakeItem(*wanted, ExportAction::Keep, "unchanged"));
                 else
-                    Emit(MakeItem(*wanted, ExportAction::Replace, SameIdentity(recorded->origin, wanted->origin) ? "the source file changed" : "another file is published now"));
+                {
+                    const bool composed = wanted->origin.kind == ExportOriginKind::Composed && recorded->origin.kind == ExportOriginKind::Composed;
+                    Emit(MakeItem(*wanted, ExportAction::Replace,
+                                  composed ? "the mix or its pictures changed"
+                                           : SameIdentity(recorded->origin, wanted->origin) ? "the source file changed" : "another file is published now"));
+                }
             }
             else if (sameAsSource)
             {
@@ -484,17 +505,27 @@ private:
         return ExportPathRules::CleanRelative(text, true).value_or(std::string());
     }
 
+    void CountCopy(const ExportRunPlanItem& item)
+    {
+        m_plan.bytesToCopy += item.size;
+        if (item.sizeEstimated)
+        {
+            ++m_plan.composedToCopy;
+            m_plan.bytesEstimated += item.size;
+        }
+    }
+
     void Count(const ExportRunPlanItem& item)
     {
         switch (item.action)
         {
         case ExportAction::Add:
             ++m_plan.added;
-            m_plan.bytesToCopy += item.size;
+            CountCopy(item);
             break;
         case ExportAction::Replace:
             ++m_plan.replaced;
-            m_plan.bytesToCopy += item.size;
+            CountCopy(item);
             break;
         case ExportAction::Keep:
             ++m_plan.kept;
