@@ -208,6 +208,7 @@ ScrapeEngineOptions TestScrapeFixture::Options(int workers)
 {
     ScrapeEngineOptions options;
     options.workerThreads = workers;
+    options.exactWorkerThreads = true;
     options.gameInfoBackoffMs = 0;
     options.downloadBackoffMs = 0;
     options.saveEveryChanges = 1000000;

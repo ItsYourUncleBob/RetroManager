@@ -16,14 +16,27 @@ as a summary in the report, the Output panel and the cache fill's status line. T
 4. Tests: `ScreenScraperThreadUseTests.cpp`, new cases in `ScreenScraperThrottleTests.cpp`; `TestScrapeHttp::Hold` blocks requests.
 5. `Docs/Design/Scraping.md`: "How many requests run at once", "What the progress line and the report show".
 
+## Part 2: as many workers as the account allows, work per game
+
+The user approved changing how a scrape runs in parallel.
+
+1. `ScrapeEngine::WorkerCount`: at least `workerThreads` (4); with ScreenScraper in use the throttle's limit + `workerAllowance` (2), at most
+   `maxWorkerThreads` (16), never more than the work units; `exactWorkerThreads` forces the configured number (the test fixture sets it).
+2. The unit of work is a game with all its slots (one worker, in order) and a system's own slots (one unit per system). The slot totals,
+   progress and slot rules are unchanged. `SnapshotOrder` sorts the results, learned ids and Pixelcade review list back into snapshot order.
+3. Tests: `ScreenScraperThreadUseTests.cpp` (worker count rule, peak reaches the account's limit and not above, user cap 2, account of 1, two
+   games with three slots on two workers, order across 20 runs, cancel, no ScreenScraper). Repeated runs of the scrape suites for races.
+4. Design document: "How many requests run at once".
+
 ## Status
 
 - [x] Throttle counters and tests
 - [x] Live source, progress state, texts
 - [x] Report, Output panel and fill status line
 - [x] Tests, design document
+- [x] Part 2: worker count rule, work per game, ordering, tests, design document
 
 ## Notes / Open questions
 
-- Raising the scrape's concurrency (workers up to the account's limit, work handed out per game) is a separate decision awaiting the user.
+- Raising the scrape's concurrency (part 2 below) was a separate decision; the user approved it ("Yes, apply both of those thread changes.").
 - No thousands separator helper exists in the project, so numbers are plain.

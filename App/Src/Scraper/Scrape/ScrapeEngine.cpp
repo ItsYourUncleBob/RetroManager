@@ -1,6 +1,8 @@
 #include "Scraper/Scrape/ScrapeEngine.h"
 
+#include <algorithm>
 #include <chrono>
+#include <map>
 #include <thread>
 
 #include "Scraper/Cache/ScrapeCacheLock.h"
@@ -20,15 +22,15 @@ using GenericData::Error;
 namespace
 {
 
-// One slot of the snapshot to run.
+// One unit of work: all the slots of one game (done by one worker, in order, so that they share the game's one ScreenScraper answer without
+// waiting for another worker), or all the own slots of one system (`game` is null).
 struct WorkItem
 {
     const ScrapeSystemWork* system = nullptr;
     const ScrapeGameWork* game = nullptr;
-    const ScrapeSlot* slot = nullptr;
+    const std::vector<ScrapeSlot>* slots = nullptr;
 };
 
-// What every worker thread runs: takes the next slot until there are none left.
 // What a worker does with a slot.
 enum class Work
 {
@@ -45,24 +47,80 @@ void WorkLoop(const std::vector<WorkItem>& items, std::atomic<std::size_t>& next
         if (index >= items.size())
             return;
         const WorkItem& item = items[index];
-        if (item.game != nullptr)
+        for (const ScrapeSlot& slot : *item.slots)
         {
-            if (work == Work::Reevaluate)
-                processor.RunReevaluateSlot(*item.system, *item.game, *item.slot);
+            // A cancelled run still goes through the slots: the processor ends each at once and reports it as skipped.
+            if (item.game != nullptr)
+            {
+                if (work == Work::Reevaluate)
+                    processor.RunReevaluateSlot(*item.system, *item.game, slot);
+                else if (work == Work::Alternatives)
+                    processor.FetchGameAlternatives(*item.system, *item.game, slot);
+                else
+                    processor.RunGameSlot(*item.system, *item.game, slot);
+            }
             else if (work == Work::Alternatives)
-                processor.FetchGameAlternatives(*item.system, *item.game, *item.slot);
+                processor.FetchSystemAlternatives(*item.system, slot);
             else
-                processor.RunGameSlot(*item.system, *item.game, *item.slot);
+                processor.RunSystemSlot(*item.system, slot);
+            cache.SaveIfDue();
         }
-        else if (work == Work::Alternatives)
-            processor.FetchSystemAlternatives(*item.system, *item.slot);
-        else
-            processor.RunSystemSlot(*item.system, *item.slot);
-        cache.SaveIfDue();
     }
 }
 
+// Where each slot and game stands in the snapshot, so that the results come back in the order of the snapshot whatever the thread timing.
+class SnapshotOrder
+{
+public:
+    void AddGameSlot(const ScrapeGameWork& game, const ScrapeSlot& slot)
+    {
+        m_slots.emplace(GameKey(game.gameId, slot.slotId), m_slots.size());
+        m_games.emplace(game.gameId.ToString(), m_games.size());
+    }
+    void AddSystemSlot(const ScrapeSystemWork& system, const ScrapeSlot& slot) { m_slots.emplace(SystemKey(system.systemId, slot.slotId), m_slots.size()); }
+
+    void Sort(ScrapeRunResult& run) const
+    {
+        std::stable_sort(run.slots.begin(), run.slots.end(), [this](const ScrapeSlotResult& a, const ScrapeSlotResult& b) { return RankOf(a) < RankOf(b); });
+        std::stable_sort(run.pixelcadeReview.begin(), run.pixelcadeReview.end(), [this](const PixelcadeReviewEntry& a, const PixelcadeReviewEntry& b) {
+            return Rank(GameKey(a.gameId, a.slotId)) < Rank(GameKey(b.gameId, b.slotId));
+        });
+        std::stable_sort(run.learnedIds.begin(), run.learnedIds.end(), [this](const ScrapeLearnedGameId& a, const ScrapeLearnedGameId& b) {
+            return GameRank(a.gameId) < GameRank(b.gameId);
+        });
+    }
+
+private:
+    static std::string GameKey(const GenericData::UniqueId& game, const GenericData::UniqueId& slot) { return game.ToString() + "\n" + slot.ToString(); }
+    static std::string SystemKey(const std::string& system, const GenericData::UniqueId& slot) { return "S:" + system + "\n" + slot.ToString(); }
+    std::size_t Rank(const std::string& key) const
+    {
+        const auto found = m_slots.find(key);
+        return found == m_slots.end() ? m_slots.size() : found->second;
+    }
+    std::size_t RankOf(const ScrapeSlotResult& result) const
+    {
+        return Rank(result.isSystemSlot ? SystemKey(result.systemId, result.slotId) : GameKey(result.gameId, result.slotId));
+    }
+    std::size_t GameRank(const GenericData::UniqueId& game) const
+    {
+        const auto found = m_games.find(game.ToString());
+        return found == m_games.end() ? m_games.size() : found->second;
+    }
+
+    std::map<std::string, std::size_t> m_slots;
+    std::map<std::string, std::size_t> m_games;
+};
+
 } // namespace
+
+int ScrapeEngine::WorkerCount(const ScrapeEngineOptions& options, const ScreenScraperThrottle* throttle, std::size_t units)
+{
+    int count = options.workerThreads;
+    if (throttle != nullptr && !options.exactWorkerThreads)
+        count = std::max(count, std::min(options.maxWorkerThreads, throttle->EffectiveThreads() + options.workerAllowance));
+    return std::max(1, std::min<int>(count, static_cast<int>(std::min<std::size_t>(units, 1000000))));
+}
 
 ScrapeEngine::ScrapeEngine(ScrapeEngineInputs inputs, ScrapeEngineOptions options) : m_inputs(std::move(inputs)), m_options(options) {}
 
@@ -159,21 +217,33 @@ std::expected<ScrapeRunResult, Error> ScrapeEngine::Execute(Kind kind, const Scr
     for (const std::string& note : snapshot.notes)
         state.Note(note);
 
-    // The slots, a game's together (its slots then share one ScreenScraper answer).
+    // The units of work: a system's own slots together, then each game with all its slots (the game's one ScreenScraper answer is then asked
+    // and used by one worker; other workers go on with other games).
     std::vector<WorkItem> items;
+    SnapshotOrder order;
+    std::size_t slotCount = 0;
     for (const ScrapeSystemWork& system : snapshot.systems)
     {
+        if (!system.systemSlots.empty())
+            items.push_back({&system, nullptr, &system.systemSlots});
         for (const ScrapeSlot& slot : system.systemSlots)
-            items.push_back({&system, nullptr, &slot});
+            order.AddSystemSlot(system, slot);
+        slotCount += system.systemSlots.size();
         for (const ScrapeGameWork& game : system.games)
+        {
+            if (game.slots.empty())
+                continue;
+            items.push_back({&system, &game, &game.slots});
             for (const ScrapeSlot& slot : game.slots)
-                items.push_back({&system, &game, &slot});
+                order.AddGameSlot(game, slot);
+            slotCount += game.slots.size();
+        }
     }
-    state.SetTotals(items.size(), snapshot.GameCount());
+    state.SetTotals(slotCount, snapshot.GameCount());
 
     const Work work = kind == Kind::Reevaluate ? Work::Reevaluate : (kind == Kind::Alternatives ? Work::Alternatives : Work::Scrape);
     std::atomic<std::size_t> next{0};
-    const int threadCount = std::max(1, std::min<int>(m_options.workerThreads, static_cast<int>(items.size())));
+    const int threadCount = WorkerCount(m_options, catalog != nullptr ? m_inputs.throttle : nullptr, items.size());
     state.SetWorkerThreads(threadCount);
     std::vector<std::thread> threads;
     for (int i = 1; i < threadCount; ++i)
@@ -184,6 +254,7 @@ std::expected<ScrapeRunResult, Error> ScrapeEngine::Execute(Kind kind, const Scr
 
     state.EndLive();
     ScrapeRunResult run = state.Finish(cancel.load(), std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
+    order.Sort(run);
     if (auto saved = cache.SaveAll(); !saved)
         run.notes.push_back("The scrape cache could not be saved completely: " + std::string(saved.error().Message()));
     run.counts.filesWritten = cache.FilesWritten();

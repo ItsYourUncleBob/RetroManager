@@ -48,6 +48,11 @@ class ScrapeEngine
 public:
     ScrapeEngine(ScrapeEngineInputs inputs, ScrapeEngineOptions options = {});
 
+    // The number of worker threads of a run over `units` work units: the options' `workerThreads` at least; with ScreenScraper in use (a throttle)
+    // and not `exactWorkerThreads`, the throttle's limit plus `workerAllowance` when that is more, at most `maxWorkerThreads`; never more than
+    // the units, at least 1.
+    [[nodiscard]] static int WorkerCount(const ScrapeEngineOptions& options, const ScreenScraperThrottle* throttle, std::size_t units);
+
     [[nodiscard]] std::expected<ScrapeRunResult, GenericData::Error> Run(const ScrapeSnapshot& snapshot, const std::atomic<bool>& cancel,
                                                                         ScrapeProgressSink* sink);
     // Re-evaluate Best Matches: `snapshot` is made with ScrapeSnapshotBuilder::Purpose::Reevaluate. Same rules as Run (lock, cancel, saving);

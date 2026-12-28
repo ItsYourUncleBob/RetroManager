@@ -8,8 +8,15 @@ namespace RetroManager
 // The numbers of a run that a test turns down (no sleeping) and a person may tune. The defaults are those of the old tool.
 struct ScrapeEngineOptions
 {
-    // Blocking worker threads that walk the slots.
+    // Blocking worker threads that walk the work units (a game with all its slots; the own slots of a system). This is the least number a run
+    // starts. When ScreenScraper is in use the run starts more: the throttle's limit plus `workerAllowance` (so that workers busy with LaunchBox,
+    // Pixelcade or cache copies leave no ScreenScraper permit idle), at most `maxWorkerThreads`, and never more than the work units. Without
+    // ScreenScraper it starts `workerThreads`.
     int workerThreads = 4;
+    int workerAllowance = 2;
+    int maxWorkerThreads = 16;
+    // True: start exactly `workerThreads` (at most the work units), whatever the account allows. For tests that need a fixed number.
+    bool exactWorkerThreads = false;
     // ScreenScraper's game query: attempts and the wait before attempt n+1 (base times n); never cached when all fail.
     int gameInfoAttempts = 3;
     int gameInfoBackoffMs = 2000;

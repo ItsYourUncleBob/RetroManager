@@ -89,13 +89,24 @@ Cancel is polled between steps and passed to the HTTP client; a cancelled run re
 
 ### How many requests run at once
 
-* A **scrape** starts `ScrapeEngineOptions::workerThreads` slot workers (default 4, never more than the number of slots). A worker takes
-  one slot at a time, so at most that many ScreenScraper requests are in flight, whatever the account allows.
-* A **cache fill** starts as many workers as the throttle allows (the account's `maxthreads`, or the lower cap the user set).
-* The request limiter (`ScreenScraperThrottle`) is the authority over ScreenScraper's limits: a request starts only while fewer than the
-  allowed number are in flight, within the requests per minute and the day's budget. A worker that is refused waits.
-* Several workers on slots of the same game wait for that game's single ScreenScraper answer (it is asked once per game).
-* LaunchBox downloads go one at a time.
+* **The unit of work is a game**: all its slots, done by one worker in order, so that they share the game's one ScreenScraper answer and no
+  other worker waits for it. A system's own slots (system images) are one unit per system. Work units are handed out in snapshot order.
+  Reevaluate and Alternatives runs use the same loop (the alternatives of one game are one unit).
+* **The number of workers** of a scrape is `ScrapeEngineOptions::workerThreads` (4) at least. When ScreenScraper is in use it is raised to the
+  throttle's limit (`EffectiveThreads()`: the account's `maxthreads`, or the user's lower cap) plus `workerAllowance` (2), so that workers busy
+  with LaunchBox, Pixelcade or cache copies leave no ScreenScraper permit idle; at most `maxWorkerThreads` (16), never more than the work
+  units. Without ScreenScraper it is `workerThreads`. `exactWorkerThreads` forces exactly `workerThreads` (the tests use it). The count is shown
+  in the progress line ("| 8 workers") and is `ScrapeScreenScraperStatus::workerThreads`.
+* The request limiter (`ScreenScraperThrottle`) stays the only authority over ScreenScraper's simultaneous, per-minute and per-day limits; a
+  worker that is refused a permit waits. With an account of 6 threads up to 6 requests are in flight and never more.
+* A **cache fill** starts as many workers as the throttle allows (one game each).
+* **What still serialises:** LaunchBox downloads go one at a time (`ScrapeDownloader`); every access to the cache stores and every periodic save
+  (every 200 changes or 60 seconds) takes the one mutex of `ScrapeCacheAccess`, so a save blocks the other workers while it runs; one
+  ScreenScraper answer per game (a second asker waits for the first); the system image memo of the slot processor holds its lock while a
+  system image is looked for (system images of different systems wait for each other).
+* **Results** come back in the order of the snapshot (systems' own slots, then the games and their slots), whatever the timing: the engine
+  sorts the slot results, the learned ids and the Pixelcade review list at the end, so the report and the single undo step are the same for
+  the same input. (Which of two games with the same image downloads it and which copies it from the cache still depends on the timing.)
 
 ### What the progress line and the report show
 
