@@ -80,3 +80,102 @@ All runs block (a pool task or test), take the cache lock, can be cancelled, rep
 
 The slot enumeration moved to `ScrapeSlotCatalog`; the node lookups to `ScrapedNodes`; `ScrapeRunTask` takes a `Kind`. Fixed: a picture
 that exists under two games was copied again at every run (the engine now prefers the game's own record, `FindOwnHit`).
+
+## User interface
+
+Stage 7, step 4. Code: `App/Src/Views/RetroMediaPanel` (and its model, painter and helpers), `RetroAlternativesDialog` (with its run, model and
+grid), `RetroViewSettings`; the logic that needs no window is in `App/Src/Scraper/Media/` (`MediaCell`, `MediaCellBuilder`, `MediaAvailability`).
+Tests: `App/Tests/MediaCellTests.cpp`, `App/Tests/Ui/RetroMediaPanelTests.cpp`, `RetroAlternativesDialogTests.cpp`, the fixture `UiMediaFixture.h`.
+Mix previews ("Generated" cells) are not part of this step (stage 8).
+
+### The Media panel
+
+A fixed tab named "Media" beside "Games" (icon `mix_image`, `RetroEditorExtensions::MediaPanel()`).
+
+- **What it shows.** A `RetroGame`, or a scraped node of it (`ScraperGame`, `ScraperGameMedia`): the game, one cell per slot from
+  `ScrapedSlotResolver::ResolveGame` (configured slots, mix sources, then orphaned nodes). A `RetroSystem`, or a node of its scraped system: the system's
+  own media slots the same way. Anything else selected: the panel keeps what it shows (as the Games panel does). Nothing selected: an explanation. No project,
+  no system table, or no slots for the game's system: an explanation too (the grid is hidden then).
+- **A cell** (`MediaCell`, made by `MediaCellBuilder`): the thumbnail, or "No Image" in its place; the label ("Box", "Box > Clear Logo" when a fallback
+  filled it); the source and region, or "Missing" in the warning colour; for a missing configured slot "Priority: High"; for a resolved one its pixel size;
+  a lock mark; a mark when the slot has alternatives. The cell holds ids, not pointers.
+- **Costly things are asked for painted cells only** and remembered until the next refresh: the pixel size (the file's header), and the alternatives mark
+  (`MediaAvailability` over `AlternativeCounts`: the media cache read once from disk, the ScreenScraper shards, the LaunchBox index when its data is in the
+  cache; no network, no lock, nothing written). Thumbnails come from a `GDEThumbnailCache` of the panel (up to 320 px), which decodes on the workers; the
+  grid repaints when one is ready.
+- **Staying current, without polling.** The panel listens to: the editor's selection; the command stack's `Changed` (a scrape applied, a selection, a
+  local image, lock, undo, redo, an edit of the scraper configuration: all of them go through the stack); the document manager (opened / closing: the
+  cells point into the project, so they are dropped when it closes); and `RetroScrapeCommands::CacheChanged` (a scrape, cache fill, LaunchBox download or
+  outside run ended: the cache counts are read again). Every one rebuilds the cells of the shown game (one `ResolveGame`); the selected cell stays selected.
+- **Selecting a cell** selects its node (the slot's own node, the system image that fills it, or the orphan) in the editor, so the property panel shows it;
+  the panel then ignores that selection change and stays on the game.
+- **The thumbnail size** is a slider in the header (96 to 320, step 16), kept in the user settings (section "RetroManager", key `mediaCellWidth`; the other
+  keys of the section are kept: `RetroViewSettings`).
+
+### Actions
+
+Context menu (right click, the Menu key) and Return or double click for the first entry:
+
+| Entry | Enabled when |
+|---|---|
+| View Alternatives... (Return, double click) | a project is open and no Alternatives dialog is open; not for a system image no slot owns |
+| Use Local Image... / Use Local Image and Make Preferred... | as above, and nothing runs (`RetroScrapeCommands::IsBusy`) |
+| Lock / Unlock | the cell has a game node of its own, in the other state, and nothing runs |
+| Scrape Game | a game is shown and the stage 6 command may run (`RetroScrapeCommands::ScrapeGameOf`, the command's own job) |
+
+"Add Local Media..." (step 5) goes after the two Use Local Image entries (a comment in `RetroMediaPanel::BuildMenuFor` marks the place; `TagAddLocalMedia` is
+reserved).
+
+- Use Local Image opens the platform's file dialog (images first, then all files) and goes on through `LocalMedia`; the code path under it is
+  `UseLocalImageFile(item, path, makePreferred)`, which tests call (and the dialog's answer is injected with `GDEFileDialog::DeliverForTest`).
+- **A drop on a cell** (`OnFilesDropped`, the library's OS file drop): the first dropped file with an image extension, else the first file (so that the error
+  says what is wrong), is that slot's local image, the same path as Use Local Image. A drop on anything but a cell does nothing (not handled). While files
+  are dragged over the panel the grid gets the focus ring (the library tells the widget, not the position, so there is no highlight of the single cell).
+- Lock and Unlock are `MediaSelection::SetLocked`. Every change is one undo step.
+- **Errors** (a file that is missing, not an image, inside the cache; a cache that is in use) are logged (`Log::Error`, so they are in the Output panel), shown in
+  the status bar, and in a message dialog.
+
+### The Alternatives dialog
+
+`RetroAlternativesDialog(editor, scrapeCommands, RetroAlternativesTarget)`: for a game slot (also one with no image), a system slot, or a node no slot owns.
+
+- At once: `AlternativesCollector` over a fresh read of `MediaCache.dat`, as a grid of cells: thumbnail, source and region, the type when the slot's chain has
+  several, the pixel size, "Current" and "Preferred" marks.
+- **The background fetch.** `Open()` starts it unless something else works on the scrape cache: `ScrapeServices::Create` (local only: stores, cache names,
+  LaunchBox index) and `AlternativesFetch::MakeSnapshot*` on the main thread, then a `ScrapeRunTask` of the alternatives kind on the application's workers
+  (`RetroAlternativesRun`); `ConnectScreenScraper` and every request are on the worker. The sink the engine reports to is posted to the main queue
+  (a mailbox that the run empties; an arrival after the dialog is gone is dropped), so the new records appear in the grid in the order they come. A node no
+  slot owns is not searched (it has no chain); the dialog says so.
+- **Status line:** "Searching... (n found so far) | ScreenScraper: ..." while it runs, then "n alternatives" (or "No alternatives found") and the notes of
+  the run (why a source was not used: ScreenScraper off, LaunchBox missing ...; the first two, all of them in the Output). "Stopping the search..." after a
+  close or a choice.
+- **Gating.** The progress dialog is not used (the dialog is the progress), so the fetch is not a `RetroJobController` job. Instead it takes a reservation on
+  the scrape side: `RetroScrapeCommands::BeginExternalRun()` puts the commands in a new stage, `External`, in which `IsBusy()` is true and every command (and
+  the account dialog) is disabled; it fails when a command or job is running, and then the dialog shows the cached pictures only and says "A job is running".
+  The reservation is given back (`EndExternalRun`, which emits `CacheChanged`) when the task has been delivered, not when the dialog closes, because the
+  cache lock is held until then. Chosen because it is the one place that already decides "may something start on the cache" for every command, with nothing
+  new for the job controller (whose jobs are the modal, project-changing ones); the other jobs (import, hash, export) cannot run at the same time as the
+  dialog because it is modal and the Media panel's actions check `IsBusy`.
+- **Choosing.** Select (double click, Return, button, menu) and Select and Make Preferred (Shift + double click, Shift + Return, button, menu) call
+  `MediaSelection::SelectForGameSlot` / `SelectForSystemSlot` / `SelectForGameNode`: one undo step, the pin saved in `MediaCache.dat` (not part of undo); the
+  dialog closes and the panel (listening to the stack) updates. A choice while the search runs stops the search first (the cache lock is held by it) and is
+  applied when it has stopped; a failure (cache in use ...) is logged, shown in a message dialog and the status line, and the dialog stays open.
+- **Closing** (button, Escape, title bar) cancels a running search and closes when the task has been delivered, so the cache is free when the dialog is
+  gone; the project is not changed. When the project closes under it, it closes too.
+- **`HasAlternatives` of the node is not written.** `AlternativesFetch::Summarize` says whether the slot has more than one picture now and that is what a caller
+  could set the flag from, but a fetch changes nothing in the project by design, and writing a flag would be an undo step nobody asked for (or would be a
+  change outside undo). The mark of a cell does not depend on the flag: `AlternativeCounts` counts the pictures in the cache, which a fetch has filled, so
+  the mark is right after it (a test checks it). The flag stays what a scrape sets.
+
+### Threading and what is tested
+
+Main thread: the model, the panel, the dialog, the cache reads for the marks and for the list (one `MediaCache.dat` read per refresh of the cache), the
+selection through `MediaSelection` (short; it takes the cache lock itself). Workers: the fetch, the thumbnails. Tests (headless, on SDL's dummy driver, a
+fake HTTP client, a fake login store, a temp cache): the panel follows game, system and other selections; cells for resolved, missing, fallback-filled
+(`Slot > Type`), mix-source and orphan nodes; updates after a scrape, undo and redo; the size setting (and that the other settings key stays); the context
+menu enabled states (also while a job runs); Use Local Image through a path and through the file dialog's answer, and its errors; a dropped file (and empty
+space, and a text file first); lock and unlock; Scrape Game with a node selected; the marks asked once for painted cells; painting. The dialog: cached
+pictures at once, the fetch's records arriving, the gating of the scrape commands, Select and Select and Make Preferred (one undo step, the pin in the
+reloaded `MediaCache.dat`, pin kept after undo), every gesture, closing during the fetch (project unchanged, cache given back), a choice during the fetch, the
+cached-only dialog while a job runs, a failed choice, an orphan and a system slot.
+Not seen on a real screen.

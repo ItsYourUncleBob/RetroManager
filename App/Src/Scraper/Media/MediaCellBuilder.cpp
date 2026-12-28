@@ -1,0 +1,76 @@
+#include "Scraper/Media/MediaCellBuilder.h"
+
+#include "Data/RetroEnums.h"
+#include "Data/Scraper/ScraperGameMedia.h"
+#include "Data/Scraper/ScraperSystemMedia.h"
+
+namespace RetroManager
+{
+
+std::string MediaCellBuilder::PriorityText(MediaPriority priority)
+{
+    switch (priority)
+    {
+    case MediaPriority::High:
+        return "Priority: High";
+    case MediaPriority::Medium:
+        return "Priority: Medium";
+    case MediaPriority::Low:
+        return "Priority: Low";
+    }
+    return {};
+}
+
+std::vector<MediaCell> MediaCellBuilder::Build(const ResolvedSlots& resolved)
+{
+    std::vector<MediaCell> cells;
+    cells.reserve(resolved.slots.size() + resolved.orphans.size());
+    for (std::size_t i = 0; i < resolved.slots.size(); ++i)
+    {
+        const ResolvedSlot& slot = resolved.slots[i];
+        MediaCell cell;
+        cell.kind = slot.isSystemSlot ? MediaCell::Kind::SystemSlot : MediaCell::Kind::GameSlot;
+        cell.index = i;
+        cell.slotId = slot.slotId;
+        if (slot.gameNode != nullptr)
+            cell.nodeId = slot.gameNode->Id();
+        else if (slot.systemNode != nullptr)
+            cell.nodeId = slot.systemNode->Id();
+        cell.label = slot.label;
+        cell.resolved = slot.resolved;
+        cell.file = slot.resolved ? slot.file : std::filesystem::path();
+        cell.isMix = slot.isMix;
+        cell.locked = slot.gameNode != nullptr && slot.locked;
+        cell.lockable = slot.gameNode != nullptr;
+        if (slot.resolved)
+            cell.sourceText = slot.sourceText;
+        else
+        {
+            cell.sourceText = "Missing";
+            if (!slot.isMix && !slot.isSystemSlot)
+                cell.priorityText = PriorityText(slot.priority);
+        }
+        cells.push_back(std::move(cell));
+    }
+    for (std::size_t i = 0; i < resolved.orphans.size(); ++i)
+    {
+        const ResolvedOrphan& orphan = resolved.orphans[i];
+        MediaCell cell;
+        cell.kind = MediaCell::Kind::Orphan;
+        cell.index = i;
+        if (orphan.gameNode != nullptr)
+            cell.nodeId = orphan.gameNode->Id();
+        else if (orphan.systemNode != nullptr)
+            cell.nodeId = orphan.systemNode->Id();
+        cell.label = orphan.typeText + " (no slot)";
+        cell.resolved = orphan.exists;
+        cell.file = orphan.exists ? orphan.file : std::filesystem::path();
+        cell.locked = orphan.gameNode != nullptr && orphan.locked;
+        cell.lockable = orphan.gameNode != nullptr;
+        cell.sourceText = orphan.exists ? orphan.sourceText : "Missing";
+        cells.push_back(std::move(cell));
+    }
+    return cells;
+}
+
+} // namespace RetroManager

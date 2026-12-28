@@ -448,6 +448,8 @@ text "History" role ui size 13.00 at 555.00 527.00 color #b6b6b6ff wrap 0.00 max
 icon "panel.close" 605.00 527.00 16.00 16.00 tint #b6b6b6ff
 icon "game" 641.00 527.00 16.00 16.00 tint #b6b6b6ff
 text "Games" role ui size 13.00 at 661.00 527.00 color #b6b6b6ff wrap 0.00 max 42.00 elide right align left
+icon "mix_image" 727.00 527.00 16.00 16.00 tint #b6b6b6ff
+text "Media" role ui size 13.00 at 747.00 527.00 color #b6b6b6ff wrap 0.00 max 37.00 elide right align left
 clip-
 clip-
 clip+ 326.00 549.00 949.00 218.00

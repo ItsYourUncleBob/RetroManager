@@ -73,7 +73,7 @@ Not in this stage: mix previews in the Media panel and the mix editor (stage 8);
       tests inject drops with `GDEApplication::InjectFileDrop`. Not yet tried with a real drag from Explorer)
 - [x] 2 Core: slot resolver, missing index, alternatives collector and counts, selection, local media (`Docs/Design/ScraperViews.md` "Core")
 - [x] 3 Core: fetch alternatives, re-evaluate, verify cache, cache refresh (engine runs, `AlternativesFetch`, `ReevaluateBestMatches`, `MediaCacheVerifier`; refresh tests added)
-- [ ] 4 UI: Media panel and Alternatives dialog
+- [x] 4 UI: Media panel and Alternatives dialog (2026-12-27; `Docs/Design/ScraperViews.md` "User interface". The fetch reserves the scrape cache through `RetroScrapeCommands::BeginExternalRun`; `HasAlternatives` is not written; never seen on a real screen)
 - [ ] 5 UI: Bulk Classify, Add Local Media
 - [ ] 6 UI: tree badges, maintenance commands
 - [ ] 7 Trial and documents

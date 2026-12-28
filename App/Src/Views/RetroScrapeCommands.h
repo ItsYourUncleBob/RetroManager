@@ -84,6 +84,9 @@ public:
     void ScrapeProject();
     void ScrapeSystem();
     void ScrapeGame();
+    // Scrape Game for one game that need not be the selected one (the Media panel's "Scrape Game": the panel can show a game whose scraped node is
+    // what is selected). The same rules and the same job as the command.
+    void ScrapeGameOf(const RetroGame& game);
     void ScrapeSystemImages();
     void FillScreenScraperCache();
     void DownloadLaunchBoxData();
@@ -93,13 +96,24 @@ public:
     [[nodiscard]] bool CanScrapeProject() const;
     [[nodiscard]] bool CanScrapeSystem() const;
     [[nodiscard]] bool CanScrapeGame() const;
+    // A project with a scrape cache folder is open and nothing runs.
+    [[nodiscard]] bool CanScrapeGameOf() const { return CanRun(); }
     [[nodiscard]] bool CanScrapeSystemImages() const;
     [[nodiscard]] bool CanFillScreenScraperCache() const;
     [[nodiscard]] bool CanDownloadLaunchBoxData() const;
     [[nodiscard]] bool CanShowAccountDialog() const;
 
-    // True from the start of a command until its flow has ended (a dialog is open or a job runs).
+    // True from the start of a command until its flow has ended (a dialog is open, a job runs, or an outside run holds the scrape cache).
     [[nodiscard]] bool IsBusy() const { return m_stage != Stage::Idle; }
+    // Something that is not a command but works on the scrape cache in the background (the Alternatives dialog's fetch) reserves the cache here
+    // first: true when it may go on, false when a command, a job or another reservation is there already. While reserved IsBusy is true and every
+    // command is disabled, so no scrape starts on top of it. EndExternalRun gives the reservation back (a call without a reservation does nothing).
+    [[nodiscard]] bool BeginExternalRun();
+    void EndExternalRun();
+    [[nodiscard]] bool HasExternalRun() const { return m_stage == Stage::External; }
+    // A run that may have added files or records to the scrape cache has ended (a scrape, a cache fill, the LaunchBox download, an outside run):
+    // what a view read from the cache is out of date. Emitted after the results were applied to the project.
+    GenericData::Signal<> CacheChanged;
     [[nodiscard]] RetroScreenScraperAccountDialog* AccountDialog() const { return m_account; }
     [[nodiscard]] GenericData::GDEMessageDialog* MessageDialog() const { return m_message; }
 
@@ -124,7 +138,8 @@ private:
         Idle,
         Message,
         Running,
-        Account
+        Account,
+        External
     };
     enum class Kind
     {

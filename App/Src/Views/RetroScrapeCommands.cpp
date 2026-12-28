@@ -236,6 +236,32 @@ void RetroScrapeCommands::ScrapeGame()
     BeginScrape(std::move(request), games.size() == 1 ? std::format("Scrape Game ({})", games.front()->Name()) : std::format("Scrape {} Games", games.size()));
 }
 
+void RetroScrapeCommands::ScrapeGameOf(const RetroGame& game)
+{
+    if (!CanScrapeGameOf())
+        return;
+    ScrapeScopeRequest request;
+    request.scope = ScrapeScope::Games;
+    request.gameIds.push_back(game.Id());
+    BeginScrape(std::move(request), std::format("Scrape Game ({})", game.Name()));
+}
+
+bool RetroScrapeCommands::BeginExternalRun()
+{
+    if (!CanRun())
+        return false;
+    m_stage = Stage::External;
+    return true;
+}
+
+void RetroScrapeCommands::EndExternalRun()
+{
+    if (m_stage != Stage::External)
+        return;
+    m_stage = Stage::Idle;
+    CacheChanged.Emit();
+}
+
 void RetroScrapeCommands::ScrapeSystemImages()
 {
     if (!CanScrapeSystemImages())
@@ -474,6 +500,7 @@ void RetroScrapeCommands::OnJobEnded(RetroRunnerJob& job, bool cancelled)
     {
         Log::Warning() << m_command << ": the project was closed before the run ended, so nothing was applied";
         m_document = nullptr;
+        CacheChanged.Emit();
         return;
     }
     switch (kind)
@@ -492,6 +519,7 @@ void RetroScrapeCommands::OnJobEnded(RetroRunnerJob& job, bool cancelled)
     }
     m_document = nullptr;
     ++m_runCount;
+    CacheChanged.Emit();
 }
 
 void RetroScrapeCommands::FinishScrape(RetroRunnerJob& job, bool cancelled)

@@ -26,6 +26,7 @@
 #include "Views/RetroBulkCommands.h"
 #include "Views/RetroExportCommands.h"
 #include "Views/RetroGamesTablePanel.h"
+#include "Views/RetroMediaPanel.h"
 #include "Views/RetroOptions.h"
 #include "Views/RetroScrapeCommands.h"
 #include "Views/RetroServiceCommands.h"
@@ -68,6 +69,13 @@ RetroEditorExtensions::RetroEditorExtensions(GDEEditorApplication& editor) : m_e
     // Not the front tab: the Output panel stays in front at start-up, as before the panel existed.
     editor.AddDynamicPanel(std::string(RetroGamesTablePanel::PanelId), std::string(RetroGamesTablePanel::PanelKind), "Games", std::move(gamesPanel), "game", false,
                            std::string(GDEEditorApplication::TablePanelId), GDEDockDropWhere::IntoTabs, 0.0f, false);
+    // The media of the selected game or system: a tab next to the Games tab, also fixed.
+    if (editor.Layout().FindPanel(RetroMediaPanel::PanelId) != nullptr)
+        editor.RemovePanel(RetroMediaPanel::PanelId);
+    auto mediaPanel = std::make_unique<RetroMediaPanel>(editor, *m_scrape);
+    m_mediaPanel = mediaPanel.get();
+    editor.AddDynamicPanel(std::string(RetroMediaPanel::PanelId), std::string(RetroMediaPanel::PanelKind), "Media", std::move(mediaPanel), "mix_image", false,
+                           std::string(RetroGamesTablePanel::PanelId), GDEDockDropWhere::IntoTabs, 0.0f, false);
     editor.AddMenu(std::string(MenuName), "&Collection", this, "Help");
     if (GDEProjectTree* tree = editor.ProjectTree())
     {

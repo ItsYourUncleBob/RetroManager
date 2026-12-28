@@ -20,6 +20,7 @@ class RetroAddSystemsDialog;
 class RetroImageBrowserHost;
 class RetroBulkCommands;
 class RetroGamesTablePanel;
+class RetroMediaPanel;
 class RetroExportCommands;
 class RetroScrapeCommands;
 class RetroServiceCommands;
@@ -66,6 +67,8 @@ public:
     RetroScrapeCommands& Scrape() { return *m_scrape; }
     // The "Games" panel: the games of the selected system as a table.
     RetroGamesTablePanel& GamesPanel() { return *m_gamesPanel; }
+    // The "Media" panel: the images of the selected game or system as cells.
+    RetroMediaPanel& MediaPanel() { return *m_mediaPanel; }
     RetroImageBrowserHost& Browser() { return *m_browser; }
 
     // Opens the Add Systems dialog (what the command does); nothing while it is open, no project is open or the table is empty.
@@ -97,6 +100,7 @@ private:
     std::unique_ptr<RetroExportCommands> m_export;
     std::unique_ptr<RetroScrapeCommands> m_scrape;
     RetroGamesTablePanel* m_gamesPanel = nullptr; // owned by the dock layout
+    RetroMediaPanel* m_mediaPanel = nullptr;      // owned by the dock layout
     std::unique_ptr<RetroImageBrowserHost> m_browser;
     static inline std::unique_ptr<RetroEditorExtensions> s_instance;
 };
