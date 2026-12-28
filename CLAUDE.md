@@ -44,6 +44,8 @@ write an absolute path to either repository in a tracked file.
 | `App/Src/Systems/` | System table and what works on it | git |
 | `App/Src/Views/` | User interface: property widgets, dialogs, editor extensions | git |
 | `App/Src/RetroManager/` | The program: `Main.cpp`, start-up | git |
+| `App/Src/Scraper/` | Scrape cache, ScreenScraper client, LaunchBox index, scrape engine; `Media/` holds what the media views work on | git |
+| `App/Src/CacheDump/` | `CacheDump`, the console program that summarises and verifies a scrape cache | git |
 | `App/Assets/` | Application assets: `Icons/`, `Data/Systems.json` | git |
 | `App/Tests/` | doctest tests, `Support/` helpers, `Ui/` tests, `Perf/` measurement program, `Data/` made-up test projects, `Expected/` recorded UI output | git |
 | `Tools/` | `Build.ps1`, `HeadlessCheck.ps1` | git |
@@ -74,7 +76,7 @@ Build\Win64-Debug\Bin\RetroManager.exe [project folder]
 - Targets: `RetroManagerCore` (static library, **no UI**: everything in `App/Src` except `Views/` and
   `RetroManager/`), `RetroManagerUi` (`App/Src/Views`), `RetroManager` (the program), `RetroManagerTests`,
   `RetroManagerUiTests` (a real editor on SDL's dummy video driver), `RetroManagerPerf` (measurement, not run by
-  ctest). Source lists are globs: a new file under these folders is picked up at the next build.
+  ctest), `CacheDump`. Source lists are globs: a new file under these folders is picked up at the next build.
 - Logic that does not need a window (importing, matching, exporting, scraping, anything over the data) goes in
   `RetroManagerCore` with doctest tests; `Views` holds only widgets, dialogs and the glue to the editor.
 - `App/Tests/Expected/` holds recorded UI text that is compared byte for byte. When a change alters it on
@@ -111,8 +113,12 @@ thread. In addition, for this repository:
   `ScraperConfig`, `ScrapedData`, `MixData`, `MixMediaSources`, `Destinations`) are `GD_CLASS_FIXED`; code may
   rely on finding them.
 - Test data is made up: fictional game names, placeholder paths such as `D:/Example/share`.
+- `*.local.h` files (the developer credentials) are never committed. Tests use fake services and never the real
+  Credential Manager entry.
 
-Design documents: `Docs/Design/ProjectData.md` (data model, file layout, load and save measurements).
+Design documents: `Docs/Design/ProjectData.md` (data model, file layout, load and save measurements),
+`Docs/Design/Scraping.md`, `Docs/Design/ScrapeCache.md`, `Docs/Design/ScreenScraper.md`,
+`Docs/Design/LaunchBox.md`, `Docs/Design/ScraperViews.md`.
 
 ## Version Control
 
