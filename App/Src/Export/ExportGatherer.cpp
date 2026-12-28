@@ -1,13 +1,17 @@
 #include "Export/ExportGatherer.h"
 
+#include <filesystem>
 #include <format>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 
+#include "Export/ExportFileTimes.h"
 #include "Export/ExportPathRules.h"
 #include "Export/RomArtifacts.h"
 #include "Import/ImportMediaKinds.h"
+#include "Path.h"
 #include "Sources/MemFileTree.h"
 #include "Sources/SharePath.h"
 #include "UniqueId.h"
@@ -48,6 +52,10 @@ public:
             GatherGame(m_system.games[i], m_output.games[i]);
         }
         GatherTextFiles();
+        if (m_vanished > MaxMediaProblemsPerSystem)
+        {
+            AddProblem(ExportProblemKind::MissingInSource, {}, std::format("{} more published media file(s) are gone", m_vanished - MaxMediaProblemsPerSystem));
+        }
         if (m_missingMedia > MaxMediaProblemsPerSystem)
         {
             AddProblem(ExportProblemKind::MissingInSource, {},
@@ -249,16 +257,55 @@ private:
             AddProblem(ExportProblemKind::MissingInSource, game.values.romPath, std::format("the ROM of '{}' is not in any source", game.values.name));
         }
 
+        // What the game publishes comes first and replaces the source's medium of the same tag.
+        std::set<std::string> published;
+        for (const ExportPublishedMedia& media : game.published)
+        {
+            if (GatherPublished(game, media, output))
+                published.insert(media.tag);
+        }
         for (std::size_t i = 0; i < ImportMediaKinds::Count; ++i)
         {
-            if (!game.values.media[i].empty())
+            if (!game.values.media[i].empty() && !published.contains(std::string(ImportMediaKinds::Tag(i))))
                 GatherMedia(game, std::string(ImportMediaKinds::Tag(i)), game.values.media[i], IndexOfSource(game.values.sourceForMedia[i]), output);
         }
         for (const auto& [tag, path] : game.values.customMedia)
         {
-            if (!path.empty())
+            if (!path.empty() && !published.contains(tag))
                 GatherMedia(game, tag, path, ExportWantedFile::NoSource, output);
         }
+    }
+
+    // A file the game publishes: it is looked at here, on the worker (its size and time are those the plan compares). False when it is not there
+    // any more (the source's medium for the tag then stays).
+    bool GatherPublished(const ExportGameSnapshot& game, const ExportPublishedMedia& media, ExportGameWanted& output)
+    {
+        const std::filesystem::path native = GenericData::Path::FromUtf8(media.file);
+        std::error_code ec;
+        const std::filesystem::file_status status = std::filesystem::status(native, ec);
+        const std::uint64_t size = ec || status.type() != std::filesystem::file_type::regular ? 0 : std::filesystem::file_size(native, ec);
+        const std::optional<std::int64_t> time = ExportFileTimes::Of(native);
+        if (ec || status.type() != std::filesystem::file_type::regular || !time)
+        {
+            if (++m_vanished <= MaxMediaProblemsPerSystem)
+                AddProblem(ExportProblemKind::MissingInSource, {}, std::format("the {} file of '{}' ({}) is gone; not published", media.tag, game.values.name, media.identity));
+            return false;
+        }
+        const std::string relative = "media/" + media.tag + "/" + game.mediaName + GenericData::Path::ToNativeUtf8(native.extension());
+        ExportWantedFile file;
+        file.path = ExportPathRules::Join("roms/" + m_system.folderName, relative);
+        file.role = ExportFileRole::Media;
+        file.system = m_system.folderName;
+        file.game = game.values.name;
+        file.origin.kind = media.kind;
+        file.origin.identity = media.identity;
+        file.origin.localFile = media.file;
+        file.origin.sourceName = media.kind == ExportOriginKind::CacheFile ? "scrape cache" : "local file";
+        file.origin.size = size;
+        file.origin.time = *time;
+        output.media.emplace_back(media.tag, "./" + relative);
+        AddWanted(std::move(file));
+        return true;
     }
 
     void GatherMedia(const ExportGameSnapshot& game, const std::string& tag, const std::string& path, std::size_t preferred, ExportGameWanted& output)
@@ -318,6 +365,7 @@ private:
     std::set<std::size_t> m_failedSources;
     std::set<std::size_t> m_reportedSources;
     std::size_t m_missingMedia = 0;
+    std::size_t m_vanished = 0;
 };
 
 } // namespace

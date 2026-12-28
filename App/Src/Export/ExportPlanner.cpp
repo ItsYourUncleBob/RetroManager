@@ -21,7 +21,24 @@ namespace
 
 bool SameOrigin(const ExportOrigin& a, const ExportOrigin& b)
 {
-    return a.sourceId == b.sourceId && a.sharePath == b.sharePath;
+    return a.kind == b.kind && a.sourceId == b.sourceId && a.sharePath == b.sharePath && a.identity == b.identity;
+}
+
+// Where a file comes from, as a few words for a message.
+std::string Describe(const ExportOrigin& origin)
+{
+    if (origin.kind == ExportOriginKind::Source)
+        return origin.sourceName + ":" + origin.sharePath;
+    return origin.sourceName + ":" + origin.identity;
+}
+
+// The same place as the record says. A source file counts by its size and time only (the same file of another source is the same bytes); a
+// local file is the same only when it is the same file: another pick of a slot with the same size and time is another file.
+bool SameIdentity(const ExportOrigin& recorded, const ExportOrigin& wanted)
+{
+    if (recorded.kind != wanted.kind)
+        return false;
+    return wanted.kind == ExportOriginKind::Source || recorded.identity == wanted.identity;
 }
 
 struct ByPath
@@ -134,8 +151,7 @@ private:
                 if (!SameOrigin(existing->second->origin, file->origin))
                 {
                     AddProblem(ExportProblemKind::DuplicateDestination, file->path,
-                               std::format("wanted from '{}' and from '{}'; the first one is used", existing->second->origin.sourceName + ":" + existing->second->origin.sharePath,
-                                           file->origin.sourceName + ":" + file->origin.sharePath));
+                               std::format("wanted from '{}' and from '{}'; the first one is used", Describe(existing->second->origin), Describe(file->origin)));
                 }
                 continue;
             }
@@ -153,7 +169,7 @@ private:
 
     static bool SourceUnchanged(const ExportManifestFile& recorded, const ExportWantedFile& wanted)
     {
-        return !recorded.origin.generated && recorded.origin.size == wanted.origin.size && ExportFileTimes::Match(recorded.origin.time, wanted.origin.time);
+        return !recorded.origin.generated && SameIdentity(recorded.origin, wanted.origin) && recorded.origin.size == wanted.origin.size && ExportFileTimes::Match(recorded.origin.time, wanted.origin.time);
     }
 
     ExportRunPlanItem MakeItem(const ExportWantedFile& wanted, ExportAction action, std::string reason)
@@ -216,7 +232,7 @@ private:
                 if (SourceUnchanged(*recorded, *wanted))
                     Emit(MakeItem(*wanted, ExportAction::Keep, "unchanged"));
                 else
-                    Emit(MakeItem(*wanted, ExportAction::Replace, "the source file changed"));
+                    Emit(MakeItem(*wanted, ExportAction::Replace, SameIdentity(recorded->origin, wanted->origin) ? "the source file changed" : "another file is published now"));
             }
             else if (sameAsSource)
             {

@@ -20,6 +20,12 @@ namespace
 
 constexpr std::string_view FormatName = "RetroManager.ExportManifest";
 
+// How the manifest names an origin kind that is not a source file. A new kind is a new name; a reader that does not know one fails on the record.
+std::string_view KindName(ExportOriginKind kind)
+{
+    return kind == ExportOriginKind::CacheFile ? "cache" : "file";
+}
+
 JsonValue ToJson(const ExportManifestFile& file)
 {
     std::vector<JsonValue::Member> members;
@@ -37,9 +43,15 @@ JsonValue ToJson(const ExportManifestFile& file)
     }
     else
     {
+        // A local file also writes the source fields (empty), so that an older reader still takes the record as a source file.
         members.emplace_back("source", JsonValue::String(file.origin.sourceName));
         members.emplace_back("sourceId", JsonValue::String(file.origin.sourceId));
         members.emplace_back("share", JsonValue::String(file.origin.sharePath));
+        if (file.origin.kind != ExportOriginKind::Source)
+        {
+            members.emplace_back("originKind", JsonValue::String(std::string(KindName(file.origin.kind))));
+            members.emplace_back("originPath", JsonValue::String(file.origin.identity));
+        }
         members.emplace_back("sourceSize", JsonValue::Number(static_cast<std::int64_t>(file.origin.size)));
         members.emplace_back("sourceTime", JsonValue::Number(file.origin.time));
     }
@@ -93,6 +105,16 @@ std::expected<ExportManifestFile, std::string> FromJson(const JsonValue& value)
     }
     else
     {
+        const std::string kind = StringOr(value, "originKind");
+        if (kind == "cache")
+            file.origin.kind = ExportOriginKind::CacheFile;
+        else if (kind == "file")
+            file.origin.kind = ExportOriginKind::PlaceFile;
+        else if (!kind.empty())
+            return std::unexpected(std::format("the record of '{}' has an unknown origin kind '{}'", file.path, kind));
+        file.origin.identity = StringOr(value, "originPath");
+        if (file.origin.kind != ExportOriginKind::Source && file.origin.identity.empty())
+            return std::unexpected(std::format("the record of '{}' has no origin path", file.path));
         file.origin.sourceName = StringOr(value, "source");
         file.origin.sourceId = StringOr(value, "sourceId");
         file.origin.sharePath = StringOr(value, "share");

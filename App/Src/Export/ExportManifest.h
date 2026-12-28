@@ -19,7 +19,9 @@ namespace RetroManager
 //
 // The file is JSON: {"$format":"RetroManager.ExportManifest","$formatVersion":1,"application":"RetroManager","files":[{...}],"pending":[...]}.
 // A file is {"path","size","time","role", optionally "system" and "game" (what it belongs to; absent in manifests written before they were
-// recorded, which load as they are), and either "generated":true or "source","sourceId","share","sourceSize","sourceTime"}.
+// recorded, which load as they are), and either "generated":true or "source","sourceId","share","sourceSize","sourceTime" (a file that is
+// not in a source, a published picture, also has "originKind" ("cache" or "file") and "originPath" (relative to the scrape cache folder, or
+// absolute for a file used where it is) and empty source fields; a record without them is a source file).
 // "pending" lists the files of an export that was started and not finished (see MarkPending).
 //
 // A manifest that does not exist is an empty one; one that exists and cannot be read, is of a newer version or holds a path that is not

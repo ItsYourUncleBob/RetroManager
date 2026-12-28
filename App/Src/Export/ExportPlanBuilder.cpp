@@ -32,6 +32,8 @@ std::expected<ExportRunPlan, Error> ExportPlanBuilder::Build(const ExportSnapsho
 
     const ImportSourceSet sources(snapshot.sources);
     ExportWanted wanted = ExportGatherer::Gather(snapshot, sources, cancel);
+    for (const ExportProblem& problem : snapshot.problems)
+        wanted.problems.push_back(problem);
     if (cancel != nullptr && cancel->load())
         return std::unexpected(Error("the export was cancelled while the sources were read"));
     if (snapshot.destination.exportBios && (snapshot.mode == ExportMode::Everything || snapshot.mode == ExportMode::ChangesOnly))

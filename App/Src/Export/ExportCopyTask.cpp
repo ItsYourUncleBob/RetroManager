@@ -4,6 +4,8 @@
 
 #include "Export/ExportFileCopier.h"
 #include "Export/ExportPathRules.h"
+#include "Path.h"
+#include "Sources/ShareFolder.h"
 
 namespace RetroManager
 {
@@ -18,7 +20,23 @@ void ExportCopyTask::Run()
         return;
     }
     std::string problem;
-    const std::shared_ptr<const FileSource> source = m_state->SourceForThisThread(item.sourceIndex, problem);
+    std::shared_ptr<const FileSource> source;
+    std::string sharePath = item.origin.sharePath;
+    if (item.origin.kind == ExportOriginKind::Source)
+    {
+        source = m_state->SourceForThisThread(item.sourceIndex, problem);
+    }
+    else
+    {
+        // A local file is read through a folder source made of its own folder.
+        const std::filesystem::path file = GenericData::Path::FromUtf8(item.origin.localFile);
+        std::expected<std::unique_ptr<ShareFolder>, GenericData::Error> folder = ShareFolder::Open(file.parent_path());
+        if (folder)
+            source = std::shared_ptr<const FileSource>(std::move(*folder));
+        else
+            problem = folder.error().ToString();
+        sharePath = "/" + GenericData::Path::ToNativeUtf8(file.filename());
+    }
     if (!source)
     {
         m_outcome.status = ExportCopyStatus::Failed;
@@ -27,7 +45,7 @@ void ExportCopyTask::Run()
     }
     ExportCopyRequest request;
     request.source = source.get();
-    request.sharePath = item.origin.sharePath;
+    request.sharePath = sharePath;
     request.target = ExportPathRules::ToNative(plan.root, item.path);
     request.expectedSize = item.origin.size;
     request.time = item.origin.time;

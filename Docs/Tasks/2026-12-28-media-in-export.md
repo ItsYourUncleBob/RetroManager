@@ -65,15 +65,27 @@ exports to real devices.
 ## Status
 
 - [x] Task document
-- [ ] 1 Names
-- [ ] 2 What a game publishes
-- [ ] 3 Local origins
-- [ ] 4 Generation in the plan
-- [ ] 5 Game list
+- [~] 1 Names (`MediaName` done and used by the export; the mix part, `MixOutputs`/`MixGenerator`, is on hold)
+- [x] 2 What a game publishes (scraped slots: `ExportPublishList`, snapshot; mix outputs on hold)
+- [x] 3 Local origins (`ExportOriginKind`, gather/plan/copy/manifest)
+- [ ] 4 Generation in the plan (on hold: mix pictures will be composed at export; Generated to be dropped)
+- [x] 5 Game list (published tags replace the source's per tag; removal drops tags)
 - [ ] 6 UI
 - [ ] 7 Documents, real-data test, trial
 - [ ] Exit: the full workflow, from new project to an updated device, in one application
 
 ## Notes / Open questions
 
+- **Open, waiting for the user (2026-12-28): how mix pictures reach the export.** The user asked why mix pictures are kept in
+  `Generated/` at all: the old tool composed previews live and wrote files only into its output folder. Two ways are on the table: compose
+  at export only, with the mix tag recorded in the destination's manifest and no `Generated` folder (recommended to the user), or keep
+  the folder as a hidden cache. Until they decide, everything in this document about mixes (the shared name in `MixOutputs`, plan step 4,
+  publishing `ScraperGameMixConfig` outputs) is on hold; the scraped slots go ahead, as they are the same either way.
+
 - For the user, at the trial: which destination to use for the first export to a real device share (they run it themself).
+- Core step done with the mix part held (the user is reconsidering the Generated folder): `MixOutputs`, `MixGenerator`, `MixGenerateRun` are unchanged, mix outputs are not published, nothing is generated in the plan.
+  The duplicate-tag check already counts the output tags of mix configurations. The origin has room for a later kind identified by a text (`ExportOrigin::identity`, manifest `originKind`/`originPath`).
+- Origin identity takes part in "unchanged" for local files only; a source file still counts by size and time (the same bytes from another source are unchanged, as before).
+- A downgrade-friendly manifest: a local record also writes empty `source`, `sourceId`, `share`, so an older reader loads it as a source file; format version stays 1.
+- Snapshot time with 6 slots, 5,000 games: see the report of the core step (the resolver runs on the main thread for every game of every exported system).
+

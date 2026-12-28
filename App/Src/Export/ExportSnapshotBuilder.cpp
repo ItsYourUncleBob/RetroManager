@@ -9,9 +9,12 @@
 #include "Data/Games/RetroGame.h"
 #include "Data/Games/RetroSystem.h"
 #include "Data/Games/RetroSystems.h"
+#include "Export/ExportPublishList.h"
 #include "Export/RomArtifacts.h"
 #include "Import/ImportSnapshotBuilder.h"
 #include "Path.h"
+#include "Scraper/Media/MediaFileCheck.h"
+#include "Scraper/Media/ScrapedSlotResolver.h"
 
 namespace RetroManager
 {
@@ -104,6 +107,9 @@ std::expected<ExportSnapshot, Error> ExportSnapshotBuilder::Build(const GenericD
         snapshot.mameListXml = list.lexically_normal();
     }
 
+    // Slot files are looked at once each (a cached check); the resolver is the Media tab's, so what a slot shows is what it publishes.
+    MediaFileCheck files(true);
+    ScrapedSlotResolver resolver(document, &files);
     for (const auto& child : systems->Children())
     {
         const auto* system = dynamic_cast<const RetroSystem*>(child.get());
@@ -123,6 +129,8 @@ std::expected<ExportSnapshot, Error> ExportSnapshotBuilder::Build(const GenericD
         ExportSystemSnapshot item = MakeSystem(*system, table);
         if (item.games.empty())
             continue;
+        if (snapshot.destination.exportMedia)
+            ExportPublishList::Fill(*system, item, resolver, snapshot.problems);
         snapshot.systems.push_back(std::move(item));
     }
     return snapshot;

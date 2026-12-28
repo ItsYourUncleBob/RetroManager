@@ -34,6 +34,7 @@ A file record is `{"path","size","time","role", optionally "system" and "game", 
 | `role` | `rom` (the file a game's `<path>` names, or every file below a folder game), `artifact` (discs, tracks, the rest of a ROM set), `media`, `text`, `bios`, `gamelist`, `backup` |
 | `source`, `sourceId`, `share`, `sourceSize`, `sourceTime` | the origin: the source's name and id in the project, the share path in it, the size and time the source file had when it was copied |
 | `system`, `game` | what the file belongs to: the system's id and the game's name in the project (optional; the game is absent for a system's own files such as text files, game lists and the BIOS of a console; a BIOS file of an arcade set names the set as its game). Only shown to the user (the plan dialog and the Output panel); nothing decides on them |
+| `originKind`, `originPath` | optional, for a file that is not in a source (a published picture): `cache` with the path below the scrape cache folder (`snes/Example Quest/BoxFront.png`, `/` separators, so the record survives a moved cache folder), or `file` with the absolute path of a file used where it is (a Pixelcade marquee, a local file, a static file). The source fields of such a record are empty strings (an older reader takes it as a source file) and `sourceSize` / `sourceTime` are the picture's size and time. A record without `originKind` is a source file. An unknown kind is an error. A later kind, one the export makes itself and identifies by a text rather than by size and time, is another kind name whose `originPath` is that text: no new field |
 | `generated` | the file was made by the export (a game list or its backup) |
 | `pending` | the files of an export that was started and not finished (see "Interrupted exports") |
 
@@ -43,7 +44,7 @@ A file record is `{"path","size","time","role", optionally "system" and "game", 
   for a manifest to make an export delete something outside the root.
 - Written atomically (`<name>.tmp`, then rename, by the library's `FileUtil::WriteTextFileAtomic`); a failed save leaves the old file. While files
   land it is saved every 500 files or 5 seconds (`ExportOptions`) and at the end.
-- **Old manifests.** The format version stays 1: `system` and `game` are optional, a manifest written before they existed loads as it is and works the same. Its records show their owner by this fallback order: the manifest's own `system` and `game`; then, for a file that is going away (a removal, or a changed file that is kept), the project's games that are not exported (`ExportSnapshot::notExported`: system folder, name and the clean ROM path of every game that is left out or in a system that is; two strings per game, no source reads), matched on `roms/<system>/<rom path>` with the case-insensitive key of destination paths, which names a game's own ROM only; then the system taken from the path (`roms/<system>/...`) and no game name. A disc, track, media file or a file of a game the project no longer has stays without a game name rather than get a wrong one. Files that are replaced or kept are named from the gatherer. When a file is kept and the plan knows its system and game, the record is refreshed when the next export saves the manifest (no file is rewritten for it; a plan with nothing to do does not start an export, so an old manifest is refreshed by the first export that has something to do).
+- **Old manifests.** The format version stays 1: `originKind` / `originPath` are optional (an old manifest has none and every record is a source file, which behaves as before), `system` and `game` are optional, a manifest written before they existed loads as it is and works the same. Its records show their owner by this fallback order: the manifest's own `system` and `game`; then, for a file that is going away (a removal, or a changed file that is kept), the project's games that are not exported (`ExportSnapshot::notExported`: system folder, name and the clean ROM path of every game that is left out or in a system that is; two strings per game, no source reads), matched on `roms/<system>/<rom path>` with the case-insensitive key of destination paths, which names a game's own ROM only; then the system taken from the path (`roms/<system>/...`) and no game name. A disc, track, media file or a file of a game the project no longer has stays without a game name rather than get a wrong one. Files that are replaced or kept are named from the gatherer. When a file is kept and the plan knows its system and game, the record is refreshed when the next export saves the manifest (no file is rewritten for it; a plan with nothing to do does not start an export, so an old manifest is refreshed by the first export that has something to do).
 - It is the only authority for "RetroManager wrote this": **only files in the manifest are ever replaced or removed.**
 
 ## What counts as unchanged
@@ -63,6 +64,7 @@ For a wanted file W (from a source) with the manifest record M and the destinati
 | M, D missing | **add** (restored) |
 | M, D has M's size and time (as written), W has the size and time M recorded for the source | **keep** |
 | M, D as written, the source file changed (size or time) | **replace** |
+| M, D as written, the file comes from another origin (another pick of a slot, another file, a source file now a cache file or the other way round) | **replace**, whatever the sizes and times ("another file is published now"). Export New Data does not trust a record whose origin differs |
 | M, D is not as written (the user or the device changed it) | **conflict** (never replaced). Exception: D is identical to W (size and time): **keep**, the record is refreshed |
 | M, not wanted any more, D as written | **remove** |
 | M, not wanted any more, D gone | **forget** (the record is dropped) |
@@ -121,8 +123,29 @@ in the project" (nothing is written for systems that are not exported), and the 
 The media a game carries from its source (`RetroGame`'s media paths and `CustomMediaPaths`, as the import stored them) are copied to the same path below the system's folder
 (`roms/<system>/media/images/x.png`: "as the source had it"), when the destination has `ExportMedia`. Each is read from the source recorded for it
 (`SourceFor...`), then from the sources with `UseForMetaData`; one that no source has is a `MissingInSource` problem (the first ten per system are listed) and is not written into the game list.
-Scraped and mixed media come with stages 6 to 9. **Differences from the old exporter**: it renamed every medium to `media/<tag>/<romBase>.<ext>` (`videos/` and `manuals/` for those two)
-and synthesised marquees and wheels; neither is done here (the source's own layout is kept, and the synthesis is a stage 8 matter).
+**Published media** (stage 9, scraped slots). When the destination has `ExportMedia`, every `ScraperGameMediaConfig` with an `OutputTag` that applies to the game's system and resolves to a
+file, as `ScrapedSlotResolver` resolves it for the Media tab (the slot's own node, else a system image or static file fallback), is published at
+`roms/<system>/media/<tag>/<media name>.<ext>` and named in the game list as `<tag>./media/<tag>/<media name>.<ext>`. The extension is the file's own. Mix sources and system media are not published.
+
+- **Media name** (`MediaName::Of`): the ROM path below the system folder without its last extension, subfolders kept, `/` separators (`./sub/Game (USA).zip` is `sub/Game (USA)`), so one ROM
+  name in two subfolders gives two media names. Every part must be a plain file name (`ExportNames::IsSafe`).
+- **Where it is computed.** `ExportSnapshotBuilder` on the main thread, through `ExportPublishList::Fill` and a `ScrapedSlotResolver` with a cached `MediaFileCheck`: per game
+  `ExportGameSnapshot::mediaName` and `published` (tag, slot name, absolute file, origin kind and identity: plain values). The worker (`ExportGatherer`) reads the size and time of each file, so a file
+  that vanished since is reported (`MissingInSource`, ten per system) and not published.
+- **Origins.** A published file is `cache` (below the project's scrape cache folder) or `file` (anywhere else, used in place). The copy reads it through a folder source of its own folder, with the same
+  atomic copier, verify option and time setting as any file; the manifest records the origin (see the manifest table). Only the individual files are looked at: the cache folder is never listed.
+- **Precedence.** A published file for a tag replaces the source's own medium for the same tag for that game (the source's file is then neither wanted nor written); a tag nothing publishes keeps the
+  source's medium. A slot that stops publishing (its tag emptied, its file gone) is a removal through the manifest like any other; its tag is dropped from the game list by the rule for removed
+  media, or takes the source's medium again when there is one.
+- **Problems** (in the snapshot, before anything is written): two configurations with one `OutputTag` for a system (case-insensitive; the media slots of the configuration come first, then the output
+  tags of mix configurations, which will publish into the same tags) are `DuplicateDestination`, serious, and the first publishes; an output tag or media name that cannot be used is `InvalidPath`; two
+  included games of a system with one media name are `DuplicateDestination` and the first one publishes; a slot whose node records a file that is not on disk is `MissingInSource` and counts as
+  empty (ten lines per system, then a count).
+- Mix pictures are not published yet (stage 9 holds them until it is decided where they are made).
+
+**Differences from the old exporter**: it renamed every medium to `media/<tag>/<romBase>.<ext>` (`videos/` and `manuals/` for those two), which made two ROMs of one name in two
+subfolders overwrite each other; here a media name keeps the subfolders. Scraped media of slots with an output tag are published the same way; the media a source carries for a tag nothing
+publishes keep the source's own layout. The old tool synthesised marquees and wheels; mixes replace that (stage 8).
 
 ## The plan (`ExportPlanner`) and the execution
 
@@ -249,7 +272,7 @@ Tests: `App/Tests/Ui/RetroExportCommandsTests.cpp` (each command end to end, Can
 | `SortName` lost | written |
 | copy failures ignored | recorded per file; the result is failed |
 | cancel only between systems | at the next block of any file; no partial file |
-| media renamed to `media/<tag>/<romBase>.<ext>`, marquees / wheels synthesised | the source's layout is kept; synthesis later |
+| media renamed to `media/<tag>/<romBase>.<ext>`, marquees / wheels synthesised | scraped slots with an output tag are published as `media/<tag>/<media name>.<ext>` (subfolders kept); other source media keep the source's layout; mixes replace the synthesis |
 | empty folders and an empty list for every system that is not exported | not done |
 | a ROM set could mix sources | a set comes from the source that has the ROM |
 | BIOS lists from tab-separated data files of the tool | read from the user's own `bios/readme.txt` and `mame -listxml`; nothing shipped; by name only, MD5 not checked |

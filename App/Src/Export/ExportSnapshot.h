@@ -6,6 +6,7 @@
 #include "Export/ExportDestinationSettings.h"
 #include "Export/ExportKnownGame.h"
 #include "Export/ExportMode.h"
+#include "Export/ExportProblem.h"
 #include "Export/ExportSystemSnapshot.h"
 #include "Import/ImportSourceInfo.h"
 
@@ -26,6 +27,9 @@ struct ExportSnapshot
     std::vector<ExportSystemSnapshot> systems;
     // The games that are not exported, for naming the files of an earlier export (see ExportKnownGame).
     std::vector<ExportKnownGame> notExported;
+    // What the snapshot found while it worked out what the games publish (two slots with one tag, a name that cannot be used, a recorded file
+    // that is not on disk); the plan carries them with the others.
+    std::vector<ExportProblem> problems;
 };
 
 } // namespace RetroManager
