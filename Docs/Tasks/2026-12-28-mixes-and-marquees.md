@@ -89,6 +89,10 @@ processed images (the old `ProcessedGameImageConfig` was not carried over).
 
 ## Notes / Open questions
 
+- **The user's trial so far (2026-12-28, their own report):** they scraped all of NES and saw both Pixelcade marquee matches and marquees that
+  had to use the mix; "It's working great." The rest of the trial list (dragging layers in the Mix tab, the Regenerate commands, the review
+  dialog) has not been reported.
+
 - Decisions taken at the start, open to the user's correction (none blocks the work):
   - Generated pictures and their tags live in `Generated/` beside the project file and never change the project.
   - The editor shows the core's composite, with outlines over it, so the draw list needs no rotated pictures and the editor cannot differ
