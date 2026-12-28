@@ -702,7 +702,7 @@ TEST_CASE("The resolver marks a resolved image that no longer fits, the cell say
     REQUIRE(cells.size() == 1);
     CHECK_FALSE(cells[0].fitsConfig);
     CHECK(cells[0].resolved);
-    CHECK(cells[0].toolTip == "Does not match the configuration: source ScreenScraper no longer allowed. Scrape to replace it.");
+    CHECK(cells[0].toolTip == "Does not match the configuration: source ScreenScraper no longer allowed. Scrape to replace or clear it.");
 
     // A locked node is the user's choice and shows no mark.
     pipe.Nodes()[0]->SetLocked(true);

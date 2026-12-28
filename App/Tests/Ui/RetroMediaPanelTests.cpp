@@ -264,7 +264,7 @@ TEST_SUITE("RetroMediaPanel")
         CHECK_FALSE(cell.fitsConfig);
         CHECK(panel.Model().Look(box).configMismatch);
         CHECK(panel.Model().Look(box).line2.starts_with("LaunchBox"));
-        const std::string tip = "Does not match the configuration: source LaunchBox no longer allowed. Scrape to replace it.";
+        const std::string tip = "Does not match the configuration: source LaunchBox no longer allowed. Scrape to replace or clear it.";
         CHECK(panel.Model().ToolTipOfItem(box) == tip);
         // The grid shows it for the cell under the pointer (the panel is not laid out in a window here: give the grid a size).
         panel.Grid()->SetGeometry({0.0f, 0.0f, 800.0f, 600.0f});

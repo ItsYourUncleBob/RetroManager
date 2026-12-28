@@ -1,6 +1,6 @@
 # Scraper views
 
-Design of stage 7 (see `Docs/Tasks/2026-12-27-scraper-views.md`). Built on `Scraping.md` and `ScrapeCache.md`.
+Design of stage 7 (see `Docs/CompletedTasks/2026-12-27-scraper-views.md`). Built on `Scraping.md` and `ScrapeCache.md`.
 
 ## Core (no UI)
 
@@ -110,7 +110,7 @@ A fixed tab named "Media" beside "Games" (icon `mix_image`, `RetroEditorExtensio
   a lock mark; a mark when the slot has alternatives. The cell holds ids, not pointers.
 - **The mismatch mark.** A cell whose image no longer fits the configuration (`MediaCell::fitsConfig`) draws a warning icon (theme token `@Warning`) in the
   top left corner of the picture, in the Media panel and in Bulk Classify. The tooltip (`RetroMediaGridView`, `RetroBulkClassifyGridView`, through
-  `RetroMediaToolTipSource` on the model): "Does not match the configuration: source ScreenScraper no longer allowed. Scrape to replace it."; a mix input's tooltip
+  `RetroMediaToolTipSource` on the model): "Does not match the configuration: source ScreenScraper no longer allowed. Scrape to replace or clear it."; a mix input's tooltip
   also says what it is.
 - **Costly things are asked for painted cells only** and remembered until the next refresh: the pixel size (the file's header), and the alternatives mark
   (`MediaAvailability` over `AlternativeCounts`: the media cache read once from disk, the ScreenScraper shards, the LaunchBox index when its data is in the

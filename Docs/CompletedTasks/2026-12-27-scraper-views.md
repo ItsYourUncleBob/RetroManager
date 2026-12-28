@@ -80,11 +80,12 @@ Not in this stage: mix previews in the Media panel and the mix editor (stage 8);
       games resolved in 0.001 s, 116 alternatives collected in 0.003 s, the index answered in 0.001 s (Release); a capped real fetch of
       alternatives for 3 games made 32 requests and added 29 records; `CacheDump verify` found every file identical afterwards. README and
       `Docs/Design/ScraperViews.md` written. **Nothing of this stage has been seen on a real screen yet: the user's trial is the first.**)
-- [ ] Exit: pick alternatives and local images for games, bulk-classify a system, badges show what is missing
+- [x] Exit: pick alternatives and local images for games, bulk-classify a system, badges show what is missing (closed on the user's
+      request, 2026-12-27; see Outcome for what the user reported and what nobody has reported)
 
 ## Notes / Open questions
 
-- Waiting for the user's trial. Known limits: no per-cell highlight while a file is dragged over a grid (the whole grid is marked); a fetch
+- Known limits: no per-cell highlight while a file is dragged over a grid (the whole grid is marked); a fetch
   of alternatives does not write `HasAlternatives` (the mark is computed from the cache); a media node of a system that no slot owns can
   only be looked at; the Verify confirmation reads `MediaCache.dat` on the main thread; a real drag from Explorer and the native file dialog
   have only been driven by injected events; one core test failed once in one run of an implementer and was not seen again (not identified).
@@ -121,3 +122,34 @@ Not in this stage: mix previews in the Media panel and the mix editor (stage 8);
   (so it showed a box front). Mix input cells are now labelled "Name (input of Mix)" with a tooltip naming the class; the sample sets the media types its
   names promise (`TestProjectBuilder`: Clear Logo Source is a clear logo, the game "Wheel Fallback" a WheelCarbon, "Box Back Fallback" a box back, the
   system "Wheel Fallback" a system wheel) and `App/Tests/Data/SmallProject` was regenerated (four `MediaType` lines).
+
+## Outcome
+
+Closed on 2026-12-27 at the user's request ("Go ahead and close stage 7 and push please").
+
+Built: the Media tab (the slots of the selected game or system as cells), the Alternatives dialog, Bulk Classify, Add Local Media, the
+missing-media badges in the tree, the maintenance commands (Re-evaluate Best Matches, Verify Media Cache, Update ScreenScraper Cache), and
+in the library OS file drag and drop. The design is in `Docs/Design/ScraperViews.md` and `Docs/Design/Scraping.md`.
+
+What the user reported from their trial (their own saved project, the working copy of the cache):
+
+- A "Clear Logo Source" cell they did not recognise. It is an input of a mix; it is now labelled as such, and the user accepted the cell
+  as correct behaviour.
+- A changed slot configuration did not make a filled slot need a scrape. Fixed ("Trial fixes" above).
+- After that fix a LaunchBox only logo slot kept its ScreenScraper logo. The user decided that such a slot is emptied when the allowed
+  sources have nothing. Done.
+- The Alternatives dialog took no mouse input until the application lost and regained focus. The cause was in the library (a modal
+  dialog opened during a mouse press left its parent holding the mouse); fixed there with tests.
+
+The user's decisions in this stage: empty the slot when nothing allowed is found; Repair Cross-Game Storage Locations is not ported; the
+proposed `CLAUDE.md` wording was applied; the two leftover local stage 6 branches were deleted.
+
+Not reported by anyone:
+
+- The user's re-try of the last two fixes (the dialog input fix and the cleared slot) on a real screen. The dialog fix is checked only
+  through the toolkit's own state in headless tests; the operating system's mouse capture does not exist there.
+- A real drag of a file from Explorer, and the native file dialog (both driven only by injected events).
+- The stage 6 questions that are still unanswered: whether the trial project's scraper configuration should mirror the old slots, and
+  whether the old RetroScraper opens a rewritten cache copy.
+
+Known limits carried forward are in the Notes above.

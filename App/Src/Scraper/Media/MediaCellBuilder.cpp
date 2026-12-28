@@ -57,7 +57,7 @@ std::vector<MediaCell> MediaCellBuilder::Build(const ResolvedSlots& resolved)
             }
         }
         if (!slot.fitsConfig)
-            cell.toolTip += std::string(cell.toolTip.empty() ? "" : " ") + "Does not match the configuration: " + slot.configMismatch + ". Scrape to replace it.";
+            cell.toolTip += std::string(cell.toolTip.empty() ? "" : " ") + "Does not match the configuration: " + slot.configMismatch + ". Scrape to replace or clear it.";
         if (slot.resolved)
             cell.sourceText = slot.sourceText;
         else
