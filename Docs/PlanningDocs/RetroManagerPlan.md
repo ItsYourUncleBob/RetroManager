@@ -566,8 +566,9 @@ downloads into the cache; the scraped tree and scrape report show the result; `C
    local image, lock.
 4. Bulk Classify (from `BulkClassifyDialog`, `ImageLoadWorker`); Add Local Media.
 5. Missing-media tree badges by priority (from `RetroScraperTreeCustomizer`).
-6. Maintenance commands: Verify Media Cache, Update ScreenScraper Cache, Re-evaluate Best Matches, Repair
-   Cross-Game Storage Locations.
+6. Maintenance commands: Verify Media Cache, Update ScreenScraper Cache, Re-evaluate Best Matches. Repair
+   Cross-Game Storage Locations is not ported (user, 2026-12-27): it repaired data left by a bug of the old tool
+   that RetroManager's projects never had.
 
 Exit: pick alternatives and local images for games, bulk-classify a system, badges show what is missing.
 

@@ -51,7 +51,7 @@ Exit (plan): pick alternatives and local images for games, bulk-classify a syste
    - **Verify Media Cache**: removes the records whose file is gone (never a file), reports what it removed; says what the project still
      points at.
    - **Update ScreenScraper Cache**: the cache fill of stage 6 with "refresh entries older than n days" switched on.
-   - Repair Cross-Game Storage Locations: see Notes (proposed: not ported).
+   - Repair Cross-Game Storage Locations: not ported (see Notes).
 4. **UI: Media panel** (a tab beside Games): the selected game's slots as cells in a grid (thumbnail, label, source and region, size,
    "Missing" state, a mark when there are alternatives, a lock mark), system mode for a selected system, thumbnail size, context menu
    (View Alternatives, Use Local Image..., ... and Make Preferred, Add Local Media..., Lock / Unlock, Scrape Game), a file dropped on a
@@ -91,8 +91,11 @@ Not in this stage: mix previews in the Media panel and the mix editor (stage 8);
 
 - **Repair Cross-Game Storage Locations** repaired project data that a bug of the old tool had left (a media node pointing into another
   game's cache folder). RetroManager's engine copies such a file into the game's own folder when it reuses it, and its projects have never
-  had that bug, so there is nothing to repair. Proposed: not ported; if old `.scraperproj` projects are imported (stage 10) the import
-  handles it. To confirm with the user at the end of the stage.
+  had that bug, so there is nothing to repair. **Decided by the user (2026-12-27): not ported.** If old `.scraperproj` projects are imported
+  (stage 10) the import handles it.
+- **Decided by the user (2026-12-27): a slot whose image no longer fits the configuration is cleared when the allowed sources find
+  nothing** (a restrictive source choice such as LaunchBox only is honoured strictly; locked nodes, files used in place and images pinned
+  as preferred are still never touched).
 - Still unanswered from stage 6 (not blocking): the result of the user's trial through the UI; whether the trial project's scraper
   configuration (box fronts only) was set by hand or should mirror the old slots; the old RetroScraper opening a rewritten cache copy.
 - Known gaps left by stage 6 that this stage touches: the UI passes no ROM folder to a scrape; applying a very large result runs on the
