@@ -21,6 +21,7 @@
 #include "JsonValue.h"
 #include "Application/GDEUserSettings.h"
 #include "Support/TestLogCapture.h"
+#include "Tree/GDEProjectTree.h"
 #include "Views/RetroGamesTablePanel.h"
 #include "Support/TestValues.h"
 #include "UiMediaFixture.h"
@@ -272,6 +273,60 @@ TEST_SUITE("RetroMediaPanel")
         CHECK(panel.Grid()->ToolTipAt({rect.x + rect.width * 0.5f, rect.y + rect.height * 0.5f}, region) == tip);
         CHECK(region.width == rect.width);
         CHECK_FALSE(panel.Model().Look(m.ItemOf("Logo")).configMismatch);
+    }
+
+    TEST_CASE("A slot narrowed to a source with no image is cleared by Scrape Game: the cell is Missing, the tree gets its badge, and one undo brings the image back")
+    {
+        UiMediaFixture m("UiMediaCleared");
+        RetroMediaPanel& panel = m.Panel();
+        const char* zeta = "Games/Systems/snes/Zeta Quest";
+        GDEProjectTreeModel& tree = m.f.ui.editor->ProjectTree()->Model();
+        const auto tip = [&]() { return tree.NodeToolTip(tree.NodeFor(&m.f.ui.Find(zeta))); };
+        const auto scrapeZeta = [&]() {
+            m.f.ui.Select(zeta);
+            const std::size_t runs = m.f.Scrape().RunCount();
+            m.f.Scrape().ScrapeGame();
+            REQUIRE(m.f.WaitForRuns(runs + 1));
+        };
+        // Zeta Quest is not in the made-up LaunchBox data; ScreenScraper has a box for it (and no logo: that slot stays missing).
+        m.f.ui.Select(zeta);
+        const int box = m.ItemOf("Box");
+        REQUIRE(box >= 0);
+        const UniqueId slotId = panel.Model().CellAt(box)->slotId;
+        GDObject* slot = m.f.ui.document->Find(slotId);
+        REQUIRE(slot != nullptr);
+        const auto setSource = [&](const char* entry) {
+            const DDProperty* property = slot->FindProperty("Source");
+            REQUIRE(property != nullptr);
+            const auto* handler = dynamic_cast<const EnumTypeHandler*>(property->Handler());
+            REQUIRE(handler != nullptr);
+            auto command = GDSetPropertyCommand::Create(*slot, "Source", Value(*property->Handler(), *handler->ValueOf(entry)));
+            REQUIRE(command.has_value());
+            m.f.ui.editor->Stack().Execute(std::move(*command));
+        };
+        setSource("ScreenScraperOnly");
+        scrapeZeta();
+        REQUIRE(panel.Model().CellAt(m.ItemOf("Box"))->resolved);
+        CHECK(tip().find("Box (") == std::string::npos);
+
+        // The user's steps: the box is set to LaunchBox only, and the game is scraped again.
+        setSource("LaunchBoxOnly");
+        const std::size_t undoBefore = m.UndoCount();
+        scrapeZeta();
+        CHECK(m.f.Scrape().LastStatus().find("1 cleared") != std::string::npos);
+        CHECK(m.f.Scrape().LastStatus().find("nothing to scrape") == std::string::npos);
+        CHECK(m.f.Scrape().LastLogText().find("cleared: Zeta Quest [snes], Box: cleared, source ScreenScraper no longer allowed and LaunchBox has no image") != std::string::npos);
+        CHECK(m.UndoCount() == undoBefore + 1);
+        const MediaCell& cell = *panel.Model().CellAt(m.ItemOf("Box"));
+        CHECK(cell.IsMissing());
+        CHECK(panel.Model().Look(m.ItemOf("Box")).line2 == "Missing");
+        CHECK(tip().find("Box (High)") != std::string::npos);
+
+        m.f.ui.editor->Stack().Undo();
+        m.f.ui.Settle();
+        CHECK(panel.Model().CellAt(m.ItemOf("Box"))->resolved);
+        CHECK_FALSE(panel.Model().CellAt(m.ItemOf("Box"))->IsMissing());
+        CHECK(tip().find("Box (") == std::string::npos);
     }
 
     TEST_CASE("The thumbnail size is remembered in the settings next to the other view state")

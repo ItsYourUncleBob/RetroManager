@@ -31,7 +31,7 @@ struct TypeTally
 
 bool IsWork(const ScrapeSlotResult& result)
 {
-    return !result.mismatchReason.empty() || result.outcome == ScrapeOutcome::Kept || result.outcome == ScrapeOutcome::Downloaded || result.outcome == ScrapeOutcome::NotFound || result.outcome == ScrapeOutcome::Failed ||
+    return !result.mismatchReason.empty() || result.outcome == ScrapeOutcome::Kept || result.outcome == ScrapeOutcome::Cleared || result.outcome == ScrapeOutcome::Downloaded || result.outcome == ScrapeOutcome::NotFound || result.outcome == ScrapeOutcome::Failed ||
            result.outcome == ScrapeOutcome::SystemImage || (result.outcome == ScrapeOutcome::Skipped && result.failure != "cancelled");
 }
 
@@ -56,9 +56,9 @@ std::string ScrapeReport::Text(const ScrapeRunResult& run, std::string_view proj
     for (const ScrapeSlotResult& result : run.slots)
         if (!result.mismatchReason.empty() && result.hasRecord)
             ++replaced;
-    if (replaced != 0 || c.kept != 0)
-        out += std::format("Images that no longer matched the configuration: {} replaced, {} kept ({})\n", replaced, c.kept,
-                           "kept: nothing better was found, or a record is pinned for the slot");
+    if (replaced != 0 || c.cleared != 0 || c.kept != 0)
+        out += std::format("Images that no longer matched the configuration: {} replaced, {} cleared, {} kept ({})\n", replaced, c.cleared, c.kept,
+                           "cleared: the allowed sources have no image; kept: a record is pinned for the slot, or a source could not be asked");
     out += std::format("Satisfied by the system's own image: {}\n", c.systemMedia);
     out += std::format("Not found on any configured source: {}\n", c.notFound);
     out += std::format("Failed: {}\n", c.failed);
@@ -140,13 +140,16 @@ std::string ScrapeReport::Text(const ScrapeRunResult& run, std::string_view proj
                                    SlotConfigMatch::SourceName(result->record.Source()), result->record.storageLocation.text);
                 continue;
             }
+            if (result->outcome == ScrapeOutcome::Cleared)
+            {
+                out += std::format("  {}: cleared, {}\n", Pad(result->slotName.empty() ? type : result->slotName, 16), result->failure);
+                continue;
+            }
             if (result->outcome == ScrapeOutcome::Kept)
             {
                 out += std::format("  {}: kept: {}\n", Pad(result->slotName.empty() ? type : result->slotName, 16), result->failure);
                 continue;
             }
-            if (result->keptOldImage && result->outcome == ScrapeOutcome::Failed)
-                out += std::format("  {}: the old image was kept ({})\n", Pad(result->slotName.empty() ? type : result->slotName, 16), result->mismatchReason);
             switch (result->outcome)
             {
             case ScrapeOutcome::Downloaded:

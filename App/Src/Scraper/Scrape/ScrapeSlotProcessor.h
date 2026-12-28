@@ -22,7 +22,8 @@ namespace RetroManager
 // Fills one slot (plan 7.3, 7.4, 7.5): walks the chain of candidates lazily, level 0 first, and stops at the first that gives an image. For
 // a game media candidate: the cache seed (level 0 only), then the sources in order; a source gives its candidates best first, the first
 // that is already in the cache (same URL or CRC on the platform) or downloads wins. A slot with a `mismatchReason` (its node no longer fits the
-// configuration) is kept as it is, with outcome `Kept`, when a record is pinned for it or nothing is found; a found image replaces the node. With a preferred size the candidates of both sources are
+// configuration) is kept as it is, with outcome `Kept`, when a record is pinned for it or an allowed source could not be asked; it is `Cleared` (its node
+// removed) when every allowed source answered that it has no image; a found image replaces the node. With a preferred size the candidates of both sources are
 // measured first and ranked (ScrapeDimensionRanker). The finished slot goes to ScrapeRunState::AddResult. Any number of threads may call it.
 class ScrapeSlotProcessor
 {
@@ -128,6 +129,9 @@ private:
     // The same picture: same source URL or same CRC (an empty value never matches).
     static bool SamePicture(std::string_view urlA, std::string_view crcA, std::string_view urlB, std::string_view crcB);
     void Finish(ScrapeSlotResult result, ScrapeOutcome outcome, const std::string& failure = {});
+    // The end of a slot whose image no longer fits the configuration and for which no source gave an image: Cleared when the answers were definitive,
+    // else Kept (or Skipped for a source that is not supported).
+    void FinishMismatched(ScrapeSlotResult result, const ScrapeSlot& slot, const std::vector<std::string>& failures, bool unsupported);
 
     MediaRecord NewRecord(const GameContext& context, const ScrapeCandidate& candidate, const Pick& pick) const;
     void LearnId(const GameContext& context, const ScreenScraperAnswer& answer) const;

@@ -67,7 +67,7 @@ private:
     void SetText(GDObject& object, const char* property, const std::string& value);
     void SetBool(GDObject& object, const char* property, bool value);
     bool Add(GDItem& parent, std::unique_ptr<GDItem> child);
-    bool Remove(GDItem& item);
+    bool Remove(GDItem& item, bool cleared = false);
     void ApplyGameResult(ScraperGame& game, const ScrapeSlotResult& result, std::set<ScraperGameMedia*>& touched);
     void ApplySystemResult(ScraperSystem& system, const ScrapeSlotResult& result);
     static void CopyMediaFields(ScraperMedia& media, const MediaRecord& record);
@@ -119,7 +119,7 @@ bool Session::Add(GDItem& parent, std::unique_ptr<GDItem> child)
     return true;
 }
 
-bool Session::Remove(GDItem& item)
+bool Session::Remove(GDItem& item, bool cleared)
 {
     auto command = GDRemoveCommand::Create(item);
     if (!command)
@@ -128,7 +128,10 @@ bool Session::Remove(GDItem& item)
         return false;
     }
     m_transaction.Execute(std::move(*command));
-    ++m_report.staleRemoved;
+    if (cleared)
+        ++m_report.cleared;
+    else
+        ++m_report.staleRemoved;
     return true;
 }
 
@@ -186,7 +189,7 @@ void Session::ApplyGameResult(ScraperGame& game, const ScrapeSlotResult& result,
             return;
         }
         // Its file was gone: it goes, and the new one (if any) takes its place.
-        if (!Remove(*own))
+        if (!Remove(*own, result.outcome == ScrapeOutcome::Cleared))
             return;
         own = nullptr;
     }
@@ -392,7 +395,7 @@ std::expected<ScrapeApplyReport, Error> ScrapeResultApplier::Apply(GDDocument& d
         GDTransaction transaction(stack, std::move(undoText));
         Session session(document, transaction, cache, report);
         session.Run(*scrapedData, *systems, run);
-        const std::size_t changes = report.systemsCreated + report.gamesCreated + report.gameMediaCreated + report.systemMediaCreated + report.staleRemoved +
+        const std::size_t changes = report.systemsCreated + report.gamesCreated + report.gameMediaCreated + report.systemMediaCreated + report.staleRemoved + report.cleared +
                                     report.cacheNamesFixed + report.gameIdsLearned + report.hasAlternativesChanged;
         report.changed = changes > 0;
         if (report.changed)

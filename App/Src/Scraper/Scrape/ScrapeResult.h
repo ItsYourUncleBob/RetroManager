@@ -33,8 +33,12 @@ enum class ScrapeOutcome
     Skipped,
     // Re-evaluate Best Matches: the slot's current image is still the best; nothing is to be changed (appended: never reorder).
     Unchanged,
-    // A slot whose image no longer fits the configuration was left as it is: nothing better was found, or the user pinned a record for it (appended).
-    Kept
+    // A slot whose image no longer fits the configuration was left as it is: the user pinned a record for it, or a source the configuration allows could
+    // not be asked (appended).
+    Kept,
+    // A slot whose image no longer fits the configuration, and every source the configuration allows answered that it has no image: the slot's node is
+    // removed (the result's staleNodeId names it); the cache keeps the old record and file (appended).
+    Cleared
 };
 
 [[nodiscard]] const char* ScrapeOutcomeName(ScrapeOutcome outcome);
@@ -64,8 +68,9 @@ struct ScrapeSlotResult
     // Downloaded, FromCache, Seeded, SystemImage: the cache record the node mirrors; StaticFile: a record with source Local and the absolute path.
     bool hasRecord = false;
     MediaRecord record;
-    // A scrape of a slot whose node no longer fit the configuration: why (SlotConfigMatch's text). With a record the node is replaced; without, the old
-    // image is kept (`keptOldImage`, and `staleNodeId` is cleared so that the applier leaves it).
+    // A scrape of a slot whose node no longer fit the configuration: why (SlotConfigMatch's text). With a record the node is replaced; when the allowed
+    // sources have no image the node is removed (Cleared, `staleNodeId` stays); when they could not be asked, or a record is pinned, the old image is
+    // kept (`keptOldImage`, and `staleNodeId` is cleared so that the applier leaves it).
     std::string mismatchReason;
     bool keptOldImage = false;
     // Why the slot failed or was skipped; never holds a credential or an unredacted ScreenScraper URL.
@@ -98,6 +103,7 @@ struct ScrapeCounts
     std::size_t skipped = 0;
     std::size_t unchanged = 0;
     std::size_t kept = 0;
+    std::size_t cleared = 0;
     // A fetch of alternatives: the records it added to the cache.
     std::size_t alternativesAdded = 0;
 

@@ -31,6 +31,7 @@
 #include "Scraper/Scrape/ScrapeSnapshotBuilder.h"
 #include "Support/TestPng.h"
 #include "Support/TestScrapeFixture.h"
+#include "Support/TestScreenScraperAnswers.h"
 #include "Support/TestValues.h"
 
 using namespace RetroManager;
@@ -333,47 +334,310 @@ TEST_CASE("The user's own choices are never replaced by the configuration rule: 
     }
 }
 
-TEST_CASE("When nothing is found from what the configuration allows the old image is kept, byte for byte, and the report says so")
+namespace
 {
-    // Zeta Quest is not in the made-up LaunchBox data; ScreenScraper answers for any game.
-    Pipe pipe("MismatchKept", ImageSource::ScreenScraperOnly, "Zeta Quest");
-    pipe.ScrapeAndApply();
-    REQUIRE(pipe.Nodes().size() == 1);
-    REQUIRE(pipe.Nodes()[0]->Source() == MediaSource::ScreenScraper);
-    const std::string before = Describe(*pipe.Nodes()[0]);
-    const fs::path file = pipe.fixture.cacheRoot / "snes" / fs::path(pipe.Nodes()[0]->StorageLocation());
-    REQUIRE(fs::exists(file));
-    std::ifstream in(file, std::ios::binary);
-    const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 
-    pipe.SetThroughStack(*pipe.slot, "Source", "LaunchBoxOnly");
-    const std::size_t undoBefore = pipe.UndoCount();
-    const ScrapeSnapshot snapshot = pipe.fixture.Snapshot();
-    REQUIRE(snapshot.SlotCount() == 1);
-    const ScrapeRunResult run = pipe.fixture.Run(snapshot);
+constexpr const char* ScreenScraperNotFound = "Erreur : Jeu non trouv\xC3\xA9 !";
+
+std::string BytesOf(const fs::path& file)
+{
+    std::ifstream in(file, std::ios::binary);
+    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+}
+
+// A game with a ScreenScraper image in place and its slot narrowed to `narrowed`; the node, the file and the cache are noted for the checks that follow.
+struct NarrowedSlot
+{
+    NarrowedSlot(const std::string& name, ImageSource first, ImageSource narrowed, const std::string& gameName) : pipe(name, first, gameName)
+    {
+        pipe.ScrapeAndApply();
+        REQUIRE(pipe.Nodes().size() == 1);
+        before = Describe(*pipe.Nodes()[0]);
+        nodeId = pipe.Nodes()[0]->Id();
+        file = pipe.fixture.cacheRoot / "snes" / fs::path(pipe.Nodes()[0]->StorageLocation());
+        REQUIRE(fs::exists(file));
+        bytes = BytesOf(file);
+        recordsBefore = pipe.fixture.RecordsOnDisk();
+        pipe.SetThroughStack(*pipe.slot, "Source", ImageSourceName(narrowed));
+        undoBefore = pipe.UndoCount();
+    }
+
+    static const char* ImageSourceName(ImageSource source)
+    {
+        return source == ImageSource::LaunchBoxOnly ? "LaunchBoxOnly" : "ScreenScraperOnly";
+    }
+
+    ScrapeRunResult Run()
+    {
+        const ScrapeSnapshot snapshot = pipe.fixture.Snapshot();
+        REQUIRE(snapshot.SlotCount() == 1);
+        return pipe.fixture.Run(snapshot);
+    }
+
+    // The node, its file and the cache are exactly as before the run.
+    void CheckUntouched()
+    {
+        REQUIRE(pipe.Nodes().size() == 1);
+        CHECK(Describe(*pipe.Nodes()[0]) == before);
+        CHECK(BytesOf(file) == bytes);
+        CHECK(pipe.fixture.RecordsOnDisk() == recordsBefore);
+    }
+
+    Pipe pipe;
+    std::string before;
+    UniqueId nodeId;
+    fs::path file;
+    std::string bytes;
+    std::size_t recordsBefore = 0;
+    std::size_t undoBefore = 0;
+};
+
+} // namespace
+
+TEST_CASE("When the allowed sources have no image the slot is cleared in one undo step, and the cache keeps the old picture")
+{
+    // The user's case: a ScreenScraper logo in place, the slot set to LaunchBox only, and LaunchBox has nothing for the game (Zeta Quest is not in it).
+    NarrowedSlot n("MismatchCleared", ImageSource::ScreenScraperOnly, ImageSource::LaunchBoxOnly, "Zeta Quest");
+    const ScrapeRunResult run = n.Run();
     REQUIRE(run.slots.size() == 1);
-    CHECK(run.slots[0].outcome == ScrapeOutcome::Kept);
-    CHECK(run.slots[0].failure == "no image from the sources the configuration allows");
-    CHECK(run.slots[0].keptOldImage);
-    CHECK(run.slots[0].staleNodeId.IsNull());
-    CHECK(run.counts.kept == 1);
+    const ScrapeSlotResult& result = run.slots[0];
+    CHECK(result.outcome == ScrapeOutcome::Cleared);
+    CHECK(result.failure == "source ScreenScraper no longer allowed and LaunchBox has no image");
+    CHECK(result.staleNodeId == n.nodeId);
+    CHECK_FALSE(result.keptOldImage);
+    CHECK_FALSE(result.hasRecord);
+    CHECK(run.counts.cleared == 1);
+    CHECK(run.counts.kept == 0);
     CHECK(run.counts.notFound == 0);
+    CHECK(run.counts.failed == 0);
 
     const std::string text = ScrapeReport::Text(run, "Example Project", "2026-01-02T03:04:05");
-    CHECK(text.find(": kept: no image from the sources the configuration allows") != std::string::npos);
-    CHECK(text.find("1 kept") != std::string::npos);
+    CHECK(text.find(": cleared, source ScreenScraper no longer allowed and LaunchBox has no image") != std::string::npos);
+    CHECK(text.find("0 replaced, 1 cleared, 0 kept") != std::string::npos);
     const std::string log = ScrapeLogText::Scrape("Scrape Game (Zeta Quest)", run, nullptr, "");
-    CHECK(log.find("; 1 kept;") != std::string::npos);
-    CHECK(log.find("\n  kept: Zeta Quest [snes], Box: kept, source ScreenScraper no longer allowed: no image from the sources the configuration allows") !=
-          std::string::npos);
+    CHECK(log.find("; 1 cleared") != std::string::npos);
+    CHECK(log.find("\n  cleared: Zeta Quest [snes], Box: cleared, source ScreenScraper no longer allowed and LaunchBox has no image") != std::string::npos);
+    CHECK(log.find("kept") == std::string::npos);
 
+    const ScrapeApplyReport applied = n.pipe.Apply(run);
+    CHECK(applied.changed);
+    CHECK(applied.cleared == 1);
+    CHECK(applied.staleRemoved == 0);
+    CHECK(applied.gameMediaCreated == 0);
+    CHECK(n.pipe.UndoCount() == n.undoBefore + 1);
+    CHECK(n.pipe.Nodes().empty());
+    const std::string applyLog = ScrapeLogText::Scrape("Scrape Game (Zeta Quest)", run, &applied, "");
+    CHECK(applyLog.find("1 image(s) cleared (one undo step)") != std::string::npos);
+    // The cache is not touched: the old record and file are still an alternative the user can pick by hand.
+    CHECK(fs::exists(n.file));
+    CHECK(BytesOf(n.file) == n.bytes);
+    CHECK(n.pipe.fixture.RecordsOnDisk() == n.recordsBefore);
+
+    // The slot is missing now.
+    MissingMediaIndex index(n.pipe.fixture.project.Document(), &n.pipe.fixture.project.Stack());
+    CHECK(index.Game(*n.pipe.game).has_value());
+
+    // One undo step restores the node exactly; a redo clears it again.
+    n.pipe.fixture.project.Stack().Undo();
+    REQUIRE(n.pipe.Nodes().size() == 1);
+    CHECK(Describe(*n.pipe.Nodes()[0]) == n.before);
+    CHECK(n.pipe.Nodes()[0]->Id() == n.nodeId);
+    n.pipe.fixture.project.Stack().Redo();
+    CHECK(n.pipe.Nodes().empty());
+
+    // The cleared slot is scraped again like any missing slot; nothing from the cache fills a LaunchBox only slot with the old ScreenScraper file.
+    const ScrapeSnapshot again = n.pipe.fixture.Snapshot();
+    REQUIRE(again.SlotCount() == 1);
+    CHECK(again.slotsMismatched == 0);
+    const ScrapeRunResult second = n.pipe.fixture.Run(again);
+    REQUIRE(second.slots.size() == 1);
+    CHECK(second.slots[0].outcome == ScrapeOutcome::NotFound);
+}
+
+TEST_CASE("A source that could not be asked never empties a slot: LaunchBox data not downloaded, a failed download, ScreenScraper off or erroring")
+{
+    SUBCASE("LaunchBox data not downloaded")
+    {
+        NarrowedSlot n("MismatchKeptNoLaunchBox", ImageSource::ScreenScraperOnly, ImageSource::LaunchBoxOnly, "Mystic Quest");
+        n.pipe.fixture.NoLaunchBox();
+        const ScrapeRunResult run = n.Run();
+        REQUIRE(run.slots.size() == 1);
+        CHECK(run.slots[0].outcome == ScrapeOutcome::Kept);
+        CHECK(run.slots[0].failure.starts_with("LaunchBox could not be asked, the old image stays ("));
+        CHECK(run.slots[0].keptOldImage);
+        CHECK(run.slots[0].staleNodeId.IsNull());
+        CHECK(run.counts.kept == 1);
+        CHECK(run.counts.cleared == 0);
+        const std::string text = ScrapeReport::Text(run, "Example Project", "2026-01-02T03:04:05");
+        CHECK(text.find(": kept: LaunchBox could not be asked, the old image stays") != std::string::npos);
+        CHECK(text.find("0 replaced, 0 cleared, 1 kept") != std::string::npos);
+        const std::string log = ScrapeLogText::Scrape("Scrape Game (Mystic Quest)", run, nullptr, "");
+        CHECK(log.find("; 1 kept") != std::string::npos);
+        CHECK(log.find("\n  kept: Mystic Quest [snes], Box: kept, source ScreenScraper no longer allowed: LaunchBox could not be asked") != std::string::npos);
+        const std::size_t undoBefore = n.pipe.UndoCount();
+        CHECK_FALSE(n.pipe.Apply(run).changed);
+        CHECK(n.pipe.UndoCount() == undoBefore);
+        n.CheckUntouched();
+    }
+    SUBCASE("the download of the LaunchBox image fails")
+    {
+        for (const bool serverError : {true, false})
+        {
+            CAPTURE(serverError);
+            NarrowedSlot n(serverError ? "MismatchKeptDownload500" : "MismatchKeptDownloadDown", ImageSource::ScreenScraperOnly, ImageSource::LaunchBoxOnly, "Mystic Quest");
+            n.pipe.fixture.http.Route("images.launchbox-app.com", serverError ? TestScrapeHttp::Answer(500, "oops") : TestScrapeHttp::Fail("network down"));
+            const ScrapeRunResult run = n.Run();
+            REQUIRE(run.slots.size() == 1);
+            CHECK(run.slots[0].outcome == ScrapeOutcome::Kept);
+            CHECK(run.slots[0].failure.starts_with("LaunchBox could not be asked, the old image stays ("));
+            CHECK(run.slots[0].staleNodeId.IsNull());
+            CHECK_FALSE(n.pipe.Apply(run).changed);
+            n.CheckUntouched();
+        }
+    }
+    SUBCASE("ScreenScraper is switched off")
+    {
+        NarrowedSlot n("MismatchKeptNoScreenScraper", ImageSource::LaunchBoxOnly, ImageSource::ScreenScraperOnly, "Mystic Quest");
+        n.pipe.fixture.NoScreenScraper();
+        const ScrapeRunResult run = n.Run();
+        REQUIRE(run.slots.size() == 1);
+        CHECK(run.slots[0].outcome == ScrapeOutcome::Kept);
+        CHECK(run.slots[0].failure.starts_with("ScreenScraper could not be asked, the old image stays ("));
+        CHECK(run.counts.cleared == 0);
+        CHECK_FALSE(n.pipe.Apply(run).changed);
+        n.CheckUntouched();
+    }
+    SUBCASE("ScreenScraper answers with an error")
+    {
+        NarrowedSlot n("MismatchKeptSsError", ImageSource::LaunchBoxOnly, ImageSource::ScreenScraperOnly, "Mystic Quest");
+        n.pipe.fixture.http.Route("jeuInfos.php", TestScrapeHttp::Answer(500, std::string("who ") + TestScreenScraperAnswers::UserName));
+        const ScrapeRunResult run = n.Run();
+        REQUIRE(run.slots.size() == 1);
+        CHECK(run.slots[0].outcome == ScrapeOutcome::Kept);
+        CHECK(run.slots[0].failure.starts_with("ScreenScraper could not be asked, the old image stays ("));
+        CHECK_FALSE(TestScreenScraperAnswers::LeaksCredential(run.slots[0].failure));
+        CHECK_FALSE(n.pipe.Apply(run).changed);
+        n.CheckUntouched();
+    }
+}
+
+TEST_CASE("ScreenScraper only: an answer that the game is not known clears the slot")
+{
+    NarrowedSlot n("MismatchClearedSs", ImageSource::LaunchBoxOnly, ImageSource::ScreenScraperOnly, "Mystic Quest");
+    n.pipe.fixture.http.Route("jeuInfos.php", TestScrapeHttp::Answer(404, ScreenScraperNotFound));
+    const ScrapeRunResult run = n.Run();
+    REQUIRE(run.slots.size() == 1);
+    CHECK(run.slots[0].outcome == ScrapeOutcome::Cleared);
+    CHECK(run.slots[0].failure == "source LaunchBox no longer allowed and ScreenScraper has no image");
+    CHECK(n.pipe.Apply(run).cleared == 1);
+    CHECK(n.pipe.Nodes().empty());
+    CHECK(n.pipe.UndoCount() == n.undoBefore + 1);
+    CHECK(fs::exists(n.file));
+}
+
+TEST_CASE("A slot that is cleared in a project-wide scrape, with a replaced and an unchanged slot, is one undo step")
+{
+    // Box: ScreenScraper images in place, then narrowed to LaunchBox only: Mystic Quest has a LaunchBox box (replaced), Zeta Quest has none (cleared).
+    // Box2 keeps allowing ScreenScraper: it is not scraped (unchanged).
+    Pipe pipe("MismatchProject");
+    RetroGame* zeta = pipe.fixture.AddGame("Zeta Quest");
+    ScraperGameMediaConfig* second = pipe.fixture.AddSlot("Box2", GameImageMediaType::BoxFront, ImageSource::ScreenScraperOnly);
+    pipe.ScrapeAndApply();
+    const auto nodesOf = [&](const RetroGame& game) {
+        std::vector<ScraperGameMedia*> found;
+        ScrapedData* scraped = Find<ScrapedData>(*Find<ScraperData>(*pipe.fixture.project.Document().Root()));
+        for (const auto& system : scraped->Children())
+            for (const auto& child : system->Children())
+                if (auto* g = dynamic_cast<ScraperGame*>(child.get()); g != nullptr && g->GameRef().id == game.Id())
+                    for (const auto& node : g->Children())
+                        if (auto* media = dynamic_cast<ScraperGameMedia*>(node.get()))
+                            found.push_back(media);
+        return found;
+    };
+    REQUIRE(nodesOf(*pipe.game).size() == 2);
+    REQUIRE(nodesOf(*zeta).size() == 2);
+    const auto describeAll = [&]() {
+        std::string all;
+        for (const RetroGame* game : {static_cast<const RetroGame*>(pipe.game), static_cast<const RetroGame*>(zeta)})
+            for (const ScraperGameMedia* node : nodesOf(*game))
+                all += Describe(*node) + "\n";
+        return all;
+    };
+    const std::string before = describeAll();
+    pipe.SetThroughStack(*pipe.slot, "Source", "LaunchBoxOnly");
+    const std::size_t undoBefore = pipe.UndoCount();
+
+    const ScrapeSnapshot snapshot = pipe.fixture.Snapshot();
+    CHECK(snapshot.slotsMismatched == 2);
+    CHECK(snapshot.slotsSatisfied == 2);
+    const ScrapeRunResult run = pipe.fixture.Run(snapshot);
+    CHECK(run.counts.cleared == 1);
+    CHECK(run.counts.downloaded == 1);
     const ScrapeApplyReport applied = pipe.Apply(run);
-    CHECK_FALSE(applied.changed);
-    CHECK(pipe.UndoCount() == undoBefore);
-    REQUIRE(pipe.Nodes().size() == 1);
-    CHECK(Describe(*pipe.Nodes()[0]) == before);
-    std::ifstream again(file, std::ios::binary);
-    CHECK(std::string((std::istreambuf_iterator<char>(again)), std::istreambuf_iterator<char>()) == bytes);
+    CHECK(applied.cleared == 1);
+    CHECK(applied.staleRemoved == 1);
+    CHECK(applied.gameMediaCreated == 1);
+    CHECK(pipe.UndoCount() == undoBefore + 1);
+    CHECK(nodesOf(*pipe.game).size() == 2);
+    CHECK(nodesOf(*zeta).size() == 1);
+    CHECK(nodesOf(*zeta)[0]->ConfigRefRef().id == second->Id());
+
+    const std::string text = ScrapeReport::Text(run, "Example Project", "2026-01-02T03:04:05");
+    CHECK(text.find("1 replaced, 1 cleared, 0 kept") != std::string::npos);
+
+    pipe.fixture.project.Stack().Undo();
+    CHECK(describeAll() == before);
+}
+
+TEST_CASE("A locked node, a file used in place and a pinned record are never cleared, whatever the sources answer")
+{
+    SUBCASE("a locked node")
+    {
+        Pipe pipe("MismatchClearLocked", ImageSource::ScreenScraperOnly, "Zeta Quest");
+        pipe.ScrapeAndApply();
+        REQUIRE(pipe.Nodes().size() == 1);
+        pipe.Nodes()[0]->SetLocked(true);
+        pipe.SetThroughStack(*pipe.slot, "Source", "LaunchBoxOnly");
+        const ScrapeSnapshot snapshot = pipe.fixture.Snapshot();
+        CHECK(snapshot.SlotCount() == 0);
+        CHECK(snapshot.slotsLocked == 1);
+    }
+    SUBCASE("a file used in place")
+    {
+        Pipe pipe("MismatchClearAbsolute", ImageSource::ScreenScraperOnly, "Zeta Quest");
+        pipe.ScrapeAndApply();
+        REQUIRE(pipe.Nodes().size() == 1);
+        const fs::path file = pipe.fixture.project.Root() / "mine" / "Box.png";
+        fs::create_directories(file.parent_path());
+        const std::vector<std::byte> png = TestPng::Build(8, 8);
+        std::ofstream(file, std::ios::binary).write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
+        pipe.Nodes()[0]->SetStorageLocation(file.generic_string());
+        pipe.SetThroughStack(*pipe.slot, "Source", "LaunchBoxOnly");
+        const ScrapeSnapshot snapshot = pipe.fixture.Snapshot();
+        CHECK(snapshot.SlotCount() == 0);
+        CHECK(snapshot.slotsOwnFile == 1);
+    }
+    SUBCASE("a pinned record keeps its own outcome and reason, even where nothing else is found")
+    {
+        Pipe pipe("MismatchClearPinned", ImageSource::ScreenScraperOnly, "Zeta Quest");
+        const ScrapeRunResult first = pipe.ScrapeAndApply();
+        REQUIRE(first.slots.size() == 1);
+        {
+            MediaCacheStore cache(pipe.fixture.cacheRoot);
+            REQUIRE(cache.Load().has_value());
+            REQUIRE(cache.SetPreferredForSlot(first.slots[0].record.id, static_cast<std::int32_t>(GameImageMediaType::BoxFront), true));
+            REQUIRE(cache.Save().has_value());
+        }
+        const std::string before = Describe(*pipe.Nodes()[0]);
+        pipe.SetThroughStack(*pipe.slot, "Source", "LaunchBoxOnly");
+        const ScrapeRunResult run = pipe.fixture.Run(pipe.fixture.Snapshot());
+        REQUIRE(run.slots.size() == 1);
+        CHECK(run.slots[0].outcome == ScrapeOutcome::Kept);
+        CHECK(run.slots[0].failure == "a record is pinned as the preferred image for this slot");
+        CHECK(run.counts.cleared == 0);
+        CHECK_FALSE(pipe.Apply(run).changed);
+        CHECK(Describe(*pipe.Nodes()[0]) == before);
+    }
 }
 
 TEST_CASE("A node whose file is gone stays a stale node (the old rule), not a mismatch")

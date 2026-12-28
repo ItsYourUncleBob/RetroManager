@@ -171,6 +171,7 @@ void ScrapeRunState::AddResult(ScrapeSlotResult result)
         case ScrapeOutcome::Skipped: ++m_counts.skipped; break;
         case ScrapeOutcome::Unchanged: ++m_counts.unchanged; break;
         case ScrapeOutcome::Kept: ++m_counts.kept; break;
+        case ScrapeOutcome::Cleared: ++m_counts.cleared; break;
         }
         counts = m_counts;
         m_results.push_back(result);

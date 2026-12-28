@@ -18,6 +18,7 @@ const char* ScrapeOutcomeName(ScrapeOutcome outcome)
     case ScrapeOutcome::Skipped: return "Skipped";
     case ScrapeOutcome::Unchanged: return "Unchanged";
     case ScrapeOutcome::Kept: return "Kept";
+    case ScrapeOutcome::Cleared: return "Cleared";
     }
     return "Unknown";
 }

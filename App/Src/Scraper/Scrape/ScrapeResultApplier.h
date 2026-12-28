@@ -21,6 +21,8 @@ struct ScrapeApplyReport
     std::size_t gameMediaCreated = 0;
     std::size_t systemMediaCreated = 0;
     std::size_t staleRemoved = 0;
+    // Nodes removed because the configuration no longer allows their image and the allowed sources have none (not counted in staleRemoved).
+    std::size_t cleared = 0;
     std::size_t cacheNamesFixed = 0;
     std::size_t gameIdsLearned = 0;
     std::size_t hasAlternativesChanged = 0;

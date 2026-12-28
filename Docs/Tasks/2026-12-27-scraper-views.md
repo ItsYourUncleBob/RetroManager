@@ -109,9 +109,14 @@ Not in this stage: mix previews in the Media panel and the mix editor (stage 8);
   slot was changed to LaunchBox only). A node with a file now has to fit its slot's configuration: its media type in the chain, its source allowed by a
   level of that type (`SlotConfigMatch`, used by the snapshot builder and the resolver). Not compared: regions and wished dimensions. Never replaced: a
   locked node, an absolute file, a record pinned as preferred (decided by the slot processor, which can read the cache). A replacement is one undo step; when
-  nothing is found the old image stays (`ScrapeOutcome::Kept`, appended). The cache seed only counts when its source is allowed. System slots are unchanged.
+  nothing is found the old image stays (`ScrapeOutcome::Kept`, appended). *(Superseded by the next decision.)* The cache seed only counts when its source is allowed. System slots are unchanged.
   The Media panel and Bulk Classify mark an image that no longer fits. Decisions in `Docs/Design/Scraping.md` ("When a slot needs a scrape") and
   `Docs/Design/ScraperViews.md`.
+- **A slot that no longer fits is cleared when nothing allowed is found** (the user's decision: a LaunchBox only logo slot that LaunchBox cannot fill must
+  not keep the ScreenScraper logo). The node is removed in the same undo step as the scrape (`ScrapeOutcome::Cleared`, appended; the report says "cleared,
+  <reason> and LaunchBox has no image"); the cache keeps the old record and file. Only a definitive answer clears: a source that could not be asked
+  (no LaunchBox data, a failed download, ScreenScraper off or erroring) keeps the image (`Kept`, "<source> could not be asked"). Locked, in-place and pinned
+  are never touched. Decisions in `Docs/Design/Scraping.md`.
 - **The "Clear Logo Source" cell** was a `MixGameMediaSource` (an input of the Marquee mix) whose media type, in the made-up sample, had never been set
   (so it showed a box front). Mix input cells are now labelled "Name (input of Mix)" with a tooltip naming the class; the sample sets the media types its
   names promise (`TestProjectBuilder`: Clear Logo Source is a clear logo, the game "Wheel Fallback" a WheelCarbon, "Box Back Fallback" a box back, the

@@ -28,6 +28,8 @@ std::string AppliedLine(const ScrapeApplyReport& applied)
     std::string text = std::format("  applied: {} image(s) added to the project", applied.gameMediaCreated + applied.systemMediaCreated);
     if (applied.staleRemoved != 0)
         text += std::format(", {} stale entry(ies) replaced", applied.staleRemoved);
+    if (applied.cleared != 0)
+        text += std::format(", {} image(s) cleared", applied.cleared);
     if (applied.gameIdsLearned != 0)
         text += std::format(", {} ScreenScraper game id(s) learned", applied.gameIdsLearned);
     if (applied.gamesCreated != 0 || applied.systemsCreated != 0)
@@ -88,6 +90,8 @@ std::string ScrapeLogText::Headline(std::string_view command, const ScrapeRunRes
     const std::string screenScraper = ScreenScraperPart(run.screenScraper);
     if (!screenScraper.empty())
         text += "; " + screenScraper;
+    if (c.cleared != 0)
+        text += std::format("; {} cleared", c.cleared);
     if (c.kept != 0)
         text += std::format("; {} kept", c.kept);
     text += std::format("; {:.1f} s", run.seconds);
@@ -117,7 +121,8 @@ std::string ScrapeLogText::Scrape(std::string_view command, const ScrapeRunResul
     }
     if (failures > MaxLoggedFailures)
         text += std::format("\n  failed: ... and {} more (the report lists them)", failures - MaxLoggedFailures);
-    // The images that no longer fitted the configuration: replaced, or kept because nothing better was found (or the user pinned one).
+    // The images that no longer fitted the configuration: replaced, cleared (the allowed sources have no image), or kept (the user pinned one, or a
+    // source could not be asked).
     std::size_t listed = 0;
     for (const ScrapeSlotResult& slot : run.slots)
     {
@@ -130,7 +135,13 @@ std::string ScrapeLogText::Scrape(std::string_view command, const ScrapeRunResul
                 continue;
             text += std::format("\n  replaced: {}, {}: replaced, {}, now {}", what, slot.slotName, slot.mismatchReason, SlotConfigMatch::SourceName(slot.record.Source()));
         }
-        else if (slot.keptOldImage && (slot.outcome == ScrapeOutcome::Kept || slot.outcome == ScrapeOutcome::NotFound))
+        else if (slot.outcome == ScrapeOutcome::Cleared)
+        {
+            if (++listed > MaxLoggedFailures)
+                continue;
+            text += std::format("\n  cleared: {}, {}: cleared, {}", what, slot.slotName, slot.failure);
+        }
+        else if (slot.keptOldImage && slot.outcome == ScrapeOutcome::Kept)
         {
             if (++listed > MaxLoggedFailures)
                 continue;
@@ -138,7 +149,7 @@ std::string ScrapeLogText::Scrape(std::string_view command, const ScrapeRunResul
         }
     }
     if (listed > MaxLoggedFailures)
-        text += std::format("\n  kept: ... and {} more (the report lists them)", listed - MaxLoggedFailures);
+        text += std::format("\n  ... and {} more image(s) that no longer matched (the report lists them)", listed - MaxLoggedFailures);
     AppendNotes(text, run.notes);
     AppendApplyNotes(text, applied);
     if (!reportFile.empty())

@@ -62,6 +62,13 @@ std::vector<const ScreenScraperMediaEntry*> OrderByRegion(const std::vector<cons
     return ordered;
 }
 
+// A failure text that is an answer, not a failed question: the source cannot supply an image for this game or system. Everything else a source
+// reports (an error, switched off, no data, a failed download) means it could not be asked.
+bool IsDefinitiveFailure(const std::string& text)
+{
+    return text == "ScreenScraper has no id for this system";
+}
+
 std::string Joined(const std::vector<std::string>& texts)
 {
     std::string joined;
@@ -789,11 +796,10 @@ void ScrapeSlotProcessor::RunGameSlot(const ScrapeSystemWork& system, const Scra
         }
     }
 
-    // Nothing was found: a node that no longer fits the configuration stays as it is (the applier removes only a node the result names).
     if (!slot.mismatchReason.empty())
     {
-        result.staleNodeId = GenericData::UniqueId();
-        result.keptOldImage = true;
+        FinishMismatched(std::move(result), slot, failures, unsupported);
+        return;
     }
     if (unsupported && failures.size() == 1 && slot.chain.size() == 1)
     {
@@ -805,14 +811,58 @@ void ScrapeSlotProcessor::RunGameSlot(const ScrapeSystemWork& system, const Scra
         result.outcome = ScrapeOutcome::Failed;
         result.failure = Joined(failures);
     }
-    else if (result.keptOldImage)
-    {
-        result.outcome = ScrapeOutcome::Kept;
-        result.failure = "no image from the sources the configuration allows";
-    }
     else
         result.outcome = ScrapeOutcome::NotFound;
     state.AddResult(std::move(result));
+}
+
+// A slot whose image no longer fits the configuration and for which nothing was found. Only a definitive answer clears it: every source the
+// configuration allows was asked and has no image of the chain's types for the game (or does not know the game or system). A source that could not be
+// asked (an error, ScreenScraper off for the run, no LaunchBox data, a failed download) is no answer: the old image stays.
+void ScrapeSlotProcessor::FinishMismatched(ScrapeSlotResult result, const ScrapeSlot& slot, const std::vector<std::string>& failures, bool unsupported)
+{
+    std::vector<std::string> notAsked;
+    for (const std::string& failure : failures)
+        if (!IsDefinitiveFailure(failure))
+            notAsked.push_back(failure);
+
+    if (unsupported && failures.size() == 1 && slot.chain.size() == 1)
+    {
+        result.staleNodeId = GenericData::UniqueId();
+        result.keptOldImage = true;
+        Finish(std::move(result), ScrapeOutcome::Skipped, failures.front());
+        return;
+    }
+    if (!notAsked.empty())
+    {
+        std::vector<std::string> names;
+        for (const std::string& failure : notAsked)
+        {
+            const std::string name = failure.starts_with("LaunchBox") ? "LaunchBox" : failure.starts_with("ScreenScraper") ? "ScreenScraper" : std::string();
+            if (!name.empty() && std::find(names.begin(), names.end(), name) == names.end())
+                names.push_back(name);
+        }
+        std::string who;
+        for (const std::string& name : names)
+            who += (who.empty() ? "" : " and ") + name;
+        result.staleNodeId = GenericData::UniqueId();
+        result.keptOldImage = true;
+        Finish(std::move(result), ScrapeOutcome::Kept,
+               (who.empty() ? std::string("a source") : who) + " could not be asked, the old image stays (" + Joined(notAsked) + ")");
+        return;
+    }
+    // Definitive: the node goes (the result still names it); the cache keeps its record and file.
+    std::vector<MediaSource> asked;
+    for (const ScrapeCandidate& candidate : slot.chain)
+        if (candidate.kind == ScrapeCandidate::Kind::GameMedia)
+            for (const MediaSource source : ScrapeSourceOrder::For(candidate.source))
+                if (std::find(asked.begin(), asked.end(), source) == asked.end())
+                    asked.push_back(source);
+    std::string who;
+    for (const MediaSource source : asked)
+        who += (who.empty() ? "" : " and ") + SourceLabel(source);
+    Finish(std::move(result), ScrapeOutcome::Cleared,
+           slot.mismatchReason + (who.empty() ? std::string(" and nothing else can supply an image") : " and " + who + (asked.size() == 1 ? " has" : " have") + " no image"));
 }
 
 void ScrapeSlotProcessor::RunSystemSlot(const ScrapeSystemWork& system, const ScrapeSlot& slot)

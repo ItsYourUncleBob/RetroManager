@@ -113,14 +113,28 @@ allowed"). The user's own choices are **never** replaced by this rule:
 - a node whose storage location is absolute (a file used in place): counted in `slotsOwnFile`, and as satisfied;
 - a node whose cache record is pinned as preferred for the slot (`preferredForTypes`, also the old tool's flag). The snapshot builder runs before the
   cache is loaded, so the **slot processor** decides: it asks `ScrapeCacheAccess::IsPinned` first and ends the slot as `Kept` ("a record is pinned as the
-  preferred image for this slot") without any request.
+  preferred image for this slot") without any request. The same three are never cleared (below).
 
 When a slot that does not fit is scraped, a seed in the cache only counts when its source is allowed (a cached ScreenScraper file does not fill a
 LaunchBox only slot; a pinned record always counts). If an image is found, the node is replaced in the same undo step as the rest of the scrape
 (the applier removes the old node and adds the new one), and the report and the Output panel list it ("Clear Logo: replaced, source ScreenScraper no
-longer allowed, now LaunchBox"). If **nothing is found, the old image is kept**: the node is neither removed nor changed (the result carries no
-`staleNodeId`), the outcome is `Kept` ("no image from the sources the configuration allows"), and the report counts the kept slots. A node whose
-file is gone is a different case (a stale node): it keeps its old handling, including removal.
+longer allowed, now LaunchBox"). If **nothing is found, the slot is cleared** (the user's decision: choosing "LaunchBox only" means exactly that; someone
+who wants LaunchBox first with a fall back to ScreenScraper chooses that option): the applier removes the slot's node in the same single undo step as the
+rest of the scrape (undo restores it exactly), the outcome is `ScrapeOutcome::Cleared` (appended), and the report and the Output panel say "Clear Logo:
+cleared, source ScreenScraper no longer allowed and LaunchBox has no image" (the second half names every source the chain allows). The slot is then missing
+like any other: the Media panel cell says "Missing" and the tree shows the badge. **The cache is not touched:** the old record and its file stay, and are
+still an alternative that the user can select by hand (which locks the node).
+
+Only a **definitive answer** clears. The rule reuses the stage 6 distinction between "not found" and "failed" (transient errors are never cached):
+
+- Definitive, clears: the source was asked and has no image of the chain's types for the game (LaunchBox: the image index is loaded and has none; ScreenScraper:
+  the game answer has none of the types, "game not found" (HTTP 404 text), or ScreenScraper has no id for the system).
+- Not definitive, **keeps the old image**: any source the configuration allows that could not be asked: LaunchBox data not downloaded (no image index),
+  a failed or refused download (HTTP error, network down), ScreenScraper switched off for the run (quota, bad login, no credentials), a ScreenScraper error
+  (server, quota, network). The outcome is `Kept`, the report says "kept: ScreenScraper could not be asked, the old image stays (<what happened>)", and a
+  network hiccup never empties slots. `Kept` also remains for the pinned record. A Pixelcade only slot is skipped (not supported yet) and keeps its image.
+
+A node whose file is gone is a different case (a stale node): it keeps its old handling, including removal.
 
 "Nothing to scrape" is shown only when no slot needs work; it names the locked slots and the slots that use the user's own file. Re-evaluate Best
 Matches and Fetch Alternatives do not use this rule; a cache fill is not affected. **System media slots** keep the old rule (a node with a file is

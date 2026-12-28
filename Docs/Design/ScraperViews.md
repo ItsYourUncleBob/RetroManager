@@ -24,7 +24,8 @@ Everything here is in `RetroManagerCore`, folder `App/Src/Scraper/Media/` (the r
   real class: "Clear Logo Source is a MixGameMediaSource: an input of Marquee Mix."
 - **Does not match the configuration.** A slot with an unlocked node, a file in the cache (not an absolute one) and a node that no longer fits the slot
   (`SlotConfigMatch`, see `Scraping.md`) gets `ResolvedSlot::fitsConfig == false` and the reason. It still counts as having an image (it is not missing, and
-  `MissingMediaIndex` ignores the flag); a scrape replaces it. A record pinned in the cache is not known here (the scrape keeps such an image), so the mark can
+  `MissingMediaIndex` ignores the flag); a scrape replaces it, or clears it (the cell becomes "Missing") when the sources the slot allows have no image
+  (`Scraping.md`). A record pinned in the cache is not known here (the scrape keeps such an image), so the mark can
   show for an image a scrape will keep.
 - Type names are shown with spaces before capitals (`MediaTypeNames`); real class names are never replaced.
 - Orphans: nodes with no config reference, or a reference to no applicable slot (for a system: a type no slot has).
