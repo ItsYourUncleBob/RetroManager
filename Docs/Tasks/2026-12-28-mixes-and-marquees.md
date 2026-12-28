@@ -72,8 +72,9 @@ processed images (the old `ProcessedGameImageConfig` was not carried over).
 ## Status
 
 - [x] Task document
-- [ ] 1 Library: image operations
-- [ ] 2 Library: canvas view
+- [x] 1 Library: image operations (2026-12-28; `GDImageOps`, `GDAffine2D`, `GDPngEncoder` on the vendored miniz; an enlarged picture is resized
+      first so that a whole-pixel box is filled edge to edge)
+- [x] 2 Library: canvas view (2026-12-28; `GDECanvasView`; never seen on a real screen yet)
 - [x] 3 Core: layout, operations, plan, compositor, staleness, generated files (`App/Src/Imaging`, `Docs/Design/Mixes.md`; 1920 x 360 compose 0.15 s Release; 61 new tests)
 - [x] 4 Core: Pixelcade source (`App/Src/Scraper/Pixelcade`, `Docs/Design/Scraping.md` "Pixelcade"; outcome `ScrapeOutcome::Pixelcade`; review list for 5,000 games 0.07 s Release)
 - [ ] 5 UI: mix editor
@@ -88,10 +89,13 @@ processed images (the old `ProcessedGameImageConfig` was not carried over).
   - Generated pictures and their tags live in `Generated/` beside the project file and never change the project.
   - The editor shows the core's composite, with outlines over it, so the draw list needs no rotated pictures and the editor cannot differ
     from the generated file.
-  - Questionable Pixelcade matches are never applied on their own (the old tool applied them and logged a line).
+  - Questionable Pixelcade matches are never applied on their own (the old tool applied them and logged a line). A game name that only
+    starts a marquee's name is questionable too (the old tool called it confident): it is often a sequel. In the user's folder about one
+    `snes` name in ten is another name plus extra words.
   - The old automatic background colour of a generated marquee (picked from the logo) is not ported: the solid-colour layer has one fixed
     colour per mix.
   - The old rule "the wheel stands in for the marquee when there is no marquee screen" is configuration (plan 5.7): do not define a marquee
     output.
-- For the trial the user needs a folder of Pixelcade marquees; where it is on this machine is not known to the agents.
+- For the trial the user named their folder of Pixelcade marquees (about 13,800 pictures). Agents only read it, and its path is not written
+  into any tracked file.
 - The user dropped the stage 10 check that the old RetroScraper tolerates new media type ids ("Dropping it is fine", 2026-12-28).

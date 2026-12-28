@@ -44,7 +44,9 @@ double PixelcadeNames::FuzzyScore(std::string_view entry, std::string_view candi
         return 1.0;
     const double ratio = static_cast<double>(entry.size()) / static_cast<double>(candidate.size());
     if (candidate.size() > entry.size() && candidate.starts_with(entry) && candidate[entry.size()] == ' ')
-        return 0.85 + 0.15 * ratio;
+        // Below the confident threshold on purpose: a name that only starts the file's name is often another game (a sequel, a subtitle), so it
+        // is offered for review and never applied on its own. (The old tool scored this 0.85 and more.)
+        return 0.70 + 0.14 * ratio;
     const std::string padded = " " + std::string(candidate) + " ";
     if (padded.find(" " + std::string(entry) + " ") != std::string::npos)
         return 0.65 + 0.15 * ratio;

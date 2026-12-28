@@ -223,10 +223,11 @@ Pixelcade marquees are a scraper source (stage 8, step 4; plan 5.7). `ScraperCon
   (`NotSet`, `FolderMissing`), never an empty answer. The folder is the person's own: nothing is written to it.
 * **Matcher** (`PixelcadeMatcher::Match(index, pixelcadeId, romFileName, title)`): per file of the system, the score is 1 when its ROM part is exactly the
   game's ROM file name without extension, 0.95 when it equals the ROM name or the title once normalised (`PixelcadeNames::Normalize`: `TitleText` folding,
-  brackets removed, other characters one space), else the best `PixelcadeNames::FuzzyScore` (the old tool's `fuzzyScore`, ported as it was: the
+  brackets removed, other characters one space), else the best `PixelcadeNames::FuzzyScore` (the old tool's `fuzzyScore`, ported with one change, below: the
   thresholds were tuned on it, and `GameTitleMatcher`'s scale jumps from 0 to 0.72) of the normalised ROM name and of the title against the file's
-  normalised ROM part. Confident from 0.85 (a name that starts the file name, or equal), questionable from 0.5 (a name that is a whole-word part of
-  the file name), below that no match. Equal scores go to the shorter file name, then to the alphabetically first. Only files that have every word of
+  normalised ROM part. Confident from 0.85 (the exact or the normalised name only), questionable from 0.5 (a name that starts the file name, or is a
+  whole-word part of it), below that no match. A name that only starts the file name scored 0.85 and more in the old tool; here it scores 0.70 to 0.84,
+  because it is often another game (a sequel or a subtitle) and a confident match is applied without asking. Equal scores go to the shorter file name, then to the alphabetically first. Only files that have every word of
   the entry can score 0.5 or more, so the matcher looks only at the files of the entry's rarest word (a test checks it against a search of every
   file). A system without a Pixelcade id has no match.
 * **Engine** (`ScrapeSlotProcessor::ResolvePixelcade`, for a `GameMedia` level whose source is `PixelcadeOnly`, at any level of the chain):

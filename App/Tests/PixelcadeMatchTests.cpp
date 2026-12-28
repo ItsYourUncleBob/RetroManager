@@ -55,10 +55,12 @@ TEST_CASE("Names are normalised like the old tool: brackets gone, case and accen
     CHECK(PixelcadeNames::Words("").empty());
 }
 
-TEST_CASE("The fuzzy score is the old tool's: equal 1, prefix 0.85+, whole words inside 0.65+, shared words at most 0.4")
+TEST_CASE("The fuzzy score: equal 1, a name that starts the other 0.70 to 0.84 (never confident), whole words inside 0.65+, shared words at most 0.4")
 {
     CHECK(PixelcadeNames::FuzzyScore("mystic quest", "mystic quest") == doctest::Approx(1.0));
-    CHECK(PixelcadeNames::FuzzyScore("sonic", "sonic the hedgehog") == doctest::Approx(0.85 + 0.15 * 5.0 / 18.0));
+    CHECK(PixelcadeNames::FuzzyScore("sonic", "sonic the hedgehog") == doctest::Approx(0.70 + 0.14 * 5.0 / 18.0));
+    // Even a name that is almost the whole file name stays below the confident threshold: "mystic quest" is not "mystic quest 2".
+    CHECK(PixelcadeNames::FuzzyScore("mystic quest", "mystic quest 2") < 0.85);
     CHECK(PixelcadeNames::FuzzyScore("hedgehog", "sonic the hedgehog") == doctest::Approx(0.65 + 0.15 * 8.0 / 18.0));
     CHECK(PixelcadeNames::FuzzyScore("quest", "mystic quest ii") == doctest::Approx(0.65 + 0.15 * 5.0 / 15.0));
     CHECK(PixelcadeNames::FuzzyScore("mystic quest ii", "mystic quest") == doctest::Approx(0.4 * 2.0 / 3.0));
@@ -172,11 +174,12 @@ TEST_CASE("A match scores 1 for the exact ROM name, 0.95 for the same name norma
         CHECK(byTitle.score == doctest::Approx(0.95));
         CHECK(byTitle.fileName == "snes-Zeta Quest.png");
     }
-    SUBCASE("a name that starts the file name is confident, a name inside it is questionable")
+    SUBCASE("a name that starts the file name, or is inside it, is questionable: it may be another game")
     {
-        const PixelcadeMatch confident = m.Match("snes", "./Sonic.sfc", "Sonic");
-        CHECK(confident.kind == PixelcadeMatch::Kind::Confident);
-        CHECK(confident.score == doctest::Approx(0.85 + 0.15 * 5.0 / 18.0));
+        const PixelcadeMatch starts = m.Match("snes", "./Sonic.sfc", "Sonic");
+        CHECK(starts.kind == PixelcadeMatch::Kind::Questionable);
+        CHECK(starts.score == doctest::Approx(0.70 + 0.14 * 5.0 / 18.0));
+        CHECK(starts.fileName == "snes-Sonic the Hedgehog.png");
         const PixelcadeMatch questionable = m.Match("snes", "./Hedgehog.sfc", "Hedgehog");
         CHECK(questionable.kind == PixelcadeMatch::Kind::Questionable);
         CHECK(questionable.score == doctest::Approx(0.65 + 0.15 * 8.0 / 18.0));
@@ -184,8 +187,9 @@ TEST_CASE("A match scores 1 for the exact ROM name, 0.95 for the same name norma
     }
     SUBCASE("the best of the ROM name and the title counts")
     {
-        const PixelcadeMatch match = m.Match("snes", "./xyz.sfc", "Sonic");
+        const PixelcadeMatch match = m.Match("snes", "./xyz.sfc", "Zeta Quest");
         CHECK(match.kind == PixelcadeMatch::Kind::Confident);
+        CHECK(m.Match("snes", "./xyz.sfc", "Sonic").kind == PixelcadeMatch::Kind::Questionable);
     }
     SUBCASE("nothing close is no match, and another system's files are not looked at")
     {
@@ -214,7 +218,7 @@ TEST_CASE("Equal scores go to the shorter file name, then to the alphabetically 
     CHECK(exact.fileName == "snes-Zeta Quest.jpg");
     // Two files of the same length that both contain the word "quest" the same way.
     const PixelcadeMatch tie = m.Match("snes", "./Quest.sfc", "Quest");
-    CHECK(tie.kind == PixelcadeMatch::Kind::Confident);
+    CHECK(tie.kind == PixelcadeMatch::Kind::Questionable);
     CHECK(tie.fileName == "snes-Quest Beta.png");
 }
 
