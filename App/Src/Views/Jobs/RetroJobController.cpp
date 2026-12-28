@@ -109,12 +109,12 @@ bool RetroJobController::StartBulk(BulkPlan plan, std::string command)
     return true;
 }
 
-bool RetroJobController::StartExportPlan(std::shared_ptr<const ExportSnapshot> snapshot, std::string command)
+bool RetroJobController::StartExportPlan(ExportRequest request, std::string command)
 {
     GDDocument* document = nullptr;
     if (!CanStart(document))
         return false;
-    Adopt(std::make_unique<ExportPlanJob>(m_editor.Application(), std::move(snapshot), std::move(command)));
+    Adopt(std::make_unique<ExportPlanJob>(m_editor.Application(), *document, request, std::move(command)));
     return true;
 }
 

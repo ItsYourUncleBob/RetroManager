@@ -6,6 +6,11 @@
 //                              included games); every other system is excluded in memory
 //   RETRO_REAL_EXPORT_MAX_GB   when the plan has to write more than this (default 20), the plan summary is printed and nothing is written
 //
+// With the destination's ExportMedia on (the test sets it), the scraped pictures of the slots with an output tag and the composed mix pictures are part of
+// the export. Counts printed for them: the published files by origin kind (cache file, file used in place, composed), the estimate against the real size
+// of the composed pictures, the seconds of the snapshot (taken on its own once), the plan and the export, whether a sample of the composed PNGs decodes at
+// the canvas size and whether every published file is at the destination.
+//
 // Counts, sizes and times are printed; file and game names never are.
 
 // <ostream> first: doctest only forward-declares std::ostream, which string_view stringification needs complete.
@@ -41,10 +46,12 @@
 #include "Path.h"
 #include "Export/ExportPlanReport.h"
 #include "Export/ExportService.h"
+#include "Export/ExportSnapshotBuilder.h"
 #include "GDCommandStack.h"
 #include "GDDescription.h"
 #include "GDDocument.h"
 #include "GDLoader.h"
+#include "GDImage.h"
 #include "GDRegistry.h"
 #include "GameLists/GameListReader.h"
 #include "Import/ImportRequest.h"
@@ -189,6 +196,23 @@ void PrintPlan(const char* label, const ExportRunPlan& plan)
         std::printf("  to copy, %-9s %8zu files %12s\n", role.c_str(), totals.files, Mb(totals.bytes).c_str());
     std::printf("  to copy from image sources: %zu files %s; from folder sources: %zu files %s\n", fromImage.files, Mb(fromImage.bytes).c_str(), fromFolder.files,
                 Mb(fromFolder.bytes).c_str());
+    std::size_t published = 0;
+    std::size_t composed = 0;
+    std::size_t sources = 0;
+    for (const ExportRunPlanItem& item : plan.items)
+    {
+        if ((item.action != ExportAction::Add && item.action != ExportAction::Replace) || item.role != ExportFileRole::Media)
+            continue;
+        if (item.origin.kind == ExportOriginKind::Composed)
+            ++composed;
+        else if (item.origin.kind == ExportOriginKind::Source)
+            ++sources;
+        else
+            ++published;
+    }
+    std::printf("  media to copy by origin: %zu published from the scrape (cache files and files in place), %zu composed mix pictures, %zu from sources; composedToCopy %zu, "
+                "estimated bytes %s of %s to copy\n",
+                published, composed, sources, plan.composedToCopy, Mb(plan.bytesEstimated).c_str(), Mb(plan.bytesToCopy).c_str());
     std::size_t listBytes = 0;
     for (const ExportGameListWork& work : plan.gameLists)
         listBytes += work.text.size();
@@ -250,6 +274,98 @@ void CheckFolderAgainstManifest(const fs::path& root)
     CHECK(missing == 0);
     CHECK(wrongSize == 0);
     CHECK(stray == 0);
+}
+
+// What the snapshot says the games publish, by kind and (for the composed pictures) by canvas size. Counts only.
+struct PublishedCounts
+{
+    std::size_t cacheFiles = 0;
+    std::size_t placeFiles = 0;
+    std::size_t composed = 0;
+    std::map<std::pair<int, int>, std::size_t> canvases;
+};
+
+PublishedCounts CountPublished(const ExportSnapshot& snapshot)
+{
+    PublishedCounts counts;
+    for (const ExportSystemSnapshot& system : snapshot.systems)
+    {
+        for (const ExportGameSnapshot& game : system.games)
+        {
+            for (const ExportPublishedMedia& media : game.published)
+            {
+                if (media.kind == ExportOriginKind::CacheFile)
+                    ++counts.cacheFiles;
+                else if (media.kind == ExportOriginKind::PlaceFile)
+                    ++counts.placeFiles;
+                else if (media.kind == ExportOriginKind::Composed)
+                {
+                    ++counts.composed;
+                    const MixLevelPlan* level = media.plan != nullptr ? media.plan->Active() : nullptr;
+                    if (level != nullptr)
+                        ++counts.canvases[{level->canvasWidth, level->canvasHeight}];
+                }
+            }
+        }
+    }
+    return counts;
+}
+
+// After a whole export: every file the snapshot publishes is at the destination (and in the manifest), and a sample of the composed PNGs decodes at the
+// canvas size of its plan. Counts only.
+void CheckPublished(const fs::path& root, const ExportSnapshot& snapshot, std::size_t sampleOf)
+{
+    const std::expected<ExportManifest, Error> manifest = ExportManifest::Load(root);
+    REQUIRE_MESSAGE(manifest.has_value(), (manifest ? "" : manifest.error().ToString()));
+    std::size_t expected = 0;
+    std::size_t missing = 0;
+    std::size_t notInManifest = 0;
+    std::size_t composed = 0;
+    std::size_t sampled = 0;
+    std::size_t decodeFailed = 0;
+    std::size_t wrongSize = 0;
+    std::uint64_t composedBytes = 0;
+    for (const ExportSystemSnapshot& system : snapshot.systems)
+    {
+        for (const ExportGameSnapshot& game : system.games)
+        {
+            for (const ExportPublishedMedia& media : game.published)
+            {
+                ++expected;
+                const bool isComposed = media.kind == ExportOriginKind::Composed;
+                const std::string relative = "roms/" + system.folderName + "/media/" + media.tag + "/" + game.mediaName +
+                                             (isComposed ? std::string(".png") : Path::ToNativeUtf8(Path::FromUtf8(media.file).extension()));
+                const ExportManifestFile* record = manifest->Find(relative);
+                std::error_code ec;
+                if (!fs::is_regular_file(root / Path::FromUtf8(relative), ec))
+                    ++missing;
+                if (record == nullptr)
+                    ++notInManifest;
+                if (!isComposed)
+                    continue;
+                ++composed;
+                if (record != nullptr)
+                    composedBytes += record->size;
+                if (sampleOf == 0 || (composed % sampleOf) != 0)
+                    continue;
+                ++sampled;
+                const MixLevelPlan* level = media.plan != nullptr ? media.plan->Active() : nullptr;
+                const std::expected<std::shared_ptr<GDImage>, Error> image = GDImage::DecodeFile(root / Path::FromUtf8(relative));
+                if (!image)
+                    ++decodeFailed;
+                else if (level == nullptr || (*image)->width != level->canvasWidth || (*image)->height != level->canvasHeight)
+                    ++wrongSize;
+            }
+        }
+    }
+    std::printf("RETRO_REAL_EXPORT published check: %zu published file(s) expected, %zu missing at the destination, %zu not in the manifest; %zu composed (real size %s), "
+                "%zu sampled: %zu did not decode, %zu not at the canvas size\n",
+                expected, missing, notInManifest, composed, Mb(composedBytes).c_str(), sampled, decodeFailed, wrongSize);
+    std::fflush(stdout);
+    CHECK(missing == 0);
+    CHECK(notInManifest == 0);
+    CHECK(decodeFailed == 0);
+    CHECK(wrongSize == 0);
 }
 
 bool Resolves(const fs::path& folder, const std::string& value)
@@ -391,6 +507,18 @@ TEST_CASE("A real project can be exported to a trial folder (only with RETRO_REA
     Destination* destination = created.get();
     REQUIRE(destinations->AddChild(std::move(created)).has_value());
 
+    // The snapshot on its own, timed (the plan below takes its own): what the games publish, by origin kind and canvas size.
+    const auto snapshotStart = std::chrono::steady_clock::now();
+    std::expected<ExportSnapshot, Error> snapshot = ExportSnapshotBuilder::Build(document, RequestFor(*destination, ExportMode::Everything), *table);
+    const double snapshotSeconds = Since(snapshotStart);
+    REQUIRE_MESSAGE(snapshot.has_value(), (snapshot ? "" : snapshot.error().ToString()));
+    const PublishedCounts published = CountPublished(*snapshot);
+    std::printf("RETRO_REAL_EXPORT snapshot %.2f s: publishes %zu cache file(s), %zu file(s) used in place, %zu composed mix picture(s); %zu snapshot problem(s)\n", snapshotSeconds,
+                published.cacheFiles, published.placeFiles, published.composed, snapshot->problems.size());
+    for (const auto& [canvas, count] : published.canvases)
+        std::printf("  composed at %d x %d: %zu\n", canvas.first, canvas.second, count);
+    std::fflush(stdout);
+
     // The source ROM folders, listed before (read only): <folder source>/<system> for each chosen system.
     std::vector<fs::path> sourceFolders;
     auto planned = ExportService::Plan(document, RequestFor(*destination, ExportMode::Everything), *table);
@@ -501,6 +629,7 @@ TEST_CASE("A real project can be exported to a trial folder (only with RETRO_REA
     REQUIRE(finalPlan.has_value());
     CHECK(finalPlan->IsEmpty());
 
+    CheckPublished(root, *snapshot, 25);
     for (const RetroSystem* system : chosen)
         CheckGameList(root, system->Name(), IncludedGames(*system));
 

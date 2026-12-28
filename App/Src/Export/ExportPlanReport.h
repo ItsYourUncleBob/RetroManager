@@ -63,6 +63,8 @@ struct ExportPlanReport
     [[nodiscard]] std::string HiddenRowsText() const;
     // One line per hidden row, for the Output panel.
     [[nodiscard]] std::vector<std::string> HiddenRowLines() const;
+    // The kind of a row for a mix picture that the export composes.
+    static constexpr const char* MixPictureKind = "mix picture";
     // "ROM", "media", ...
     [[nodiscard]] static std::string RoleName(ExportFileRole role);
 

@@ -9,7 +9,7 @@ Batocera disk images, an image browser, offline identification of games from DAT
 top-games lists, bulk commands, a games table), and exporting to a folder (ROMs, game lists, the sources' media, BIOS
 files), scraping images from ScreenScraper and LaunchBox into a shared cache, views to check and correct the
 scraped media, and mixes that compose several pictures of a game into one (marquees among them, with Pixelcade
-marquees as a source). Exporting the scraped and composed media is the stage that follows.
+marquees as a source), and exporting the scraped and composed media with the games.
 The plan is in `Docs/PlanningDocs/RetroManagerPlan.md`.
 
 ## Requirements
@@ -120,6 +120,16 @@ beside it), and with `KeepDeviceState` the device's play counts, favourites and 
 Batocera source `UseForBios`; the list of console BIOS files is read from its `bios/readme.txt`. For arcade games set
 `MameListXmlPath` of the Games Config to the output of `mame -listxml` of the device's MAME, or they are exported
 without their parent, BIOS and device sets (a warning says so). Nothing of that data is part of this repository.
+
+**Exporting media.** With `ExportMedia` on, the export publishes the scraped pictures of every slot that has an
+`OutputTag` and the pictures of every mix configuration with an `OutputTag`, to `roms/<system>/media/<tag>/<game's ROM
+name>.<ext>`, and names them in `gamelist.xml` under `<tag>`; they replace the medium a source carries for the same
+tag. Mix pictures are composed by the export itself, straight into the destination (the Media tab composes them in
+place; nothing is stored in the project), as PNG files of the mix's canvas size. The plan dialog shows how many media
+files are published from the scrape and how many pictures will be composed, with the sizes of the composed ones marked
+"about" (the real size is known when they are written); a game with no complete layout for a mix gets nothing for it,
+which the dialog notes without calling it a problem, and two configurations with one `OutputTag` are a serious problem.
+Export New Data writes a mix picture again only when the mix, its layers or the pictures they use changed.
 
 **Scraping** (`Docs/Design/Scraping.md`, `ScrapeCache.md`, `ScreenScraper.md`, `LaunchBox.md`). Set `ScrapeCacheRoot` of
 the project to an existing folder: the cache of downloaded images, in the format of the earlier RetroScraper tool, so

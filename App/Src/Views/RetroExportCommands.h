@@ -37,7 +37,8 @@ class RetroServiceCommands;
 //
 // The flow of one command (each step under its own dialog; nothing is written before the plan dialog's Export button is pressed):
 //   1. the destination is checked (ExportDestinationCheck): a problem is shown in a message dialog and nothing else happens;
-//   2. the plan is made under the modal progress dialog (ExportPlanJob; Cancel stops it);
+//   2. the plan is made under the modal progress dialog (ExportPlanJob; Cancel stops it): "Reading the project..." while the snapshot of the
+//      project is taken on the main thread, then the sources and the destination are read on a worker;
 //   3. the plan dialog (RetroExportPlanDialog) shows what would be added, replaced, removed and kept, the problems and the free space;
 //   4. Export runs the same plan object under the progress dialog (ExportRunJob; Cancel at file level);
 //   5. the summary and every failure and problem go to the Output panel, the status bar shows the summary, and Destination.LastExport is

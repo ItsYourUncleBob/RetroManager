@@ -66,8 +66,8 @@ exports to real devices.
 - [x] 3 Local origins (`ExportOriginKind`, gather/plan/copy/manifest)
 - [x] 4 Composing in the export (origin kind `Composed`, estimate, `ExportComposedMedia`, copy task, manifest kind `mix`; tests in `ExportMixTests.cpp`)
 - [x] 5 Game list (published tags replace the source's per tag; removal drops tags; the same for mixes)
-- [ ] 6 UI
-- [ ] 7 Documents, real-data test, trial
+- [x] 6 UI (plan summary and rows with "about", published/composed line, notes and duplicate tags checked, the snapshot under the progress dialog, `RetroExportMediaTests.cpp`; see Notes)
+- [ ] 7 Documents, real-data test, trial: documents (`Export.md`, README) and `RealExportTests` extended (counts only; not run); the trial is still to come
 - [ ] Exit: the full workflow, from new project to an updated device, in one application
 
 ## Notes / Open questions
@@ -92,3 +92,12 @@ The plan has everything the dialogs need; nothing here is wired yet.
 - **Progress** needs nothing: `bytesTotal` is the estimated total and `bytesDone` never passes it. The verify option does nothing for composed pictures (say so in its tooltip if the dialog has one).
 - **Snapshot cost:** the plan job already builds the snapshot on the main thread; with mixes it is longer (see the measurement); the progress dialog should be up before it starts.
 - Everything else in step 6 as written above; the stage's "generated" wording in the plan dialog text no longer applies.
+
+### Step 6 (UI), what was done
+
+- `ExportRunPlan::SummaryText`, `ExportPlanReport` and the plan table say "about" for sizes that include an estimate (`ExportRunPlan::SizeText`); the report has the line "Published media: N file(s) from the scrape, M mix picture(s) composed by the export" (only when there are any), rows of kind "mix picture" (detail "composed from the mix" for an Add), and the one media total row for many additions says how many files are mix pictures. `ExportPlanRow` got `sizeEstimated` and `composed`.
+- Notes stay last and are never counted; a duplicate output tag is `DuplicateDestination`, which `ExportPlanReport::IsSerious` already made serious, so Cancel is the default (tests added, no change needed).
+- The snapshot is now built by `ExportPlanJob` itself (first step: only the label "Reading the project..." so that the dialog is painted; second step: `ExportSnapshotBuilder::Build` on the main thread), through `RetroJobController::StartExportPlan(ExportRequest, command)`. A snapshot that cannot be made now reaches the user through the plan job's end (the same message dialog).
+- The export has no verify option in the UI, so there is no tooltip to word; the design document says it does not apply to mix pictures.
+- Tests: `App/Tests/Ui/RetroExportMediaTests.cpp` (end to end, with a screenshot case under `RETRO_SHOT_DIR`), new cases in `ExportPlanReportTests.cpp`.
+- Step 7: `RealExportTests.cpp` prints the media counts (see `Export.md`, "Trial run"); it was not run against anything.

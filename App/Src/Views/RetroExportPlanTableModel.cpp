@@ -101,7 +101,7 @@ std::string RetroExportPlanTableModel::CellText(int row, int column) const
     case PathColumn:
         return item.path;
     case SizeColumn:
-        return item.hasSize ? BrowserFormat::Size(item.size) : std::string();
+        return item.hasSize ? ExportRunPlan::SizeText(item.size, item.sizeEstimated) : std::string();
     case DetailColumn:
         return item.detail;
     default:

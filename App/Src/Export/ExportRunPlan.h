@@ -55,10 +55,15 @@ struct ExportRunPlan
     [[nodiscard]] bool IsEmpty() const;
     [[nodiscard]] std::size_t FilesToCopy() const { return added + replaced; }
     [[nodiscard]] std::size_t GameListsToWrite() const;
-    // A few lines for a summary: "add 12 files (3.2 GB), replace 1, remove 4, keep 2,310, 2 game lists to write".
+    // A few lines for a summary: "add 12 files (3.2 GB), replace 1, remove 4, keep 2,310, 2 game lists to write"; a size that includes the estimate
+    // of a composed picture reads "(about 3.2 GB)".
     [[nodiscard]] std::string SummaryText() const;
     // True when a problem makes the run a failure (see ExportProblem::isFailure).
     [[nodiscard]] bool HasFailureProblem() const;
+    // How many media files to add or replace are published from the scrape (files of the scrape cache, and files used where they are).
+    [[nodiscard]] std::size_t PublishedToCopy() const;
+    // A size for a text: "3.2 GB", or "about 3.2 GB" when `estimated` (the size includes the estimate of composed pictures).
+    [[nodiscard]] static std::string SizeText(std::uint64_t bytes, bool estimated);
 };
 
 } // namespace RetroManager

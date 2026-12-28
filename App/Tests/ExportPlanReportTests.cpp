@@ -481,3 +481,173 @@ TEST_CASE("building the report for 50,000 additions and 50,000 removals [perf]")
     CHECK(report.rows.size() == ExportPlanReport::DefaultChangeLimit + 1);
     CHECK(report.hiddenRows.size() == 50000 - ExportPlanReport::DefaultChangeLimit);
 }
+
+namespace
+{
+
+// A media file of the plan: published from the scrape (a cache file or a file used in place) or composed by the export (a mix picture, the size an estimate).
+ExportRunPlanItem MediaItem(const std::string& path, ExportAction action, ExportOriginKind kind, std::uint64_t size, const std::string& game)
+{
+    ExportRunPlanItem item = Owned(path, action, ExportFileRole::Media, "snes", game, size);
+    item.origin.kind = kind;
+    item.sizeEstimated = kind == ExportOriginKind::Composed;
+    if (kind == ExportOriginKind::Composed && action == ExportAction::Replace)
+        item.reason = "the mix or its pictures changed";
+    return item;
+}
+
+// PlanOf, with what the planner adds for composed pictures.
+ExportRunPlan MediaPlan(std::vector<ExportRunPlanItem> items)
+{
+    ExportRunPlan plan = PlanOf(items);
+    for (const ExportRunPlanItem& item : plan.items)
+    {
+        if ((item.action == ExportAction::Add || item.action == ExportAction::Replace) && item.origin.kind == ExportOriginKind::Composed)
+        {
+            ++plan.composedToCopy;
+            plan.bytesEstimated += item.size;
+        }
+    }
+    return plan;
+}
+
+} // namespace
+
+TEST_CASE("published and composed media: the summary line counts both and sizes that include an estimate say 'about'")
+{
+    const ExportRunPlan plan = MediaPlan({MediaItem("roms/snes/media/box/A.png", ExportAction::Add, ExportOriginKind::CacheFile, 2048, "A"),
+                                          MediaItem("roms/snes/media/marquee/A.png", ExportAction::Add, ExportOriginKind::PlaceFile, 4096, "A"),
+                                          MediaItem("roms/snes/media/mix/A.png", ExportAction::Add, ExportOriginKind::Composed, 1024 * 1024, "A"),
+                                          Owned("roms/snes/A.sfc", ExportAction::Add, ExportFileRole::Rom, "snes", "A", 4096)});
+    REQUIRE(plan.composedToCopy == 1);
+    CHECK(plan.PublishedToCopy() == 2);
+    const ExportPlanReport report = ExportPlanReport::Build(plan, std::nullopt);
+    CHECK(HasLine(report, "Published media: 2 file(s) from the scrape, 1 mix picture(s) composed by the export"));
+    CHECK(HasLine(report, "Media: add 3 (about 1.0 MB)"));
+    CHECK(HasLine(report, "ROMs and ROM sets: add 1 (4.0 KB)"));
+    CHECK(HasLine(report, "To write: about 1.0 MB"));
+    CHECK(plan.SummaryText().find("add 4 file(s) (about 1.0 MB)") != std::string::npos);
+
+    // the free-space warning says it too
+    const ExportPlanReport tight = ExportPlanReport::Build(plan, 1024);
+    CHECK(tight.doesNotFit);
+    CHECK(HasLine(tight, "WARNING: the files to write (about 1.0 MB) do not fit"));
+
+    // nothing estimated: no "about", and no line about published media for a plan with none
+    const ExportRunPlan plain = MediaPlan({Owned("roms/snes/media/x.png", ExportAction::Add, ExportFileRole::Media, "snes", "X", 4096)});
+    const ExportPlanReport plainReport = ExportPlanReport::Build(plain, std::nullopt);
+    CHECK_FALSE(HasLine(plainReport, "about"));
+    CHECK_FALSE(HasLine(plainReport, "Published media"));
+    CHECK(plain.SummaryText().find("about") == std::string::npos);
+
+    // only one of the two
+    const ExportRunPlan onlyScraped = MediaPlan({MediaItem("roms/snes/media/box/A.png", ExportAction::Add, ExportOriginKind::CacheFile, 2048, "A")});
+    CHECK(HasLine(ExportPlanReport::Build(onlyScraped, std::nullopt), "Published media: 1 file(s) from the scrape"));
+    CHECK_FALSE(HasLine(ExportPlanReport::Build(onlyScraped, std::nullopt), "composed by the export"));
+    const ExportRunPlan onlyComposed = MediaPlan({MediaItem("roms/snes/media/mix/A.png", ExportAction::Add, ExportOriginKind::Composed, 2048, "A")});
+    CHECK(HasLine(ExportPlanReport::Build(onlyComposed, std::nullopt), "Published media: 1 mix picture(s) composed by the export"));
+}
+
+TEST_CASE("the row of a composed picture says it is a mix picture and its size is an estimate; a replaced one gives the reason")
+{
+    const ExportRunPlan plan = MediaPlan({MediaItem("roms/snes/media/mix/A.png", ExportAction::Add, ExportOriginKind::Composed, 1363149, "A"),
+                                          MediaItem("roms/snes/media/mix/B.png", ExportAction::Replace, ExportOriginKind::Composed, 1363149, "B"),
+                                          MediaItem("roms/snes/media/box/A.png", ExportAction::Add, ExportOriginKind::CacheFile, 2048, "A")});
+    const ExportPlanReport report = ExportPlanReport::Build(plan, std::nullopt);
+    bool added = false;
+    bool replaced = false;
+    bool scraped = false;
+    for (const ExportPlanRow& row : report.rows)
+    {
+        if (row.path == "roms/snes/media/mix/A.png")
+        {
+            added = true;
+            CHECK(row.kind == "mix picture");
+            CHECK(row.detail == "composed from the mix");
+            CHECK(row.sizeEstimated);
+        }
+        else if (row.path == "roms/snes/media/mix/B.png")
+        {
+            replaced = true;
+            CHECK(row.action == ExportPlanRowAction::Replace);
+            CHECK(row.kind == "mix picture");
+            CHECK(row.detail == "the mix or its pictures changed");
+            CHECK(row.sizeEstimated);
+        }
+        else
+        {
+            scraped = true;
+            CHECK(row.kind == "media");
+            CHECK_FALSE(row.sizeEstimated);
+        }
+    }
+    CHECK(added);
+    CHECK(replaced);
+    CHECK(scraped);
+    CHECK(ExportRunPlan::SizeText(1363149, true) == "about 1.3 MB");
+    CHECK(ExportRunPlan::SizeText(1363149, false) == "1.3 MB");
+}
+
+TEST_CASE("many additions: the media total counts the composed pictures and the estimate; the ROM rows do not")
+{
+    std::vector<ExportRunPlanItem> items;
+    for (int i = 0; i < 20; ++i)
+    {
+        items.push_back(MediaItem("roms/snes/media/box/g" + std::to_string(100 + i) + ".png", ExportAction::Add, ExportOriginKind::CacheFile, 100, "G" + std::to_string(i)));
+        items.push_back(MediaItem("roms/snes/media/mix/g" + std::to_string(100 + i) + ".png", ExportAction::Add, ExportOriginKind::Composed, 5000, "G" + std::to_string(i)));
+        items.push_back(Owned("roms/snes/g" + std::to_string(100 + i) + ".sfc", ExportAction::Add, ExportFileRole::Rom, "snes", "G" + std::to_string(i), 10));
+    }
+    const ExportRunPlan plan = MediaPlan(items);
+    const ExportPlanReport report = ExportPlanReport::Build(plan, std::nullopt);
+    REQUIRE(report.addsSummarized);
+    const ExportPlanRow* media = nullptr;
+    const ExportPlanRow* roms = nullptr;
+    for (const ExportPlanRow& row : report.rows)
+    {
+        if (row.kind == "media")
+            media = &row;
+        else if (row.kind == "ROMs")
+            roms = &row;
+    }
+    REQUIRE(media != nullptr);
+    REQUIRE(roms != nullptr);
+    CHECK(media->count == 40);
+    CHECK(media->composed == 20);
+    CHECK(media->sizeEstimated);
+    CHECK(media->detail.find("20 of them are mix pictures composed by the export") != std::string::npos);
+    CHECK(roms->count == 20);
+    CHECK(roms->composed == 0);
+    CHECK_FALSE(roms->sizeEstimated);
+    CHECK(roms->detail.find("mix picture") == std::string::npos);
+    CHECK(report.addCount == 60);
+}
+
+TEST_CASE("notes about games without a layout come last and never count; a duplicate output tag is serious and makes Cancel the default")
+{
+    ExportRunPlan plan = MediaPlan({MediaItem("roms/snes/media/mix/A.png", ExportAction::Add, ExportOriginKind::Composed, 2048, "A")});
+    ExportProblem note;
+    note.kind = ExportProblemKind::Note;
+    note.system = "snes";
+    note.message = "1 game(s) have no complete layout for Marquee; nothing is published for them";
+    plan.problems.push_back(note);
+    ExportPlanReport report = ExportPlanReport::Build(plan, std::nullopt);
+    CHECK(report.noteCount == 1);
+    CHECK(report.ProblemCount() == 0);
+    CHECK_FALSE(report.hasSeriousProblems);
+    CHECK_FALSE(report.CancelIsDefault());
+    REQUIRE(report.rows.size() == 2);
+    CHECK(report.rows.back().action == ExportPlanRowAction::Note);
+    CHECK(report.rows.back().detail.find("no complete layout for Marquee") != std::string::npos);
+
+    ExportProblem duplicate;
+    duplicate.kind = ExportProblemKind::DuplicateDestination;
+    duplicate.system = "snes";
+    duplicate.message = "'Box' and 'Marquee' have the same output tag 'marquee'; 'Box' (the first) publishes to it";
+    plan.problems.push_back(duplicate);
+    report = ExportPlanReport::Build(plan, std::nullopt);
+    CHECK(report.problemCount == 1);
+    CHECK(report.noteCount == 1);
+    CHECK(report.hasSeriousProblems);
+    CHECK(report.CancelIsDefault());
+    CHECK(report.rows.back().action == ExportPlanRowAction::Note);
+}

@@ -12,7 +12,6 @@
 #include "Export/ExportDestinationCheck.h"
 #include "Export/ExportPathRules.h"
 #include "Export/ExportPlanReport.h"
-#include "Export/ExportSnapshotBuilder.h"
 #include "GDCommandStack.h"
 #include "GDDocument.h"
 #include "GDSelection.h"
@@ -188,14 +187,9 @@ void RetroExportCommands::Begin(const UniqueId& destination)
     ExportRequest request;
     request.destination = destination;
     request.mode = m_mode;
-    std::expected<ExportSnapshot, Error> snapshot = ExportSnapshotBuilder::Build(*document, request, RetroSystemTableService::Table());
-    if (!snapshot)
-    {
-        Fail(snapshot.error().ToString());
-        return;
-    }
+    // The plan job reads the project into the snapshot itself, under the progress dialog (it takes seconds for a large project with mixes).
     m_stage = Stage::Planning;
-    if (!m_services.Jobs().StartExportPlan(std::make_shared<const ExportSnapshot>(std::move(*snapshot)), CommandText(": plan")))
+    if (!m_services.Jobs().StartExportPlan(request, CommandText(": plan")))
         m_stage = Stage::Idle;
 }
 

@@ -26,14 +26,18 @@ struct Area
     std::uint64_t addBytes = 0;
     std::uint64_t replaceBytes = 0;
     std::uint64_t removeBytes = 0;
+    // The sizes include the estimate of a composed picture.
+    bool addEstimated = false;
+    bool replaceEstimated = false;
+    std::size_t composed = 0;
 
     bool Any() const { return add + replace + remove + keep + conflict != 0; }
 };
 
 std::string AreaText(const char* name, const Area& area)
 {
-    std::string text = std::format("{}: add {} ({}), replace {} ({}), remove {} ({}), keep {}", name, area.add, BrowserFormat::Size(area.addBytes), area.replace,
-                                   BrowserFormat::Size(area.replaceBytes), area.remove, BrowserFormat::Size(area.removeBytes), area.keep);
+    std::string text = std::format("{}: add {} ({}), replace {} ({}), remove {} ({}), keep {}", name, area.add, ExportRunPlan::SizeText(area.addBytes, area.addEstimated), area.replace,
+                                   ExportRunPlan::SizeText(area.replaceBytes, area.replaceEstimated), area.remove, BrowserFormat::Size(area.removeBytes), area.keep);
     if (area.conflict != 0)
         text += std::format(", {} in the way", area.conflict);
     return text;
@@ -97,7 +101,16 @@ void AddItemRow(ExportPlanReport& report, const ExportRunPlanItem& item, std::ve
     row.path = item.path;
     row.size = item.size;
     row.hasSize = true;
+    row.sizeEstimated = item.sizeEstimated;
     row.detail = item.reason;
+    // A mix picture is made by the export, not copied: its row says so.
+    if (item.role == ExportFileRole::Media && item.origin.kind == ExportOriginKind::Composed && (action == ExportPlanRowAction::Add || action == ExportPlanRowAction::Replace))
+    {
+        row.kind = ExportPlanReport::MixPictureKind;
+        row.composed = 1;
+        if (action == ExportPlanRowAction::Add)
+            row.detail = "composed from the mix";
+    }
     // The additions are kept apart: when there are many they are shown as totals.
     (action == ExportPlanRowAction::Add ? adds : report.rows).push_back(std::move(row));
 }
@@ -108,7 +121,7 @@ std::vector<ExportPlanRow> SummarizeAdds(const std::vector<ExportPlanRow>& adds)
     std::map<std::string, ExportPlanRow> byKey;
     for (const ExportPlanRow& add : adds)
     {
-        const bool media = add.kind == "media";
+        const bool media = add.kind == "media" || add.kind == ExportPlanReport::MixPictureKind;
         const bool bios = add.kind == "BIOS";
         const std::string key = media ? "2" : (bios ? "3" : "1" + add.system);
         ExportPlanRow& total = byKey[key];
@@ -123,11 +136,15 @@ std::vector<ExportPlanRow> SummarizeAdds(const std::vector<ExportPlanRow>& adds)
         }
         ++total.count;
         total.size += add.size;
+        total.sizeEstimated = total.sizeEstimated || add.sizeEstimated;
+        total.composed += add.composed;
     }
     std::vector<ExportPlanRow> result;
     for (auto& [key, total] : byKey)
     {
         total.path = std::format("{} files", total.count);
+        if (total.composed != 0)
+            total.detail += std::format("; {} of them {} composed by the export", total.composed, total.composed == 1 ? "is a mix picture" : "are mix pictures");
         result.push_back(std::move(total));
     }
     return result;
@@ -288,10 +305,12 @@ ExportPlanReport ExportPlanReport::Build(const ExportRunPlan& plan, std::optiona
         case ExportAction::Add:
             ++area->add;
             area->addBytes += item.size;
+            area->addEstimated = area->addEstimated || item.sizeEstimated;
             break;
         case ExportAction::Replace:
             ++area->replace;
             area->replaceBytes += item.size;
+            area->replaceEstimated = area->replaceEstimated || item.sizeEstimated;
             break;
         case ExportAction::Remove:
             ++area->remove;
@@ -315,6 +334,16 @@ ExportPlanReport ExportPlanReport::Build(const ExportRunPlan& plan, std::optiona
         report.lines.push_back(AreaText("ROMs and ROM sets", roms));
     if (media.Any())
         report.lines.push_back(AreaText("Media", media));
+    const std::size_t published = plan.PublishedToCopy();
+    if (published != 0 || plan.composedToCopy != 0)
+    {
+        std::string text = "Published media:";
+        if (published != 0)
+            text += std::format(" {} file(s) from the scrape", published);
+        if (plan.composedToCopy != 0)
+            text += std::format("{} {} mix picture(s) composed by the export", published != 0 ? "," : "", plan.composedToCopy);
+        report.lines.push_back(std::move(text));
+    }
     if (bios.Any())
         report.lines.push_back(AreaText("BIOS files", bios));
     std::size_t listsWritten = 0;
@@ -341,11 +370,12 @@ ExportPlanReport ExportPlanReport::Build(const ExportRunPlan& plan, std::optiona
     }
     if (plan.forgotten != 0)
         report.lines.push_back(std::format("{} file(s) the manifest knows are gone or changed at the destination and are no longer tracked", plan.forgotten));
-    report.lines.push_back(std::format("To write: {}{}", BrowserFormat::Size(plan.bytesToCopy), freeBytes ? std::format(", free at the destination: {}", BrowserFormat::Size(*freeBytes)) : std::string()));
+    const std::string toWrite = ExportRunPlan::SizeText(plan.bytesToCopy, plan.bytesEstimated != 0);
+    report.lines.push_back(std::format("To write: {}{}", toWrite, freeBytes ? std::format(", free at the destination: {}", BrowserFormat::Size(*freeBytes)) : std::string()));
     if (freeBytes && *freeBytes < plan.bytesToCopy)
     {
         report.doesNotFit = true;
-        report.lines.push_back(std::format("WARNING: the files to write ({}) do not fit in the free space ({})", BrowserFormat::Size(plan.bytesToCopy), BrowserFormat::Size(*freeBytes)));
+        report.lines.push_back(std::format("WARNING: the files to write ({}) do not fit in the free space ({})", toWrite, BrowserFormat::Size(*freeBytes)));
     }
     if (plan.removed != 0)
         report.lines.push_back(std::format("{} file(s) written by an earlier export are no longer wanted and will be removed ({})", plan.removed, BrowserFormat::Size(plan.bytesToRemove)));

@@ -10,8 +10,8 @@
 #include "Dialogs/GDEDialog.h"
 #include "Export/ExportOptions.h"
 #include "Export/ExportRunPlan.h"
+#include "Export/ExportRequest.h"
 #include "Export/ExportRunResult.h"
-#include "Export/ExportSnapshot.h"
 #include "Hashing/HashGamesTypes.h"
 #include "Identify/IdentifyTypes.h"
 #include "Import/ImportRequest.h"
@@ -64,8 +64,10 @@ public:
     // Applies a bulk curation plan under the progress dialog.
     bool StartBulk(BulkPlan plan, std::string command);
 
-    // Makes the plan of an export (reads the sources and the destination, writes nothing) under the progress dialog.
-    bool StartExportPlan(std::shared_ptr<const ExportSnapshot> snapshot, std::string command);
+    // Makes the plan of an export under the progress dialog (writes nothing): the job reads the project into a snapshot first (on the main
+    // thread, after the dialog has been painted with "Reading the project..."), then the sources and the destination. A project that cannot be
+    // exported ends the job without a plan, with the reason in ExportPlanFinished.
+    bool StartExportPlan(ExportRequest request, std::string command);
     // Runs a plan under the progress dialog.
     bool StartExportRun(std::shared_ptr<const ExportRunPlan> plan, ExportOptions options, std::string command);
 
