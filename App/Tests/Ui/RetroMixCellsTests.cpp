@@ -7,7 +7,6 @@
 
 #include "Application/GDEThumbnailCache.h"
 #include "Commands/GDECommandRegistry.h"
-#include "Dialogs/GDEMessageDialog.h"
 #include "GDSetPropertyCommand.h"
 #include "Menus/GDEMenuModel.h"
 #include "Tree/GDEProjectTree.h"
@@ -34,9 +33,14 @@ int MixItem(UiMixFixture& f)
     return f.Media().Model().ItemOfNode(f.config);
 }
 
-fs::path OutputOf(UiMixFixture& f, const std::string& game)
+// The PNG files under the project folder that are not the scrape cache's (the made-up sources): a composed picture is never one of them.
+std::size_t PicturesBesideProject(UiMixFixture& f)
 {
-    return f.mix.ProjectFolder() / "Generated" / "snes" / "marquee" / (game + ".png");
+    std::size_t count = 0;
+    for (const auto& entry : fs::recursive_directory_iterator(f.mix.ProjectFolder()))
+        if (entry.is_regular_file() && entry.path().extension() == ".png" && entry.path().generic_string().find("/cache/") == std::string::npos)
+            ++count;
+    return count;
 }
 
 bool Enabled(UiMixFixture& f, std::string_view id)
@@ -67,7 +71,7 @@ TEST_SUITE("RetroMixCells")
         CHECK(media.Model().CellAt(0)->isMix);
         const RetroMediaCellLook look = media.Model().Look(item);
         CHECK(look.line1 == "Marquee (mix: Marquee Mix)");
-        CHECK(look.line2 == "Not generated - Marquee Mix");
+        CHECK(look.line2 == "Marquee Mix");
         CHECK_FALSE(look.line2Warning);
         CHECK(look.line3 == "Output: marquee");
         CHECK(look.file.starts_with("mix:"));
@@ -75,13 +79,13 @@ TEST_SUITE("RetroMixCells")
         CHECK_FALSE(look.locked);
         CHECK_FALSE(look.alternatives);
         const std::string tip = media.Model().ToolTipOfItem(item);
-        CHECK(tip.find("Output: Generated/snes/marquee/Mystic Quest.png") != std::string::npos);
+        CHECK(tip.find("Marquee (mix: Marquee Mix): Marquee Mix.") == 0);
+        CHECK(tip.find("Generated") == std::string::npos);
         CHECK(media.Model().SizeText(item).empty());
         CHECK_FALSE(media.CanViewAlternatives(item));
         CHECK_FALSE(media.CanUseLocalImage(item));
         CHECK_FALSE(media.CanLock(item));
         CHECK(media.CanEditMix(item));
-        CHECK(media.CanRegenerateMix(item));
     }
 
     TEST_CASE("The thumbnail of a mix cell is the composite of the game, made on a worker")
@@ -101,6 +105,40 @@ TEST_SUITE("RetroMixCells")
         CHECK(TestPixels::At(*image, 100, 50).b == 255);
         // The same picture is asked for by its tag, so another request is served from the cache.
         CHECK(media.Thumbnails().Request(look.file, look.loader) != nullptr);
+        // Composed in memory from the plan: no file of the picture exists anywhere (no Generated folder, no picture beside the project's cache).
+        CHECK_FALSE(fs::exists(f.mix.ProjectFolder() / "Generated"));
+        CHECK(PicturesBesideProject(f) == 0);
+    }
+
+    TEST_CASE("The key of a mix picture is its tag: the same layout is served from the cache, a changed layer composes again, and Undo finds the first picture")
+    {
+        UiMixFixture f("UiMixKey");
+        f.Select(f.mystic);
+        RetroMediaPanel& media = f.Media();
+        const RetroMediaCellLook first = media.Model().Look(MixItem(f));
+        REQUIRE(first.file.starts_with("mix:"));
+        CHECK(first.file == RetroMixThumbnailLoader::KeyOf(media.Model().MixOf(*media.Model().CellAt(MixItem(f)))->tag));
+        CHECK(media.Thumbnails().Request(first.file, first.loader) == nullptr);
+        REQUIRE(f.PumpUntil([&] { return media.Thumbnails().StateOf(first.file) == GDEThumbnailState::Ready; }));
+        // Selecting the game again rebuilds the cells: the tag is the same, so the picture is there at once (no recomposition).
+        f.Select(f.zeta);
+        f.Select(f.mystic);
+        const RetroMediaCellLook again = media.Model().Look(MixItem(f));
+        CHECK(again.file == first.file);
+        CHECK(media.Thumbnails().Request(again.file, again.loader) != nullptr);
+        // A layer property changes the picture and its key.
+        auto command = GDSetPropertyCommand::Create(*f.Find<MixLayer>(f.logo)->Transform(), "Pos", Value::From(Vector2{4.0f, 2.0f}));
+        REQUIRE(command.has_value());
+        f.ui.editor->Stack().Execute(std::move(*command));
+        f.ui.Settle();
+        const RetroMediaCellLook changed = media.Model().Look(MixItem(f));
+        CHECK(changed.file != first.file);
+        CHECK(media.Thumbnails().Request(changed.file, changed.loader) == nullptr);
+        REQUIRE(f.PumpUntil([&] { return media.Thumbnails().StateOf(changed.file) == GDEThumbnailState::Ready; }));
+        f.ui.editor->Stack().Undo();
+        f.ui.Settle();
+        CHECK(media.Model().Look(MixItem(f)).file == first.file);
+        CHECK(PicturesBesideProject(f) == 0);
     }
 
     TEST_CASE("A game with no layout gets a cell that cannot be built: no thumbnail, the missing look, the reason in the tooltip")
@@ -127,68 +165,11 @@ TEST_SUITE("RetroMixCells")
         CHECK(media.CanEditMix(item));
         // The marquee cell of the same game uses its fallback and has a picture.
         const RetroMediaCellLook marquee = media.Model().Look(MixItem(f));
-        CHECK(marquee.line2 == "Not generated - fallback: Plain");
+        CHECK(marquee.line2 == "fallback: Plain");
         CHECK(marquee.file.starts_with("mix:"));
         // Mystic Quest has the logo: its Banner cell can be built.
         f.Select(f.mystic);
         CHECK(media.Model().Look(media.Model().ItemOfNode(bannerId)).file.starts_with("mix:"));
-    }
-
-    TEST_CASE("Regenerate makes the file of this output, the cell becomes Generated, and the project is untouched")
-    {
-        UiMixFixture f("UiMixRegenerate");
-        f.Select(f.mystic);
-        RetroMediaPanel& media = f.Media();
-        const std::size_t undo = f.UndoCount();
-        REQUIRE(media.RegenerateMix(MixItem(f)));
-        // A job runs under the modal progress dialog; the scrape commands are held back meanwhile.
-        CHECK(f.Commands().IsRunning());
-        CHECK(f.extensions->Scrape().IsBusy());
-        CHECK_FALSE(f.Commands().CanRegenerate());
-        CHECK_FALSE(f.extensions->Scrape().CanScrapeProject());
-        REQUIRE(f.WaitForRuns(1));
-        CHECK(fs::is_regular_file(OutputOf(f, "Mystic Quest")));
-        CHECK_FALSE(fs::exists(OutputOf(f, "Zeta Quest")));
-        CHECK(f.Commands().LastReport().generated.size() == 1);
-        CHECK(f.Commands().LastStatus() == "Mix images: 1 generated, 0 up to date, 0 removed, 0 cannot be built");
-        CHECK(f.Commands().LastLogText().find("Regenerate Mix Image (Mystic Quest)") != std::string::npos);
-        CHECK_FALSE(f.extensions->Scrape().IsBusy());
-        const RetroMediaCellLook look = media.Model().Look(MixItem(f));
-        CHECK(look.line2 == "Generated - Marquee Mix");
-        // The generated file is the thumbnail now: loaded, not composed.
-        CHECK(media.Model().MixOf(*media.Model().CellAt(MixItem(f)))->fileCurrent);
-        // The project did not change: no undo step, not dirty.
-        CHECK(f.UndoCount() == undo);
-        CHECK_FALSE(f.Document().IsDirty());
-        // Nothing is written outside the Generated folder.
-        std::size_t outside = 0;
-        for (const auto& entry : fs::recursive_directory_iterator(f.mix.ProjectFolder()))
-            if (entry.is_regular_file() && entry.path().extension() == ".png" && entry.path().generic_string().find("/Generated/") == std::string::npos &&
-                entry.path().generic_string().find("/cache/") == std::string::npos)
-                ++outside;
-        CHECK(outside == 0);
-    }
-
-    TEST_CASE("A property change makes the generated cell stale")
-    {
-        UiMixFixture f("UiMixStale");
-        f.Select(f.mystic);
-        RetroMediaPanel& media = f.Media();
-        REQUIRE(media.RegenerateMix(MixItem(f)));
-        REQUIRE(f.WaitForRuns(1));
-        CHECK(media.Model().Look(MixItem(f)).line2 == "Generated - Marquee Mix");
-        auto command = GDSetPropertyCommand::Create(*f.Find<MixLayer>(f.logo)->Transform(), "Pos", Value::From(Vector2{4.0f, 2.0f}));
-        REQUIRE(command.has_value());
-        f.ui.editor->Stack().Execute(std::move(*command));
-        f.ui.Settle();
-        const RetroMediaCellLook look = media.Model().Look(MixItem(f));
-        CHECK(look.line2 == "Stale - Marquee Mix");
-        CHECK(look.line2Warning);
-        // The stale picture is the new composite, not the old file.
-        CHECK_FALSE(media.Model().MixOf(*media.Model().CellAt(MixItem(f)))->fileCurrent);
-        f.ui.editor->Stack().Undo();
-        f.ui.Settle();
-        CHECK(media.Model().Look(MixItem(f)).line2 == "Generated - Marquee Mix");
     }
 
     TEST_CASE("Edit Mix (menu and double click) opens the Mix tab for the cell's mix with this game as the preview game")
@@ -217,7 +198,7 @@ TEST_SUITE("RetroMixCells")
         CHECK(f.Panel().MixId() == f.marquee);
     }
 
-    TEST_CASE("The context menu of a mix cell has Edit Mix and Regenerate and none of the image entries")
+    TEST_CASE("The context menu of a mix cell has Edit Mix and none of the image entries")
     {
         UiMixFixture f("UiMixMenu");
         f.Select(f.mystic);
@@ -228,10 +209,10 @@ TEST_SUITE("RetroMixCells")
             if (entry.kind == GDEMenuItem::Kind::Custom)
             {
                 labels.push_back(entry.label);
-                if (entry.tag == RetroMediaPanel::TagEditMix || entry.tag == RetroMediaPanel::TagRegenerateMix)
+                if (entry.tag == RetroMediaPanel::TagEditMix)
                     CHECK(entry.enabled);
             }
-        CHECK(labels == std::vector<std::string>{"&Edit Mix", "&Regenerate", "&Scrape Game"});
+        CHECK(labels == std::vector<std::string>{"&Edit Mix", "&Scrape Game"});
         // A slot cell keeps its menu.
         GDEMenuModel slot;
         f.Media().BuildMenuFor(0, slot);
@@ -255,7 +236,7 @@ TEST_SUITE("RetroMixCells")
         for (const GDEMenuItem& item : submenu->children)
             if (item.kind == GDEMenuItem::Kind::Command)
                 ids.push_back(item.commandId);
-        CHECK(ids == std::vector<std::string>{"Retro.RegenerateStaleMixImages", "Retro.RegenerateAllMixImages", "Retro.AddMarqueeMix"});
+        CHECK(ids == std::vector<std::string>{"Retro.AddMarqueeMix"});
         for (const std::string& id : ids)
         {
             const GDECommand* command = f.ui.editor->Application().Commands().Find(id);
@@ -273,106 +254,20 @@ TEST_SUITE("RetroMixCells")
         CHECK(found);
     }
 
-    TEST_CASE("Regenerate Stale and All by scope: the selected game, the selected system, the project")
-    {
-        UiMixFixture f("UiMixScopes");
-        // Mystic Quest and Zeta Quest both have a layout (Zeta Quest the fallback), so every output is made.
-        f.Select(f.mystic);
-        f.Commands().RegenerateStale();
-        REQUIRE(f.WaitForRuns(1));
-        CHECK(f.Commands().LastReport().generated.size() == 1);
-        CHECK(f.Commands().LastStatus() == "Mix images: 1 generated, 0 up to date, 0 removed, 0 cannot be built");
-        CHECK(fs::is_regular_file(OutputOf(f, "Mystic Quest")));
-        CHECK_FALSE(fs::exists(OutputOf(f, "Zeta Quest")));
-
-        // The system: Mystic Quest is current, Zeta Quest is made.
-        f.Select(f.mix.snes->Id());
-        f.Commands().RegenerateStale();
-        REQUIRE(f.WaitForRuns(2));
-        CHECK(f.Commands().LastReport().generated.size() == 1);
-        CHECK(f.Commands().LastReport().upToDate == 1);
-        CHECK(fs::is_regular_file(OutputOf(f, "Zeta Quest")));
-
-        // The project (nothing selected that names games or systems): All makes every picture again.
-        f.ui.editor->Selection().Clear();
-        f.Commands().RegenerateAll();
-        REQUIRE(f.WaitForRuns(3));
-        CHECK(f.Commands().LastReport().generated.size() == 2);
-        CHECK(f.Commands().LastLogText().find("Regenerate All Mix Images (project)") != std::string::npos);
-        CHECK(f.Commands().LastLogText().find("Mix images: 2 generated") != std::string::npos);
-        // Stale again finds everything current.
-        f.Commands().RegenerateStale();
-        REQUIRE(f.WaitForRuns(4));
-        CHECK(f.Commands().LastReport().generated.empty());
-        CHECK(f.Commands().LastReport().upToDate == 2);
-        CHECK_FALSE(f.Document().IsDirty());
-        // The cells of the open game were told.
-        f.Select(f.zeta);
-        CHECK(f.Media().Model().Look(MixItem(f)).line2.starts_with("Generated"));
-    }
-
-    TEST_CASE("A cancelled run ends cleanly and leaves the scrape commands usable")
-    {
-        UiMixFixture f("UiMixCancel");
-        f.ui.editor->Selection().Clear();
-        f.Commands().RegenerateAll();
-        REQUIRE(f.Commands().IsRunning());
-        REQUIRE(f.ui.editor->Application().Jobs().IsIdle() == false);
-        // Cancel at once (before the loop ran): the report says what was not looked at, or the run was too fast and finished.
-        f.extensions->Services().Jobs().Job()->Cancel();
-        REQUIRE(f.WaitForRuns(1));
-        // The run was cancelled before it ran (nothing was made), or it was too fast and every output was looked at.
-        const MixGenerateReport& report = f.Commands().LastReport();
-        CHECK((report.Total() == 2 || f.Commands().LastStatus().find("cancelled") != std::string::npos));
-        CHECK_FALSE(f.Commands().IsRunning());
-        CHECK_FALSE(f.extensions->Scrape().IsBusy());
-        CHECK_FALSE(f.Document().IsDirty());
-        CHECK(f.Commands().CanRegenerate());
-    }
-
-    TEST_CASE("A project that was never saved says so and does nothing")
-    {
-        UiMixFixture f("UiMixUnsaved");
-        f.ui.editor->Documents().NewOfClass("RetroProject");
-        f.ui.document = f.ui.editor->Documents().Current();
-        REQUIRE(f.ui.document != nullptr);
-        REQUIRE(f.ui.document->Path().empty());
-        f.ui.Settle();
-        const std::size_t undo = f.UndoCount();
-        f.Commands().RegenerateAll();
-        REQUIRE(f.Commands().MessageDialog() != nullptr);
-        CHECK(f.Commands().LastLogText().find("has not been saved") != std::string::npos);
-        CHECK(f.Commands().LastStatus().find("Save the project first") != std::string::npos);
-        CHECK_FALSE(f.Commands().IsRunning());
-        CHECK_FALSE(f.extensions->Scrape().IsBusy());
-        CHECK(f.UndoCount() == undo);
-        CHECK(f.Commands().RunCount() == 0);
-        // The message blocks further commands until it is closed.
-        CHECK_FALSE(f.Commands().CanRegenerate());
-        f.Commands().MessageDialog()->Close(GDEDialogResult::Close);
-        f.ui.Settle();
-        CHECK(f.Commands().CanRegenerate());
-    }
-
-    TEST_CASE("The commands are disabled while a scrape holds the cache, and without a project")
+    TEST_CASE("Add Marquee Mix is disabled while a scrape holds the cache, and without a project")
     {
         UiMixFixture f("UiMixExclusive");
-        CHECK(Enabled(f, RetroMixCommands::RegenerateStaleId));
+        CHECK(Enabled(f, RetroMixCommands::AddMarqueeMixId));
         REQUIRE(f.extensions->Scrape().BeginExternalRun());
-        CHECK_FALSE(Enabled(f, RetroMixCommands::RegenerateStaleId));
-        CHECK_FALSE(Enabled(f, RetroMixCommands::RegenerateAllId));
         CHECK_FALSE(Enabled(f, RetroMixCommands::AddMarqueeMixId));
-        f.Commands().RegenerateAll();
-        CHECK_FALSE(f.Commands().IsRunning());
         f.extensions->Scrape().EndExternalRun();
-        CHECK(Enabled(f, RetroMixCommands::RegenerateStaleId));
+        CHECK(Enabled(f, RetroMixCommands::AddMarqueeMixId));
 
         // Without a project nothing is enabled.
         f.ui.editor->Documents().RequestClose();
         f.ui.document = nullptr;
         f.ui.Settle();
-        for (const std::string_view id : {RetroMixCommands::RegenerateStaleId, RetroMixCommands::RegenerateAllId, RetroMixCommands::AddMarqueeMixId})
-            CHECK_FALSE(Enabled(f, id));
+        CHECK_FALSE(Enabled(f, RetroMixCommands::AddMarqueeMixId));
     }
 
     TEST_CASE("Add Marquee Mix from the command: one undo step, the new mix is shown, a second run adds no second tag")

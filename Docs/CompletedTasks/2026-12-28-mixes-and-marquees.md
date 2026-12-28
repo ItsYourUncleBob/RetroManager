@@ -140,3 +140,5 @@ last code commit.
 
 Known limits carried forward are in the Notes above. For stage 9: `MixOutputs::RomStem` should be shared with the export, and
 `PixelcadeReviewList` treats the system-images scope like the whole project.
+
+Superseded in stage 9 (D29, 2026-12-28): at the user's request the Generated folder, its index, the Regenerate commands and the generated / stale states were removed; mix pictures are composed live in the Mix and Media tabs and by the export.

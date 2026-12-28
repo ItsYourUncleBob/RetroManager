@@ -42,12 +42,8 @@ void RetroMediaCellModel::Take(ResolvedSlots resolved, std::vector<MixCell> mixC
         cell.isMix = true;
         cell.toolTip = mix.ToolTip();
         m_cells.push_back(std::move(cell));
-        if (!mix.HasPicture())
-            m_mixLoaders.push_back(nullptr);
-        else if (mix.fileCurrent)
-            m_mixLoaders.push_back(std::make_shared<RetroMixThumbnailLoader>(mix.outputFile));
-        else
-            m_mixLoaders.push_back(std::make_shared<RetroMixThumbnailLoader>(mix.plan));
+        // The picture is composed from the plan on a worker; nothing is read from a file.
+        m_mixLoaders.push_back(mix.HasPicture() ? std::make_shared<RetroMixThumbnailLoader>(mix.plan) : nullptr);
     }
     m_alternatives.assign(m_cells.size(), -1);
     m_sizes.assign(m_cells.size(), std::string());
@@ -167,7 +163,7 @@ RetroMediaCellLook RetroMediaCellModel::Look(int item) const
         return look;
     if (const MixCell* mix = MixOf(*cell))
     {
-        // The picture is asked for by its tag: the loader composes it (or reads the generated file) on a worker.
+        // The picture is asked for by its tag: the loader composes it on a worker.
         if (mix->HasPicture())
         {
             look.file = RetroMixThumbnailLoader::KeyOf(mix->tag);
@@ -177,7 +173,7 @@ RetroMediaCellLook RetroMediaCellModel::Look(int item) const
             look.placeholder = "Cannot be built";
         look.line1 = cell->label;
         look.line2 = cell->sourceText;
-        look.line2Warning = mix->state == MixCellState::CannotBuild || mix->state == MixCellState::Stale;
+        look.line2Warning = mix->state == MixCellState::CannotBuild;
         look.line3 = mix->outputTag.empty() ? std::string() : "Output: " + mix->outputTag;
         return look;
     }

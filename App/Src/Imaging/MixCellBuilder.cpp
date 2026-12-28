@@ -7,10 +7,8 @@
 #include "Data/Mix/MixImage.h"
 #include "Data/Scraper/ScraperGame.h"
 #include "Data/Scraper/ScraperGameMixConfig.h"
-#include "Imaging/MixGenerator.h"
 #include "Imaging/MixPlanBuilder.h"
 #include "Imaging/MixTag.h"
-#include "Path.h"
 
 namespace RetroManager
 {
@@ -49,25 +47,16 @@ std::string LevelText(const MixPlan& plan)
     return plan.activeLevel == 0 ? level->name : "fallback: " + level->name;
 }
 
-std::string RelativeText(const std::filesystem::path& file, const std::filesystem::path& folder)
-{
-    std::error_code error;
-    std::filesystem::path relative = std::filesystem::relative(file, folder, error);
-    if (error || relative.empty())
-        relative = file;
-    return relative.generic_string();
-}
-
 } // namespace
 
-std::vector<MixCell> MixCellBuilder::Build(MixPlanBuilder& builder, MixIndexCache& indexes, const RetroGame& game)
+std::vector<MixCell> MixCellBuilder::Build(MixPlanBuilder& builder, const RetroGame& game)
 {
     std::vector<MixCell> cells;
     const auto* system = dynamic_cast<const RetroSystem*>(game.Owner());
     if (system == nullptr)
         return cells;
+    // A game that was never scraped has no ScraperGame: the plan is then built from the game alone, as the Mix tab does.
     const ScraperGame* scraped = builder.Resolver().ScrapedGameOf(game);
-    const std::filesystem::path folder = builder.ProjectFolder();
     for (const ScraperGameMixConfig* config : builder.Resolver().MixConfigsOf(*system))
     {
         MixCell cell;
@@ -86,63 +75,20 @@ std::vector<MixCell> MixCellBuilder::Build(MixPlanBuilder& builder, MixIndexCach
         }
         cell.mixId = mix->Id();
         cell.mixName = std::string(mix->Name());
-        const bool isOutput = !cell.outputTag.empty();
-        MixPlan plan;
-        if (scraped != nullptr && isOutput)
+        MixPlan plan = scraped != nullptr ? builder.Build(*config, *scraped) : builder.Build(*mix, &game);
+        cell.tag = MixTag::Compute(plan);
+        if (!plan.HasActiveLevel())
         {
-            const MixGeneratedStatus status = MixGenerator::Query(builder, *config, *scraped, &indexes);
-            cell.problem = status.problem;
-            cell.tag = status.tag;
-            if (!status.problem.empty() || status.output.file.empty())
-            {
-                // The output cannot exist; the picture can still be previewed when a layout is complete.
-                plan = builder.Build(*config, *scraped);
-                cell.tag = MixTag::Compute(plan);
-            }
-            else
-            {
-                cell.outputFile = status.output.file;
-                cell.outputRelative = RelativeText(status.output.file, folder);
-                plan = builder.Build(*config, *scraped);
-                cell.tag = status.tag;
-            }
-            if (!plan.HasActiveLevel())
-            {
-                cell.state = MixCellState::CannotBuild;
-                cell.missingText = MissingLabels(plan);
-                cell.whyNot = plan.WhyNoLevel();
-            }
-            else if (!status.problem.empty())
-            {
-                cell.state = MixCellState::CannotBuild;
-                cell.levelText = LevelText(plan);
-            }
-            else
-            {
-                cell.levelText = LevelText(plan);
-                cell.fileCurrent = status.current;
-                cell.state = status.current ? MixCellState::Generated : status.fileExists ? MixCellState::Stale : MixCellState::NotGenerated;
-            }
+            cell.state = MixCellState::CannotBuild;
+            cell.missingText = MissingLabels(plan);
+            cell.whyNot = plan.WhyNoLevel();
         }
         else
         {
-            plan = scraped != nullptr ? builder.Build(*config, *scraped) : builder.Build(*mix, &game);
-            cell.tag = MixTag::Compute(plan);
-            cell.notScraped = scraped == nullptr;
-            if (!plan.HasActiveLevel())
-            {
-                cell.state = MixCellState::CannotBuild;
-                cell.missingText = MissingLabels(plan);
-                cell.whyNot = plan.WhyNoLevel();
-            }
-            else
-            {
-                cell.levelText = LevelText(plan);
-                cell.state = isOutput ? MixCellState::NotGenerated : MixCellState::Feeds;
-            }
-        }
-        if (plan.HasActiveLevel())
+            cell.levelText = LevelText(plan);
+            cell.state = cell.outputTag.empty() ? MixCellState::Feeds : MixCellState::Picture;
             cell.plan = std::make_shared<const MixPlan>(std::move(plan));
+        }
         cells.push_back(std::move(cell));
     }
     return cells;

@@ -30,7 +30,6 @@ namespace RetroManager
 
 class RetroAddLocalMediaDialog;
 class RetroAlternativesDialog;
-class RetroMixCommands;
 class RetroMixEditorPanel;
 class RetroScrapeCommands;
 
@@ -70,7 +69,6 @@ public:
     static constexpr int TagAddLocalMedia = 7;
     // The context menu of a mix cell.
     static constexpr int TagEditMix = 8;
-    static constexpr int TagRegenerateMix = 9;
 
     RetroMediaPanel(GenericData::GDEEditorApplication& editor, RetroScrapeCommands& scrape);
     ~RetroMediaPanel() override;
@@ -96,8 +94,8 @@ public:
     // The panel's own thumbnail cache (decodes on the workers).
     GenericData::GDEThumbnailCache& Thumbnails() { return m_thumbnails; }
 
-    // The Mix tab and the mix commands, for the mix cells' "Edit Mix" and "Regenerate" (both may be null: the entries are then disabled).
-    void SetMixHooks(RetroMixEditorPanel* editor, RetroMixCommands* commands);
+    // The Mix tab, for the mix cells' "Edit Mix" (may be null: the entry is then disabled).
+    void SetMixEditor(RetroMixEditorPanel* editor);
     // Reads the project again and rebuilds the cells; the selected cell stays selected when it is still there.
     void Refresh();
     // The Media cache and the other things the marks read are read again (after a run, a selection or a local image).
@@ -108,10 +106,7 @@ public:
     // --- actions on a cell (an item of the grid) ---
     // The mix cell (kind Mix): opens the Mix tab for its mix with this game as the preview game; false when the cell is not a mix cell or there is no Mix tab.
     bool EditMix(int item);
-    // Makes the picture of the mix cell again (this game, this output, all of it) under the progress dialog; false when it cannot start.
-    bool RegenerateMix(int item);
     [[nodiscard]] bool CanEditMix(int item) const;
-    [[nodiscard]] bool CanRegenerateMix(int item) const;
     // Opens the Alternatives dialog for the cell; false when the cell has none to offer (a system image no slot owns), a dialog is open or no project is open.
     bool ViewAlternatives(int item);
     // Asks for a file (the platform's open dialog, images first), then uses it. The dialog is `FileDialog()`.
@@ -188,7 +183,6 @@ private:
     GenericData::GDEEditorApplication& m_editor;
     RetroScrapeCommands& m_scrape;
     RetroMixEditorPanel* m_mixEditor = nullptr;
-    RetroMixCommands* m_mixCommands = nullptr;
     GenericData::GDEThumbnailCache m_thumbnails;
     MediaAvailability m_availability;
     RetroMediaCellModel m_model;

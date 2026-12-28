@@ -8,8 +8,6 @@
 #include <cstdlib>
 
 #include "Imaging/MixCompositor.h"
-#include "Imaging/MixGenerateRun.h"
-#include "Imaging/MixGenerator.h"
 #include "Imaging/MixPlanBuilder.h"
 #include "Support/TestMixFixture.h"
 #include "Support/TestValues.h"
@@ -84,13 +82,6 @@ TEST_CASE("mix plan and compose time, 2,000 games and a 1920 x 360 mix with thre
     const double planSeconds = Since(start);
     CHECK(complete == static_cast<std::size_t>(Games));
 
-    start = std::chrono::steady_clock::now();
-    builder.Refresh();
-    auto snapshot = MixGenerator::BuildSnapshot(builder, MixGenerateScope::Project(), MixGenerateMode::Stale);
-    const double snapshotSeconds = Since(start);
-    REQUIRE(snapshot.has_value());
-    CHECK(snapshot->items.size() == static_cast<std::size_t>(Games));
-
     const MixPlan plan = builder.Build(*mix, games.front());
     constexpr int Repeats = 5;
     start = std::chrono::steady_clock::now();
@@ -102,6 +93,5 @@ TEST_CASE("mix plan and compose time, 2,000 games and a 1920 x 360 mix with thre
     const double composeSeconds = Since(start) / Repeats;
 
     std::printf("  plan, %d games, 3 layers each: %.3f s (%.1f us a game)\n", Games, planSeconds, planSeconds / Games * 1e6);
-    std::printf("  generate snapshot (outputs, plans, tags, files, index), %d games: %.3f s\n", Games, snapshotSeconds);
     std::printf("  compose 1920 x 360, 3 layers (1920 x 1080 fan art stretched, tint, 800 x 300 logo fitted; decode included): %.3f s\n", composeSeconds);
 }

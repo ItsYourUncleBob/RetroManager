@@ -12,8 +12,7 @@ solid colour. It is built in four steps, so that a worker never touches the mode
  main thread                         any thread                                main thread
  MixPlanBuilder  ->  MixPlan  ->  MixCompositor::Compose  ->  MixComposeResult
  (reads the model)   (plain data)  (decodes, draws, thread-safe)  (picture + placed geometry)
-                       |  MixTag::Compute (the staleness tag)
-                       +-> MixGenerator / MixGenerateRun (the files of Generated/)
+                       |  MixTag::Compute (the tag: the key of the picture in the thumbnail cache)
 ```
 
 ## Layout (`MixLayout`)
@@ -107,50 +106,26 @@ Pixel tests (`App/Tests/MixCompositorTests.cpp`) compare composed pictures exact
 `RETRO_WRITE_MIX_REFERENCE=1` to write the references again after an intended change of the compositor (then look at them, and raise
 `MixTag::FormatVersion`).
 
-## Staleness (`MixTag`)
+## The tag (`MixTag`)
 
-The tag of a generated picture is the SHA-1 (hex) of a text that lists, for the **active level only**: the format version (`MixTag::FormatVersion`,
+The tag of a picture is the SHA-1 (hex) of a text that lists, for the **active level only**: the format version (`MixTag::FormatVersion`,
 raised when the compositor changes what it draws), the index of the active level, the canvas size, and for every layer in tree order (nested layers
 included) its placement and display values, kind, fill colour (solid layers), texture filter, operations with all their values, and, for a layer
 with a source, the absolute path, size and modification time of the file. A hidden layer contributes only that it is hidden. Names and ids are not
 in it. Numbers are written with 9 significant digits, so the same inputs give the same tag on every run and machine; only the file identity part
 differs between machines. A change in an unused fallback level, in another game's picture, or in a layer's name never changes it.
 
-## Generated files (`MixGenerator`, `MixGenerateRun`)
+## Where pictures are composed
 
-Pictures are **derived data**: they are not in the project and **generating never changes the project**. No property is written (the hidden
-`ProcessedImageTags` of `ScraperGame` stays unused), there is no undo step and the document is not made dirty. The tests check this.
-
-* **Which outputs.** Every scraped game (a `ScraperGame`; whether or not the game is included, as the old tool did) times every
-  `ScraperGameMixConfig` of the scraper configuration that covers the game's system (`ScrapeSlotCatalog`, the lookup the Media tab uses), with a
-  non-empty `OutputTag` and a `Mix`. An empty tag means "feeds another mix" and is not an output.
-* **Where.** `<project folder>/Generated/<system id>/<output tag>/<rom stem>.png`; the project folder is the folder of the `.rmproj` (an unsaved
-  project cannot generate: the snapshot is an `Error`). The rom stem is the ROM file name of the game's `RomPath` without its folders and its last
-  extension. The tag and the stem must be usable as names (`ExportNames::IsSafe`, the exporter's rule: a tag with a path separator is refused). An
-  output that cannot exist (an unusable tag or name, a game without a ROM path, a `ScraperGameMixConfig` without a `Mix`, two outputs for one
-  file) is reported as one that **cannot be built**, with the reason.
-* **Index.** `Generated/<system id>/MixIndex.json` (`{"Version": 1, "Tags": {"<output tag>/<rom stem>": "<tag>"}}`) is written atomically by the
-  run. A missing or damaged file is an empty index (everything is stale; the run reports the damage and writes the file again).
-* **Modes.** `Stale`: generate when the stored tag differs from the tag now, or the file is missing. `Missing`: only when the file is missing.
-  `All`: every output.
-* **A stale picture must not be exported:** an output whose mix has **no complete level** for the game has its old file **removed** (and its index
-  entry), and the report says why ("removed the old picture: Mix Marquee Mix for Mystic Quest has no complete layout: ..."). With nothing to
-  remove it is listed as one that cannot be built. A picture that **cannot be composed** (a source file that cannot be decoded) is a failure in the
-  report and its old file is removed too, as it cannot be current. A picture that cannot be **written** (the folder cannot be created or written)
-  is a failure; the old file stays (the write is atomic).
-* **The run.** `MixGenerator::BuildSnapshot(builder, scope, mode)` (main thread) makes the plans, tags and decisions: scope `Project`, `Systems`
-  (`RetroSystem` ids) or `Games` (`RetroGame` ids). `MixGenerateRun::Run(snapshot, cancel, progress, workers)` (blocking, its own threads, no
-  model access) composes and writes the PNGs (`GDPngEncoder::EncodeToFile`), then updates the index of each system. Cancelling is prompt; the
-  outputs not looked at are counted. The report (`MixGenerateReport`) has the generated, removed, cannot-be-built and failed entries, the count of
-  up-to-date ones and the notes. `MixGenerateTask` is a `GDWorkerTask` around it, as `MediaCacheVerifyTask` is around the verifier, so the job of
-  a later step is a thin wrapper.
-* **For the UI:** `MixGenerator::Query(builder, config, scrapedGame)` says cheaply whether the generated file exists and is current;
-  `MixGenerator::ComposeNow(builder, config, scrapedGame)` composes a game's mix at once for a preview (nothing is written).
+Mix pictures are **not stored**: there is no folder of generated pictures, no index and no command to make them. A picture is composed from its plan
+where it is shown: in the Mix tab (`RetroMixComposeRun`), in the Media tab's mix cells (below), and by the export, which composes it straight to the
+destination. So a picture always comes from the pictures scraped now. (Stage 8 wrote them to a `Generated` folder beside the project; D29 of the plan
+removed that.) Composing never changes the project: nothing is written to a property, no undo step, the document is not made dirty.
 
 ## Threading
 
-The model and the files are read on the main thread (`MixPlanBuilder`, `MixGenerator::BuildSnapshot`, `Query`). `MixCompositor`, `MixImageOps`,
-`MixTag` and `MixGenerateRun` take plain data and may run on any thread; the run starts threads of its own and joins them before it returns.
+The model and the files are read on the main thread (`MixPlanBuilder`). `MixCompositor`, `MixImageOps` and `MixTag` take plain data and may run on any
+thread (the thumbnail cache's workers and the export's workers).
 
 ## Measurements
 
@@ -236,30 +211,25 @@ Code: `Imaging/MixCell`, `MixCellBuilder` (core, no window); `Views/RetroMediaCe
 `RetroMediaPanel`. One cell for each `ScraperGameMixConfig` that applies to the game's system (`MixPlanBuilder::Resolver().MixConfigsOf`), after the slot cells.
 A configuration with an output tag and one without ("feeds another mix") are both shown; the second says "Feeds another mix".
 
-- **Label** "<configuration name> (mix: <mix name>)". **Second line**: "Generated - Marquee Mix", "Stale - ...", "Not generated - ..." (the text after the dash is the level
-  that applies: the mix name, or "fallback: <name>"), "Feeds another mix - ...", or "Cannot be built: missing Logo" (a warning, no picture, the placeholder "Cannot be built").
-  Third line "Output: <tag>". The tooltip adds the whole reason (`MixPlan::WhyNoLevel()`), the output path relative to the project and, for a game that has not been
-  scraped, that no picture is generated for it yet.
-- **State** comes from `MixGenerator::Query` (the tag of what would be made now against the file on disk and the index): Generated = the file is current, Stale =
-  a file exists and is out of date, Not generated = no file. The state is worked out when the cells are built (on the main thread, from the index in memory).
-- **The thumbnail** is a worker's job (`RetroMixThumbnailLoader` through the media panel's `GDEThumbnailCache`, key "mix:" + `MixTag::Compute`): the generated file when it
-  is current, else the composite of the plan, cut to the thumbnail size. A change that alters the tag asks for a new picture; the same tag is served from the cache.
+- **Label** "<configuration name> (mix: <mix name>)". **Second line**: the level that applies, the mix name or "fallback: <name>" ("Marquee Mix",
+  "fallback: Plain"); "Feeds another mix - ..." when the configuration has no output tag (its picture is still shown when it has a plan); or "Cannot be
+  built: missing Logo" (a warning, no picture, the placeholder "Cannot be built"). Third line "Output: <tag>". The tooltip adds the whole reason
+  (`MixPlan::WhyNoLevel()`). A game that was never scraped shows what its plan gives, with no special wording.
+- **States** (`MixCellState`): `Picture`, `CannotBuild` (no complete level, or the configuration has no Mix), `Feeds`. They come from the plan alone
+  (`MixCellBuilder::Build(builder, game)`, main thread); no file is looked at.
+- **The picture** is composed in memory on a worker: `RetroMediaCellModel::Look` gives the cache the key "mix:" + `MixTag::Compute(plan)`
+  (`RetroMixThumbnailLoader::KeyOf`) and a `RetroMixThumbnailLoader` that owns a copy of the plan; the media panel's `GDEThumbnailCache` calls its
+  `LoadBytes` on a worker, which runs `MixCompositor::Compose(plan)` and encodes a PNG. A placeholder is shown meanwhile. A change that alters the tag asks
+  for a new picture; the same tag is served from the cache (no recomposition), and Undo finds the earlier picture again.
 - **Actions**: double click, Return or "Edit Mix" selects the configuration in the tree and shows the Mix tab with this game as the preview game
-  (`RetroMixEditorPanel::ShowMix(mixId, gameId)`); "Regenerate" makes this output for this game (scope Games, mode All). The slot actions (alternatives, local image,
-  lock) are disabled. **"Show Generated File" is not offered**: nothing in the application opens a folder in the file manager, and none was added.
+  (`RetroMixEditorPanel::ShowMix(mixId, gameId)`). The slot actions (alternatives, local image,
+  lock) are disabled.
 - **Decisions.** A mix output is not a media slot: it takes no part in the missing-media badges `[H]`, `[M]`, `[L]` (a mix has no priority) and Bulk Classify does not
   list it. The cells follow the thumbnail-size setting like the others.
 
-### Generating (`RetroMixCommands`, `Collection > Mix`)
+### The Mix menu (`RetroMixCommands`, `Collection > Mix`)
 
-"Regenerate Stale Mix Images" and "Regenerate All Mix Images" (also in the context menus where a scope is selected; no chord). **Scope** (`MixGenerateScope`): the selected
-games, else the selected systems, else the project. The snapshot is made on the main thread (`MixGenerator::BuildSnapshot`), the job (`MixGenerateJob`, a
-`RetroRunnerJob`) runs `MixGenerateTask` on a worker under the modal progress dialog ("Generating mix images: 12 of 40") and can be cancelled. It writes only under
-`<project folder>/Generated`. When it ends the Output panel gets "<command>: Mix images: 120 generated, 30 up to date, 4 removed, 2 cannot be built" and the
-report text (`MixGenerateReport::Text`), the status line gets the same first line, and the Media tab's cells are made again. A project that has never been saved
-says "Save the project first" in a message and does nothing. The scrape guard (`RetroScrapeCommands::BeginExternalRun`) keeps a scrape and a generation from
-running at once, so both commands need a project that has a scrape cache folder. The document is not changed: it does not become dirty and the undo stack is
-untouched.
+Only "Add Marquee Mix" (see below; also in the context menu of the Mixes node). It needs a project, and no scrape or other job running.
 
 ### Review Pixelcade Matches (`RetroPixelcadeReviewDialog`)
 

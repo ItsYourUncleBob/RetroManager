@@ -154,17 +154,6 @@ struct UiMixFixture
         return true;
     }
 
-    // Runs the loop until `runs` mix commands have run to their end and nothing runs or waits.
-    bool WaitForRuns(std::size_t runs)
-    {
-        const bool done = PumpUntil([&] {
-            return Commands().RunCount() >= runs && !Commands().IsRunning() && !extensions->Scrape().IsBusy() && ui.editor->Application().Jobs().IsIdle();
-        });
-        ui.Settle();
-        ui.Settle();
-        return done;
-    }
-
     // Shows the Mix tab in a tall window (so that the canvas has room) and lays the window out.
     void ShowPanel()
     {

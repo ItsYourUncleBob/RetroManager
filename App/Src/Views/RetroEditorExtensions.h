@@ -74,7 +74,7 @@ public:
     RetroMediaPanel& MediaPanel() { return *m_mediaPanel; }
     // The "Mix" panel: the mix of the selected tree item on a canvas.
     RetroMixEditorPanel& MixPanel() { return *m_mixPanel; }
-    // The mix commands (Regenerate Stale / All Mix Images, Add Marquee Mix).
+    // The mix commands (Add Marquee Mix).
     RetroMixCommands& Mix() { return *m_mix; }
     RetroImageBrowserHost& Browser() { return *m_browser; }
     // The project tree's badges for missing media.

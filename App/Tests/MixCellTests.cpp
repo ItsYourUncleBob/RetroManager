@@ -3,11 +3,10 @@
 
 #include <doctest/doctest.h>
 
-#include <atomic>
-
 #include "Imaging/MixCellBuilder.h"
-#include "Imaging/MixGenerateRun.h"
-#include "Imaging/MixGenerator.h"
+#include "Imaging/MixCompositor.h"
+#include "Imaging/MixPlanBuilder.h"
+#include "Imaging/MixTag.h"
 #include "Support/TestMixFixture.h"
 #include "Support/TestValues.h"
 
@@ -40,17 +39,7 @@ struct Cells
     std::vector<MixCell> Build(const RetroGame& game)
     {
         MixPlanBuilder builder(fixture.Document());
-        MixIndexCache indexes;
-        return MixCellBuilder::Build(builder, indexes, game);
-    }
-
-    MixGenerateReport Generate(MixGenerateMode mode = MixGenerateMode::All)
-    {
-        MixPlanBuilder builder(fixture.Document());
-        auto snapshot = MixGenerator::BuildSnapshot(builder, MixGenerateScope::Project(), mode);
-        REQUIRE(snapshot.has_value());
-        std::atomic<bool> cancel{false};
-        return MixGenerateRun::Run(*snapshot, cancel, nullptr, 2);
+        return MixCellBuilder::Build(builder, game);
     }
 
     TestMixFixture fixture;
@@ -64,7 +53,7 @@ struct Cells
 
 } // namespace
 
-TEST_CASE("A mix cell says what the output of a game is: not generated, generated, stale after a change")
+TEST_CASE("A mix cell carries the plan its picture is composed from, and no file is involved")
 {
     Cells c("MixCellStates");
     std::vector<MixCell> cells = c.Build(*c.mystic);
@@ -72,32 +61,28 @@ TEST_CASE("A mix cell says what the output of a game is: not generated, generate
     CHECK(cells[0].configId == c.config->Id());
     CHECK(cells[0].mixId == c.mix->Id());
     CHECK(cells[0].Label() == "Marquee (mix: Marquee Mix)");
-    CHECK(cells[0].state == MixCellState::NotGenerated);
-    CHECK(cells[0].StateLine() == "Not generated - Marquee Mix");
+    CHECK(cells[0].state == MixCellState::Picture);
+    CHECK(cells[0].StateLine() == "Marquee Mix");
     CHECK(cells[0].HasPicture());
-    CHECK_FALSE(cells[0].fileCurrent);
-    CHECK(cells[0].outputRelative == "Generated/snes/marquee/Mystic Quest.png");
-    CHECK(cells[0].ToolTip().find("Output: Generated/snes/marquee/Mystic Quest.png") != std::string::npos);
     CHECK_FALSE(cells[0].tag.empty());
+    CHECK(cells[0].tag == MixTag::Compute(*cells[0].plan));
+    CHECK(cells[0].ToolTip().find("Generated") == std::string::npos);
+    CHECK(cells[0].ToolTip().find("Output:") == std::string::npos);
+    // Nothing was written beside the project: the picture is composed from the plan now.
+    CHECK_FALSE(std::filesystem::exists(c.fixture.ProjectFolder() / "Generated"));
+    auto composed = MixCompositor::Compose(*cells[0].plan);
+    REQUIRE(composed.has_value());
+    CHECK(composed->image->width == 32);
+    CHECK(composed->image->height == 8);
 
-    const MixGenerateReport report = c.Generate();
-    REQUIRE(report.generated.size() == 1);
-    cells = c.Build(*c.mystic);
-    REQUIRE(cells.size() == 1);
-    CHECK(cells[0].state == MixCellState::Generated);
-    CHECK(cells[0].StateLine() == "Generated - Marquee Mix");
-    CHECK(cells[0].fileCurrent);
-
-    // A property of the layout changes what the picture is: the file is stale.
+    // A property of the layout changes what the picture is: the tag changes, so the cache asks for a new picture.
+    const std::string before = cells[0].tag;
     TestValues::SetVector2(*c.logo->Transform(), "Pos", 3.0f, 1.0f);
     cells = c.Build(*c.mystic);
-    CHECK(cells[0].state == MixCellState::Stale);
-    CHECK(cells[0].StateLine() == "Stale - Marquee Mix");
-    CHECK_FALSE(cells[0].fileCurrent);
-    CHECK(cells[0].HasPicture());
-    // Generating again makes it current.
-    (void)c.Generate(MixGenerateMode::Stale);
-    CHECK(c.Build(*c.mystic)[0].state == MixCellState::Generated);
+    CHECK(cells[0].state == MixCellState::Picture);
+    CHECK(cells[0].tag != before);
+    // The same game with the same layout gives the same tag again.
+    CHECK(c.Build(*c.mystic)[0].tag == cells[0].tag);
 }
 
 TEST_CASE("A game no layout can be made for gets a cell that cannot be built and says what is missing")
@@ -122,12 +107,12 @@ TEST_CASE("The level that applies is named, a fallback by its name")
     TestValues::SetVector2(*fill->Transform(), "FitSize", 32.0f, 8.0f);
     const std::vector<MixCell> cells = c.Build(*c.zeta);
     REQUIRE(cells.size() == 1);
-    CHECK(cells[0].state == MixCellState::NotGenerated);
+    CHECK(cells[0].state == MixCellState::Picture);
     CHECK(cells[0].levelText == "fallback: Plain");
-    CHECK(cells[0].StateLine() == "Not generated - fallback: Plain");
+    CHECK(cells[0].StateLine() == "fallback: Plain");
 }
 
-TEST_CASE("A configuration without an output tag is labelled as feeding another mix, and a game that was not scraped says so")
+TEST_CASE("A configuration without an output tag is labelled as feeding another mix, and a game that was not scraped shows what its plan gives")
 {
     Cells c("MixCellFeeds");
     c.fixture.AddMixConfig("Inner", "", c.mix);
@@ -136,14 +121,13 @@ TEST_CASE("A configuration without an output tag is labelled as feeding another 
     CHECK(cells[1].configName == "Inner");
     CHECK(cells[1].state == MixCellState::Feeds);
     CHECK(cells[1].StateLine() == "Feeds another mix - Marquee Mix");
-    CHECK(cells[1].outputRelative.empty());
     CHECK(cells[1].ToolTip().find("feeds another mix") != std::string::npos);
     CHECK(cells[1].HasPicture());
 
-    // A game with no scraped node: nothing is generated for it yet; the picture can still be previewed.
+    // A game with no scraped node: no wording about scraping, it shows what its plan gives (here the logo is missing: nothing can be built).
     RetroGame* bare = c.fixture.project.AddGame(c.fixture.snes, "Bare Quest", "./Bare Quest.sfc", true);
     const std::vector<MixCell> bareCells = c.Build(*bare);
     REQUIRE(bareCells.size() == 2);
-    CHECK(bareCells[0].notScraped);
-    CHECK(bareCells[0].ToolTip().find("has not been scraped") != std::string::npos);
+    CHECK(bareCells[0].state == MixCellState::CannotBuild);
+    CHECK(bareCells[0].ToolTip().find("has not been scraped") == std::string::npos);
 }

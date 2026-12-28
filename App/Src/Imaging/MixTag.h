@@ -7,8 +7,8 @@
 namespace RetroManager
 {
 
-// The staleness tag of a generated picture: a SHA-1 (hex) over everything that changes the picture. A generated file is current when the tag
-// stored for it equals the tag of the plan now.
+// The tag of a mix picture: a SHA-1 (hex) over everything that changes the picture. It is the key of the picture in the thumbnail cache, and the export
+// records it for a picture it composed (a picture is unchanged when its tag is).
 //
 // What goes in, for the active level of the plan only (so an unrelated game, or a layout that is not used, never changes it):
 //   - the format version below (raised when the compositor changes what it draws, which makes every picture stale),
