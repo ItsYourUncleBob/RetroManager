@@ -163,3 +163,69 @@ includes decoding the two files.
 | Plans for 2,000 games (`MixPlanBuilder::Build`) | 0.635 s (317 us a game) | 0.279 s (139 us a game) |
 | Generate snapshot for 2,000 games (outputs, plans, tags, file identities, index) | 1.083 s | 0.370 s |
 | Compose one 1920 x 360 picture, 3 layers | 0.769 s | 0.149 s |
+
+## User interface (stage 8, steps 5 and 6)
+
+Code: `App/Src/Views/RetroMixEditorPanel` (with `RetroMixComposeRun`, `RetroDeferredCall`, `RetroGamePickerDialog`, `RetroGameListModel`); the logic
+without a window is in `App/Src/Imaging/` (`MixEdit`, `MixCanvasItems`, `MixEditTarget`, `MixPreviewGames`). Tests: `App/Tests/MixEditTests.cpp`,
+`App/Tests/Ui/RetroMixEditorPanelTests.cpp` (fixture `UiMixFixture.h`). The canvas widget is the library's `GDECanvasView` (library design document,
+"Canvas view"); nothing was added to the library for this stage. Not seen on a real screen.
+
+### The Mix tab
+
+A fixed tab named "Mix" (icon `layers`) beside "Media" (`RetroEditorExtensions::MixPanel()`).
+
+- **What it shows** (`MixEditTarget::Of`): the level the tree selection belongs to. A `MixImage` shows itself, a `MixImageFallback` that fallback; a
+  `MixLayer` (at any depth), an image operation or a source embedded in a layer shows the level that holds the layer, with the layer selected; a
+  `ScraperGameMixConfig` shows its mix. A shared source under "Mixes > Media Sources" belongs to no mix. With anything else selected the panel keeps the
+  last mix and its header says which ("Mix: Marquee Mix", or "Mix: Marquee Mix > Plain" for a fallback); with no mix ever selected it says "Select a mix
+  under Mixes to edit it". When the mix is removed (undo of its creation, closing the project) the panel goes back to that line.
+- **The tool rows.** First row: the header, the level picker (the mix, then "<name> (fallback)" for each fallback; choosing one selects that item in the
+  project tree, which is what makes the panel show it), Fit, Centre, 1:1 and the zoom in percent. Second row: the preview system (a drop-down of the systems
+  that have scraped games, "Super Nintendo (snes, 12 games)"), the preview game (a button that shows the name), Previous, Next and "Follow selection".
+- **The preview game.** The first time a mix is shown, the first scraped game (systems in project order, games in scraped order) for which the mix has a
+  complete level (`MixPreviewGames::InitialGame`; at most 2,000 games are tried, then the first scraped game is taken); the game stays when another mix is
+  shown. A game is a `ScraperGame` whose `RetroGame` is in the project. **The picker:** the toolkit's drop-down copies every item and has no filter, so
+  thousands of games would not be usable; the game button opens `RetroGamePickerDialog` instead (a search field over a list view that paints only the rows
+  in view; a part of the name, any case; double click or Return chooses). The system drop-down holds systems, which are few. With "Follow selection" on
+  (the default), a game selected in the tree (a `RetroGame`, a `ScraperGame` or a node of one) becomes the preview game; turning it on takes the selected
+  game at once. A game that has no scraped node can be followed too (nothing resolves for it, so its layers are missing).
+- **The picture** is `MixCompositor::ComposeLevel(plan, shownLevel, skipMissing = true)` for the shown level (`MixPlanBuilder::Build` for the whole mix,
+  so the status line can say which level applies). The plan is made on the main thread; `RetroMixComposeRun` composes on the application's workers, latest
+  request wins (a result of an older request is never delivered). The result is the canvas view's picture and its size the canvas size. It is made again
+  when the shown level, the preview game or anything in the project changes (the command stack's `Changed`: property edits in the property panel, a drag,
+  undo, redo, a scrape, a selection from Alternatives) and when `RetroScrapeCommands::CacheChanged` says a run changed the cache. Requests are coalesced by
+  `RetroDeferredCall` (one recomposition per pass of the main queue, however many changes), and **a result that arrives while another recomposition is
+  already asked for is dropped**: it shows the project from before the last edit and would put an outline that is being edited back where it was.
+- **Outlines** (`MixCanvasItems`): one canvas item per layer of the shown level, id = the layer's `UniqueId` bits. Visible layers are placed from the
+  compositor's `MixPlacedLayer` (its four corners turned back into an unrotated box and a rotation about the pivot), in draw order. **Top-level layers** can
+  be selected, moved, resized and rotated. **Nested layers** can be selected, and dragged only while their parent and all ancestors are unrotated (the
+  inverse layout is exact only then); below a rotated ancestor they are selectable only and the status line says why. **Hidden layers** (and the layers
+  inside them) get an outline too, placed from their own values and the size of their file (image operations and ancestors' rotation are ignored), below
+  the visible ones; they can be selected, not dragged. A layer with no box (a Natural layer without a picture has none) shows nothing and is listed in the
+  status line. A visible layer whose source is missing keeps the box the core reports (`FitSize` for FitWithin and Stretch).
+- **Selection** is synchronised both ways without feedback: a click on an outline selects the `MixLayer` in the tree (and so in the property panel); a click
+  on empty canvas selects the level; selecting a layer in the tree selects its outline (`SetSelectedItem` is silent).
+- **The status line** under the canvas: which level applies ("For Mystic Quest: Marquee Mix applies", "For Zeta Quest: the fallback Plain applies", "For X:
+  no layout is complete: missing Logo: Clear Logo Source has no image"), what the shown level lacks for this game ("... the layers that are missing are not
+  drawn"), the plan's structural warnings and the compositor's, the layers with no box, why the selected layer cannot be dragged, and an error ("Cannot be
+  composed: ..." for a file that cannot be decoded, "the canvas size is 0 x 50: it must be at least 1 x 1"). With no scraped game it says that only system and
+  static pictures can show.
+
+### What a drag writes (`MixEdit`)
+
+During a drag only the outline moves (the canvas view shows the live geometry). **When the drag ends** the model is changed once, in one undo step
+("Move Layer", "Resize Layer", "Rotate Layer": a `GDTransaction` of `GDSetPropertyCommand`s on `Transform.*`, never the typed setters). A cancelled drag
+(Escape, a lost capture) writes nothing and the outline goes back.
+
+- **Move** writes `Pos` (`MixLayout::PosForTopLeft`, for the layer's anchor and origin; a rotated layer moves box and pivot together).
+- **Resize** writes `FitSize` for FitWithin and Stretch and `Scale` for Natural (`MixLayout::SizeForBox`; the content size is the box divided by `Scale`),
+  plus `Pos` when the dragged handle moves the top-left. A FitWithin layer keeps its aspect ratio, so the box after the drag may differ on one axis from the
+  dragged one (the position is worked out for the box that results, with the dragged top-left kept); the recomposition shows the truth. A solid-colour layer
+  is resized by `FitSize` in every mode.
+- **Rotate** writes `Rotation` (the canvas view reports (-180, 180]; 270 and -90 are the same direction and are not a change).
+- **Arrow keys** nudge the selected outline by 1 canvas pixel (Shift: 10): one undo step for each key press (the toolkit merges property edits that run
+  within a short time of each other, but a transaction is one entry and does not merge). The values are read from the model again at each key, so a quick
+  burst accumulates correctly before the picture is made again.
+- **Rounding:** positions and sizes to 0.01, rotation to 0.1 degree, a scale to 0.001. A value that is the same after rounding is not written; a drag that
+  changes nothing writes nothing and makes no undo step.

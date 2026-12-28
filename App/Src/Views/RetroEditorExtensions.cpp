@@ -28,6 +28,7 @@
 #include "Views/RetroGamesTablePanel.h"
 #include "Views/RetroMediaPanel.h"
 #include "Views/RetroMissingMediaDecorator.h"
+#include "Views/RetroMixEditorPanel.h"
 #include "Views/RetroOptions.h"
 #include "Views/RetroScrapeCommands.h"
 #include "Views/RetroServiceCommands.h"
@@ -78,6 +79,13 @@ RetroEditorExtensions::RetroEditorExtensions(GDEEditorApplication& editor) : m_e
     m_mediaPanel = mediaPanel.get();
     editor.AddDynamicPanel(std::string(RetroMediaPanel::PanelId), std::string(RetroMediaPanel::PanelKind), "Media", std::move(mediaPanel), "mix_image", false,
                            std::string(RetroGamesTablePanel::PanelId), GDEDockDropWhere::IntoTabs, 0.0f, false);
+    // The mix editor: a tab next to the Media tab, also fixed.
+    if (editor.Layout().FindPanel(RetroMixEditorPanel::PanelId) != nullptr)
+        editor.RemovePanel(RetroMixEditorPanel::PanelId);
+    auto mixPanel = std::make_unique<RetroMixEditorPanel>(editor, *m_scrape);
+    m_mixPanel = mixPanel.get();
+    editor.AddDynamicPanel(std::string(RetroMixEditorPanel::PanelId), std::string(RetroMixEditorPanel::PanelKind), "Mix", std::move(mixPanel), "layers", false,
+                           std::string(RetroMediaPanel::PanelId), GDEDockDropWhere::IntoTabs, 0.0f, false);
     editor.AddMenu(std::string(MenuName), "&Collection", this, "Help");
     if (GDEProjectTree* tree = editor.ProjectTree())
     {

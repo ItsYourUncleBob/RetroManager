@@ -22,6 +22,7 @@ class RetroBulkCommands;
 class RetroGamesTablePanel;
 class RetroMediaPanel;
 class RetroMissingMediaDecorator;
+class RetroMixEditorPanel;
 class RetroExportCommands;
 class RetroScrapeCommands;
 class RetroServiceCommands;
@@ -70,6 +71,8 @@ public:
     RetroGamesTablePanel& GamesPanel() { return *m_gamesPanel; }
     // The "Media" panel: the images of the selected game or system as cells.
     RetroMediaPanel& MediaPanel() { return *m_mediaPanel; }
+    // The "Mix" panel: the mix of the selected tree item on a canvas.
+    RetroMixEditorPanel& MixPanel() { return *m_mixPanel; }
     RetroImageBrowserHost& Browser() { return *m_browser; }
     // The project tree's badges for missing media.
     RetroMissingMediaDecorator& Badges() { return *m_badges; }
@@ -105,6 +108,7 @@ private:
     std::unique_ptr<RetroMissingMediaDecorator> m_badges;
     RetroGamesTablePanel* m_gamesPanel = nullptr; // owned by the dock layout
     RetroMediaPanel* m_mediaPanel = nullptr;      // owned by the dock layout
+    RetroMixEditorPanel* m_mixPanel = nullptr;    // owned by the dock layout
     std::unique_ptr<RetroImageBrowserHost> m_browser;
     static inline std::unique_ptr<RetroEditorExtensions> s_instance;
 };

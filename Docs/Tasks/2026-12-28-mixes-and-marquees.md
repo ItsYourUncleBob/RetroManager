@@ -77,7 +77,7 @@ processed images (the old `ProcessedGameImageConfig` was not carried over).
 - [x] 2 Library: canvas view (2026-12-28; `GDECanvasView`; never seen on a real screen yet)
 - [x] 3 Core: layout, operations, plan, compositor, staleness, generated files (`App/Src/Imaging`, `Docs/Design/Mixes.md`; 1920 x 360 compose 0.15 s Release; 61 new tests)
 - [x] 4 Core: Pixelcade source (`App/Src/Scraper/Pixelcade`, `Docs/Design/Scraping.md` "Pixelcade"; outcome `ScrapeOutcome::Pixelcade`; review list for 5,000 games 0.07 s Release)
-- [ ] 5 UI: mix editor
+- [x] 5 UI: mix editor (2026-12-28; `RetroMixEditorPanel`, core `MixEdit`/`MixCanvasItems`/`MixEditTarget`/`MixPreviewGames`; 16 core and 16 UI test cases; never seen on a real screen)
 - [ ] 6 UI: mix previews, generate commands, Pixelcade review, Add Marquee Mix
 - [ ] 7 Trial and documents
 - [ ] Exit: define a mix, see it for any game in the editor; a marquee mix shows the Pixelcade marquee where one exists and the composite

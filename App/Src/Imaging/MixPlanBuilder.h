@@ -48,6 +48,9 @@ public:
     // of the selected tree item. The plan has that one level; it is the active one when it is complete.
     [[nodiscard]] MixPlan BuildLevel(const MixImage& mix, const GenericData::UniqueId& levelId, const RetroGame* game, const RetroSystem* system = nullptr);
 
+    // The placement values of a layer as they are in the model now (an editor reads them again before it writes a drag back).
+    [[nodiscard]] static MixLayoutValues LayoutOf(const MixLayer& layer);
+
     // The folder of the project file (where relative static image paths start); empty for a document that was never saved.
     [[nodiscard]] std::filesystem::path ProjectFolder() const;
     // What a reference of the model points at, found by its id (the pointer of a reference that was made in memory may not be filled in).

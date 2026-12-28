@@ -56,7 +56,7 @@ std::string SystemIdOf(const RetroSystem& system)
     return system.System().empty() ? std::string(system.Name()) : system.System();
 }
 
-MixLayoutValues ReadLayout(const MixLayer& layer)
+MixLayoutValues ReadLayoutValues(const MixLayer& layer)
 {
     MixLayoutValues v;
     if (const MixTransform* transform = layer.Transform())
@@ -90,6 +90,11 @@ MixPlanBuilder::MixPlanBuilder(const GenericData::GDDocument& document, MediaFil
 void MixPlanBuilder::Refresh()
 {
     m_resolver.Refresh();
+}
+
+MixLayoutValues MixPlanBuilder::LayoutOf(const MixLayer& layer)
+{
+    return ReadLayoutValues(layer);
 }
 
 const RetroGame* MixPlanBuilder::GameOf(const ScraperGame& scraped) const
@@ -213,7 +218,7 @@ MixLayerPlan MixPlanBuilder::BuildLayer(const MixLayer& layer, const Context& co
     MixLayerPlan result;
     result.id = layer.Id();
     result.name = std::string(layer.Name());
-    result.layout = ReadLayout(layer);
+    result.layout = ReadLayoutValues(layer);
     result.kind = layer.Kind();
     result.fill = layer.FillColor();
     result.filter = layer.TextureFilter();
