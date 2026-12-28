@@ -79,12 +79,12 @@ processed images (the old `ProcessedGameImageConfig` was not carried over).
 - [x] 4 Core: Pixelcade source (`App/Src/Scraper/Pixelcade`, `Docs/Design/Scraping.md` "Pixelcade"; outcome `ScrapeOutcome::Pixelcade`; review list for 5,000 games 0.07 s Release)
 - [x] 5 UI: mix editor (2026-12-28; `RetroMixEditorPanel`, core `MixEdit`/`MixCanvasItems`/`MixEditTarget`/`MixPreviewGames`; 16 core and 16 UI test cases; never seen on a real screen)
 - [x] 6 UI: mix previews, generate commands, Pixelcade review, Add Marquee Mix (2026-12-28; `RetroMixCommands`, `RetroPixelcadeReviewDialog`, mix cells in the Media tab, core `MixCell`/`MarqueeMixTemplate`/`PixelcadeAccept::AcceptAll`; never seen on a real screen)
-- [ ] 7 Trial and documents (documents written: `Docs/Design/Mixes.md`, README. Read-only look at real data, 2026-12-28, counts only
+- [x] 7 Trial and documents (documents written: `Docs/Design/Mixes.md`, README. Read-only look at real data, 2026-12-28, counts only
       (`App/Tests/RealPixelcadeTests.cpp`, optional): 13,849 marquees of 38 systems indexed in 0.07 s; of 196 included snes games 159
       find a marquee confidently, 2 are questionable, 35 have none; of 50 included nes games 47, 0 and 3; matching 3,990 games takes
-      0.02 s; a sample of 26 marquees decodes and all are 1920 x 360. **Nothing of this stage has been seen on a real screen yet: the
-      user's trial is the first.**)
-- [ ] Exit: define a mix, see it for any game in the editor; a marquee mix shows the Pixelcade marquee where one exists and the composite
+      0.02 s; a sample of 26 marquees decodes and all are 1920 x 360. No agent has seen this stage on a real screen: the
+      user's trial, in the Outcome below, is the only look at it.)
+- [x] Exit: define a mix, see it for any game in the editor; a marquee mix shows the Pixelcade marquee where one exists and the composite
       elsewhere
 
 ## Notes / Open questions
@@ -110,3 +110,33 @@ processed images (the old `ProcessedGameImageConfig` was not carried over).
 - Step 6 known limits and decisions: nothing seen on a real screen; no "Show Generated File" (no helper opens a folder); mix outputs do not count in the missing-media
   badges; the generate commands share the scrape guard, so they need a project with a scrape cache folder; Accept All Shown can leave a harmless empty ScraperSystem/ScraperGame
   node for a refused row; the Add Marquee Mix configuration goes into the first ScraperGameConfig; nested layers can be dragged only while their ancestors are not rotated.
+
+## Outcome
+
+Closed on 2026-12-28 at the user's request ("Everything looks great. Let's mark this stage as finished and commit and push everything").
+
+What was built: image operations and a PNG encoder, and a canvas view, in the library; in the application the mix layout, compositor,
+staleness tags and generated files (`App/Src/Imaging`), the Pixelcade marquee source (`App/Src/Scraper/Pixelcade`), the Mix tab, mix
+cells in the Media tab, the Regenerate commands, Add Marquee Mix and the Pixelcade review dialog. Design: `Docs/Design/Mixes.md` and the
+Pixelcade section of `Docs/Design/Scraping.md`.
+
+What the user reported from their own trial:
+
+- They scraped all of NES and saw both Pixelcade marquee matches and marquees that had to use the mix: "It's working great."
+- They then scraped snes and reported "Everything looks great."
+- They asked whether their six ScreenScraper threads were being used, and approved both changes that followed
+  (`2026-12-28-screenscraper-thread-visibility.md`).
+- They approved the `CLAUDE.md` wording for this stage (the two new source folders, `Generated/`, the design document).
+
+Not reported by anyone (checked by tests and headless runs only):
+
+- Dragging, resizing and rotating layers in the Mix tab on a real screen.
+- The Regenerate Stale and Regenerate All commands, and the states of the mix cells in the Media tab.
+- The Review Pixelcade Matches dialog and Add Marquee Mix.
+- A real drag of a file from Explorer.
+
+Checks at closing: Debug build with all tests (4 of 4 ctest entries), the headless draw-list check and the Release build passed on the
+last code commit.
+
+Known limits carried forward are in the Notes above. For stage 9: `MixOutputs::RomStem` should be shared with the export, and
+`PixelcadeReviewList` treats the system-images scope like the whole project.

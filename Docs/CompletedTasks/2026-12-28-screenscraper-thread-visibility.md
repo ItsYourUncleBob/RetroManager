@@ -40,3 +40,18 @@ The user approved changing how a scrape runs in parallel.
 
 - Raising the scrape's concurrency (part 2 below) was a separate decision; the user approved it ("Yes, apply both of those thread changes.").
 - No thousands separator helper exists in the project, so numbers are plain.
+
+## Outcome
+
+Closed on 2026-12-28 with stage 8, at the user's request. The progress line and the final report of a scrape and of a cache fill now
+show how many ScreenScraper threads are busy, the peak, and the requests made; a scrape starts the account's thread limit plus two
+workers (at least 4, at most 16) and hands out work game by game. The request limiter is unchanged. Design: `Docs/Design/Scraping.md`,
+"How many requests run at once".
+
+The user asked the question that started this, approved both changes ("Yes, apply both of those thread changes."), scraped snes
+afterwards and reported "Everything looks great."
+
+Not reported by anyone: the peak the new progress line and report showed on the user's real scrape. In tests the peak reaches exactly
+the account's limit and never exceeds it; no agent measured it against the real service.
+
+Left alone: numbers have no thousands separators; LaunchBox downloads still go one at a time; a cache save briefly holds all workers.
