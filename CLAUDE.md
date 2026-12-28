@@ -117,7 +117,6 @@ thread. In addition, for this repository:
 - Test data is made up: fictional game names, placeholder paths such as `D:/Example/share`.
 - `*.local.h` files (the developer credentials) are never committed. Tests use fake services and never the real
   Credential Manager entry.
-- `Generated/` beside a project file is derived output (mix images): never versioned, never edited by hand.
 
 Design documents: `Docs/Design/ProjectData.md` (data model, file layout, load and save measurements),
 `Docs/Design/Scraping.md`, `Docs/Design/ScrapeCache.md`, `Docs/Design/ScreenScraper.md`,
