@@ -5,6 +5,8 @@
 
 #include "Data/Games/RetroGame.h"
 #include "Data/Games/RetroSystem.h"
+#include "Data/Mix/MixGameMediaSource.h"
+#include "Data/Mix/MixSystemMediaSource.h"
 #include "Data/RetroProject.h"
 #include "Data/Scraper/GameMediaSourceConfig.h"
 #include "Data/Scraper/ScrapedData.h"
@@ -430,6 +432,53 @@ ResolvedSlots ScrapedSlotResolver::ResolveSystem(const RetroSystem& system, bool
         }
     }
     return resolved;
+}
+
+ResolvedSlot ScrapedSlotResolver::ResolveGameSource(const RetroGame& game, const GameMediaSourceConfig& source)
+{
+    const auto* system = dynamic_cast<const RetroSystem*>(game.Owner());
+    if (system == nullptr)
+        return {};
+    SystemInfo& info = InfoOf(*system);
+    const std::string systemId = SystemIdOf(*system);
+    const ScraperGame* scrapedGame = nullptr;
+    if (const auto found = info.games.find(game.Id()); found != info.games.end())
+        scrapedGame = found->second;
+    for (const ScrapeSlotCatalog::GameSlot& slot : info.slots.gameSlots)
+        if (slot.config == &source)
+            return ResolveGameSlot(slot, systemId, scrapedGame, info, false);
+    ScrapeSlotCatalog::GameSlot own;
+    own.config = &source;
+    own.isMix = dynamic_cast<const MixGameMediaSource*>(&source) != nullptr;
+    return ResolveGameSlot(own, systemId, scrapedGame, info, false);
+}
+
+ResolvedSlot ScrapedSlotResolver::ResolveSystemSource(const RetroSystem& system, const SystemMediaSourceConfig& source)
+{
+    SystemInfo& info = InfoOf(system);
+    const std::string systemId = SystemIdOf(system);
+    for (const ScrapeSlotCatalog::SystemSlot& slot : info.slots.systemSlots)
+        if (slot.config == &source)
+            return ResolveSystemSlot(slot, systemId, info, false);
+    ScrapeSlotCatalog::SystemSlot own;
+    own.config = &source;
+    own.isMix = dynamic_cast<const MixSystemMediaSource*>(&source) != nullptr;
+    return ResolveSystemSlot(own, systemId, info, false);
+}
+
+const std::vector<const ScraperGameMixConfig*>& ScrapedSlotResolver::MixConfigsOf(const RetroSystem& system)
+{
+    return InfoOf(system).slots.mixConfigs;
+}
+
+const ScraperGame* ScrapedSlotResolver::ScrapedGameOf(const RetroGame& game)
+{
+    const auto* system = dynamic_cast<const RetroSystem*>(game.Owner());
+    if (system == nullptr)
+        return nullptr;
+    const SystemInfo& info = InfoOf(*system);
+    const auto found = info.games.find(game.Id());
+    return found != info.games.end() ? found->second : nullptr;
 }
 
 std::optional<MediaPriority> ScrapedSlotResolver::MissingPriority(const RetroGame& game)

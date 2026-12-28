@@ -20,6 +20,7 @@ class GameMediaSourceConfig;
 class RetroGame;
 class RetroSystem;
 class ScraperGame;
+class ScraperGameMixConfig;
 class ScraperSystemConfig;
 class ScraperSystem;
 class SystemMediaSourceConfig;
@@ -49,6 +50,18 @@ public:
     [[nodiscard]] ResolvedSlots ResolveGame(const RetroGame& game, bool full = true);
     // The system media slots of a system and its nodes.
     [[nodiscard]] ResolvedSlots ResolveSystem(const RetroSystem& system, bool full = true);
+
+    // One slot of a game by its configuration, as ResolveGame(game, false) would give it: the slot of the catalog when the configuration is one
+    // (a slot that applies to the game's system, or a mix source a mix of it needs); else the configuration resolved on its own against the
+    // game's scraped nodes (a source of a mix that no ScraperGameMixConfig of the system uses, or a slot of a configuration that does not cover the
+    // system). Used for the layers of a mix. Cheap: only that slot is resolved.
+    [[nodiscard]] ResolvedSlot ResolveGameSource(const RetroGame& game, const GameMediaSourceConfig& source);
+    // The same for a system's own media.
+    [[nodiscard]] ResolvedSlot ResolveSystemSource(const RetroSystem& system, const SystemMediaSourceConfig& source);
+    // The mix configurations (ScraperGameMixConfig) that apply to the system.
+    [[nodiscard]] const std::vector<const ScraperGameMixConfig*>& MixConfigsOf(const RetroSystem& system);
+    // The scraped node of a game of the system, or null when it was never scraped.
+    [[nodiscard]] const ScraperGame* ScrapedGameOf(const RetroGame& game);
 
     // The highest Priority of the game's configured slots (not mix sources) that have no existing file, or no value when none is missing.
     [[nodiscard]] std::optional<MediaPriority> MissingPriority(const RetroGame& game);

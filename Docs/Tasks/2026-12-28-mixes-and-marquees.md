@@ -74,7 +74,7 @@ processed images (the old `ProcessedGameImageConfig` was not carried over).
 - [x] Task document
 - [ ] 1 Library: image operations
 - [ ] 2 Library: canvas view
-- [ ] 3 Core: layout, operations, plan, compositor, staleness, generated files
+- [x] 3 Core: layout, operations, plan, compositor, staleness, generated files (`App/Src/Imaging`, `Docs/Design/Mixes.md`; 1920 x 360 compose 0.15 s Release; 61 new tests)
 - [ ] 4 Core: Pixelcade source
 - [ ] 5 UI: mix editor
 - [ ] 6 UI: mix previews, generate commands, Pixelcade review, Add Marquee Mix

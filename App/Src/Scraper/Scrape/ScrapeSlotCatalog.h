@@ -16,6 +16,7 @@ namespace RetroManager
 
 class GameMediaSourceConfig;
 class ScraperConfig;
+class ScraperGameMixConfig;
 class ScraperSystemConfig;
 class SystemMediaSourceConfig;
 
@@ -56,6 +57,8 @@ public:
         // Configured slots first, then mix sources, each in configuration order.
         std::vector<GameSlot> gameSlots;
         std::vector<SystemSlot> systemSlots;
+        // The ScraperGameMixConfigs of the ScraperGameConfigs that cover the system, in configuration order (what a mix output is generated for).
+        std::vector<const ScraperGameMixConfig*> mixConfigs;
     };
 
     // The ScraperSystemConfigs of the project's ScraperConfig, in order.

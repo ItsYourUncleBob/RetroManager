@@ -117,6 +117,9 @@ ScrapeSlotCatalog::SystemSlots ScrapeSlotCatalog::For(const std::vector<const Sc
                 for (const auto& slot : gameConfig->Children())
                     if (const auto* gameSlot = dynamic_cast<const ScraperGameMediaConfig*>(slot.get()))
                         slots.gameSlots.push_back({gameSlot, false, std::string(gameConfig->Name()), gameSlot->Priority()});
+                for (const auto& slot : gameConfig->Children())
+                    if (const auto* mixConfig = dynamic_cast<const ScraperGameMixConfig*>(slot.get()))
+                        slots.mixConfigs.push_back(mixConfig);
                 CollectMixSources<MixGameMediaSource>(*gameConfig, mixGame);
                 CollectMixSources<MixSystemMediaSource>(*gameConfig, mixSystem);
             }

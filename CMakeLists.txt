@@ -69,6 +69,8 @@ file(GLOB_RECURSE RetroCoreSources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Export/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Bios/*.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Bios/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Imaging/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Imaging/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Scraper/*.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Scraper/*.cpp")
 # The program's own file is not part of the library.
