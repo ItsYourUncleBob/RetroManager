@@ -79,7 +79,11 @@ processed images (the old `ProcessedGameImageConfig` was not carried over).
 - [x] 4 Core: Pixelcade source (`App/Src/Scraper/Pixelcade`, `Docs/Design/Scraping.md` "Pixelcade"; outcome `ScrapeOutcome::Pixelcade`; review list for 5,000 games 0.07 s Release)
 - [x] 5 UI: mix editor (2026-12-28; `RetroMixEditorPanel`, core `MixEdit`/`MixCanvasItems`/`MixEditTarget`/`MixPreviewGames`; 16 core and 16 UI test cases; never seen on a real screen)
 - [x] 6 UI: mix previews, generate commands, Pixelcade review, Add Marquee Mix (2026-12-28; `RetroMixCommands`, `RetroPixelcadeReviewDialog`, mix cells in the Media tab, core `MixCell`/`MarqueeMixTemplate`/`PixelcadeAccept::AcceptAll`; never seen on a real screen)
-- [ ] 7 Trial and documents
+- [ ] 7 Trial and documents (documents written: `Docs/Design/Mixes.md`, README. Read-only look at real data, 2026-12-28, counts only
+      (`App/Tests/RealPixelcadeTests.cpp`, optional): 13,849 marquees of 38 systems indexed in 0.07 s; of 196 included snes games 159
+      find a marquee confidently, 2 are questionable, 35 have none; of 50 included nes games 47, 0 and 3; matching 3,990 games takes
+      0.02 s; a sample of 26 marquees decodes and all are 1920 x 360. **Nothing of this stage has been seen on a real screen yet: the
+      user's trial is the first.**)
 - [ ] Exit: define a mix, see it for any game in the editor; a marquee mix shows the Pixelcade marquee where one exists and the composite
       elsewhere
 

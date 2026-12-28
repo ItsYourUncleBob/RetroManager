@@ -7,8 +7,9 @@ compose their media, and export the result in place to a local folder or to a de
 The project is in development. What exists today: the project data model, importing games from folders and
 Batocera disk images, an image browser, offline identification of games from DAT files, and curation (filtering by
 top-games lists, bulk commands, a games table), and exporting to a folder (ROMs, game lists, the sources' media, BIOS
-files), scraping images from ScreenScraper and LaunchBox into a shared cache, and views to check and correct the
-scraped media. Composing media and exporting it are the stages that follow.
+files), scraping images from ScreenScraper and LaunchBox into a shared cache, views to check and correct the
+scraped media, and mixes that compose several pictures of a game into one (marquees among them, with Pixelcade
+marquees as a source). Exporting the scraped and composed media is the stage that follows.
 The plan is in `Docs/PlanningDocs/RetroManagerPlan.md`.
 
 ## Requirements
