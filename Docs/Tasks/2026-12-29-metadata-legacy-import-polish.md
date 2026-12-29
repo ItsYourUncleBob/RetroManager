@@ -69,8 +69,8 @@ with screenshots made from made-up data, licence notices for the third-party cod
 - [x] Task document
 - [x] A1 ScreenScraper text from the raw answers (`ScreenScraperTextParser`, `MetadataRegionTable`; asked once via the existing catalog; JSON shapes not yet checked against a live answer)
 - [x] A2 LaunchBox text in the index (section 6, `FormatVersion` 2, text loaded lazily; real dump not measured)
-- [x] A3 Source choice, precedence, origins, the run and its report (core; User-origin on edit is NOT done, needs the library, see Notes)
-- [ ] A4 Commands and UI
+- [x] A3 Source choice, precedence, origins, the run and its report (core)
+- [x] A4 Commands and UI: origin User on edit (library hook `GDEditCompanions`, `RetroUserEditCompanions`), Forget User Edits, Scrape Project / System / Game Metadata, `MetadataRunJob`, report, tests, README and `Docs/Design/Metadata.md`
 - [ ] A5 Documents, optional real-data check, the user's trial of part A
 - [ ] B Videos and manuals
 - [ ] C Import Legacy Project
@@ -97,9 +97,8 @@ Design: `Docs/Design/Metadata.md`; index file: `Docs/Design/LaunchBox.md`.
 - **Settings.** `ScraperConfig`: `MetadataSource` (default `Any` = ScreenScraperFirst), `ScrapeGameNames` (false), `MetadataLanguages`;
   `ScraperSystemConfig.MetadataSource` (`Any` = use the project's). No existing project file needed re-saving.
 - **Name.** Only with `ScrapeGameNames`, never over a User name; the applier fixes `ScraperGame.CacheName` first (the cache is keyed by it).
-- **Open: origin User on edit.** Editing a field in the panel or table does not set origin User, and RetroManager alone cannot do it correctly
-  (no hook around `GDCommandStack::Execute`; no way to join the undo step). The library needs a signal/hook carrying the executed command, or a way
-  to extend it. The scrape honours User fully.
+- **Origin User on edit (done in A4).** The library's `GDEditCompanions` (registered on the command stack, asked by `GDESelectionBinder` for the
+  property panel and the Table panel) lets `RetroUserEditCompanions` set the origin in the edit's own undo step; see `Docs/Design/Metadata.md`.
 - **Catalog tweak.** `ScreenScraperGameCatalog::Get` with `ignoreShard` replaces a memoized shard-only answer so a game whose shard hit has no raw
   answer is asked once.
 - **Entry points for A4.** `MetadataSnapshotBuilder::Build(document, ScrapeScopeRequest, systemTable, cacheNames*)` on the main thread;
@@ -110,3 +109,13 @@ Design: `Docs/Design/Metadata.md`; index file: `Docs/Design/LaunchBox.md`.
 - **Report fields.** `MetadataReport`: games looked at, changed, unchanged, gone, all-user, not-found names (first N), fields filled in total / per
   source / per field, names changed, requests, failures (safe texts), cancelled.
 - **Not verified:** real ScreenScraper answers and the real LaunchBox dump (build time, file size, peak memory).
+
+### A4 notes
+
+- The three commands are labelled "Scrape Project Metadata", "Scrape System Metadata" and "Scrape Game Metadata" (the menu has no room for three entries
+  that read the same); the report and the undo step say "Scrape Metadata". "Selected systems": like the image scrape, the system command takes the first
+  selected system (or the system of the selected game).
+- A cancelled run applies what it found (as the image scrape does) and says so.
+- The Games panel (`RetroGamesTablePanel`) does not edit text; the cell edits that make a field the user's are those of the library's Table panel and the
+  property panel.
+- The progress line has no live thread numbers: `MetadataProgress` keeps ScreenScraper's status as it was at the start and the request count of the run.

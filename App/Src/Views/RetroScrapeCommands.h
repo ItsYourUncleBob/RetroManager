@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "Scraper/Media/MediaCacheVerifier.h"
+#include "Scraper/Metadata/MetadataReport.h"
 #include "Scraper/Scrape/ScrapeEnvironment.h"
 #include "Scraper/Scrape/ScrapeResult.h"
 #include "Scraper/Scrape/ScrapeResultApplier.h"
@@ -40,6 +41,9 @@ class RetroGame;
 //   Scrape System            the selected system (or the system of the selected game), included games only
 //   Scrape Game              the selected game or games, included or not
 //   Scrape System Images     the images of the selected system itself (its logo ...); without a selected system, of every system
+//   Scrape Project / System / Game Metadata  the text of the games (description, dates, people, genre, players, rating; the name only when the project says so)
+//                            from ScreenScraper and LaunchBox, in the scope of the matching image command; one undo step, a report in the Output panel
+//   Forget User Edits        the selected games' text fields that the user typed (origin User) go back to the scrape: the values stay, the next Scrape Metadata may replace them
 //   Fill ScreenScraper Cache one ScreenScraper lookup for every included game that is not in the cache yet (a project, or the selected system)
 //   Download LaunchBox Data  downloads Metadata.zip, unpacks it and builds the index; the old data is replaced only after a complete download
 //   Update ScreenScraper Cache  the same, and also asks again about the games whose cached answer is older than the configuration's number of days
@@ -69,6 +73,10 @@ public:
     static constexpr std::string_view DownloadLaunchBoxDataId = "Retro.DownloadLaunchBoxData";
     static constexpr std::string_view ScreenScraperAccountId = "Retro.ScreenScraperAccount";
     static constexpr std::string_view UpdateScreenScraperCacheId = "Retro.UpdateScreenScraperCache";
+    static constexpr std::string_view ScrapeMetadataProjectId = "Retro.ScrapeMetadataProject";
+    static constexpr std::string_view ScrapeMetadataSystemId = "Retro.ScrapeMetadataSystem";
+    static constexpr std::string_view ScrapeMetadataGameId = "Retro.ScrapeMetadataGame";
+    static constexpr std::string_view ForgetUserEditsId = "Retro.ForgetUserEdits";
     static constexpr std::string_view BulkClassifyId = "Retro.BulkClassify";
     static constexpr std::string_view ReevaluateBestMatchesId = "Retro.ReevaluateBestMatches";
     static constexpr std::string_view VerifyMediaCacheId = "Retro.VerifyMediaCache";
@@ -101,6 +109,13 @@ public:
     // what is selected). The same rules and the same job as the command.
     void ScrapeGameOf(const RetroGame& game);
     void ScrapeSystemImages();
+    // Scrape Metadata: the text of the games of the project (included games), of the selected system, or of the selected games. A cancelled run applies what it
+    // had found (the report says so), as a scrape does.
+    void ScrapeMetadataProject();
+    void ScrapeMetadataSystem();
+    void ScrapeMetadataGame();
+    // Removes the origin User of the text fields of the selected games, in one undo step; the values stay.
+    void ForgetUserEdits();
     void FillScreenScraperCache();
     void DownloadLaunchBoxData();
     // The same as Fill ScreenScraper Cache with `refreshOlder` on.
@@ -121,6 +136,11 @@ public:
     // A project with a scrape cache folder is open and nothing runs.
     [[nodiscard]] bool CanScrapeGameOf() const { return CanRun(); }
     [[nodiscard]] bool CanScrapeSystemImages() const;
+    [[nodiscard]] bool CanScrapeMetadataProject() const { return CanRun(); }
+    [[nodiscard]] bool CanScrapeMetadataSystem() const;
+    [[nodiscard]] bool CanScrapeMetadataGame() const;
+    // A project is open, nothing runs, and a selected game has a text field the user typed.
+    [[nodiscard]] bool CanForgetUserEdits() const;
     [[nodiscard]] bool CanFillScreenScraperCache() const;
     [[nodiscard]] bool CanDownloadLaunchBoxData() const;
     [[nodiscard]] bool CanUpdateScreenScraperCache() const;
@@ -152,6 +172,7 @@ public:
     [[nodiscard]] const ScrapeRunResult& LastScrape() const { return m_lastScrape; }
     [[nodiscard]] const ScrapeApplyReport& LastApply() const { return m_lastApply; }
     [[nodiscard]] const ScreenScraperCacheFillResult& LastFill() const { return m_lastFill; }
+    [[nodiscard]] const MetadataReport& LastMetadata() const { return m_lastMetadata; }
     [[nodiscard]] const VerifyResult& LastVerify() const { return m_lastVerify; }
     // The nodes that pointed at a missing file after the last verification.
     [[nodiscard]] const std::vector<MissingNode>& LastDangling() const { return m_lastDangling; }
@@ -182,7 +203,8 @@ private:
         Fill,
         LaunchBox,
         Reevaluate,
-        Verify
+        Verify,
+        Metadata
     };
 
     void Register(GenericData::GDEEditorApplication& editor, std::string_view id, const char* label, const char* description, void (RetroScrapeCommands::*run)(),
@@ -197,6 +219,8 @@ private:
     void BeginScrape(ScrapeScopeRequest request, std::string command);
     void BeginFill(ScrapeScopeRequest request, std::string command, bool refreshOlder = false);
     void BeginReevaluate(ScrapeScopeRequest request, std::string command);
+    void BeginMetadata(ScrapeScopeRequest request, std::string command);
+    void FinishMetadata(RetroRunnerJob& job, bool cancelled);
     void StartVerify();
     void OnVerifyAnswered(GenericData::GDEDialogResult result);
     void OnBulkClosed(GenericData::GDEDialogResult result);
@@ -226,6 +250,7 @@ private:
     ScrapeRunResult m_lastScrape;
     ScrapeApplyReport m_lastApply;
     ScreenScraperCacheFillResult m_lastFill;
+    MetadataReport m_lastMetadata;
     VerifyResult m_lastVerify;
     std::vector<MissingNode> m_lastDangling;
     std::string m_lastLog;

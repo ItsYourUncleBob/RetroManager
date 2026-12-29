@@ -200,12 +200,15 @@ std::expected<MetadataReport, Error> MetadataApplier::Apply(GDDocument& document
     }
     report.failures.assign(failures.begin(), failures.end());
 
-    GDTransaction transaction(stack, std::move(undoText));
+    const std::string baseText = std::move(undoText);
+    GDTransaction transaction(stack, baseText);
     Session session(document, transaction, report);
     for (const MetadataGameResult& game : run.games)
         if (game.outcome == MetadataGameOutcome::Found)
             session.Apply(game, run.scrapeNames);
     report.changed = transaction.Count() > 0;
+    // The undo text says what the step did: "Scrape Metadata: 340 field(s) of 120 game(s)".
+    transaction.SetText(std::format("{}: {} field(s) of {} game(s)", baseText, report.fieldsFilled, report.gamesChanged));
     transaction.Commit();
     return report;
 }

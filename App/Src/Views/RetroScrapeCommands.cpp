@@ -22,6 +22,11 @@
 #include "Scraper/Media/AlternativesFetch.h"
 #include "Scraper/Media/BulkClassifyList.h"
 #include "Scraper/Media/MediaMaintenanceText.h"
+#include "Scraper/Metadata/MetadataApplier.h"
+#include "Scraper/Metadata/MetadataReportText.h"
+#include "Scraper/Metadata/MetadataRunner.h"
+#include "Scraper/Metadata/MetadataSnapshotBuilder.h"
+#include "Scraper/Metadata/MetadataUserOrigins.h"
 #include "Scraper/Pixelcade/PixelcadeReviewList.h"
 #include "Scraper/Scrape/ScrapeLogText.h"
 #include "Scraper/Scrape/ScrapeReport.h"
@@ -31,6 +36,7 @@
 #include "Tree/GDEProjectTree.h"
 #include "Views/Jobs/LaunchBoxDownloadJob.h"
 #include "Views/Jobs/MediaCacheVerifyJob.h"
+#include "Views/Jobs/MetadataRunJob.h"
 #include "Views/Jobs/RetroJobLog.h"
 #include "Views/Jobs/ScrapeRunJob.h"
 #include "Views/Jobs/ScreenScraperCacheFillJob.h"
@@ -78,6 +84,19 @@ RetroScrapeCommands::RetroScrapeCommands(GDEEditorApplication& editor, RetroServ
     Register(editor, ScrapeSystemImagesId, "Scrape System Images",
              "Scrape the images of the selected system itself (its logo and the like); with no system selected, of every system", &RetroScrapeCommands::ScrapeSystemImages,
              &RetroScrapeCommands::CanScrapeSystemImages);
+    Register(editor, ScrapeMetadataProjectId, "Scrape Project Metadata",
+             "Fill the text of every included game of the project (description, release date, developer, publisher, genre, players, rating, family; the name only when "
+             "ScrapeGameNames is on) from ScreenScraper and LaunchBox, as the metadata source of the scraper configuration says. A value you typed is never replaced; "
+             "Forget User Edits gives it back to the scrape",
+             &RetroScrapeCommands::ScrapeMetadataProject, &RetroScrapeCommands::CanScrapeMetadataProject);
+    Register(editor, ScrapeMetadataSystemId, "Scrape System Metadata",
+             "Fill the text of the included games of the selected system (or of the system of the selected game); a value you typed is never replaced",
+             &RetroScrapeCommands::ScrapeMetadataSystem, &RetroScrapeCommands::CanScrapeMetadataSystem);
+    Register(editor, ScrapeMetadataGameId, "Scrape Game Metadata", "Fill the text of the selected game or games, included or not; a value you typed is never replaced",
+             &RetroScrapeCommands::ScrapeMetadataGame, &RetroScrapeCommands::CanScrapeMetadataGame);
+    Register(editor, ForgetUserEditsId, "Forget User Edits",
+             "Give the text fields of the selected games that you typed back to the scrape: the values stay, and the next Scrape Metadata may replace them",
+             &RetroScrapeCommands::ForgetUserEdits, &RetroScrapeCommands::CanForgetUserEdits);
     Register(editor, FillScreenScraperCacheId, "Fill ScreenScraper Cache",
              "Ask ScreenScraper about every included game of the project (or of the selected system) that is not in the scrape cache yet; the answers that are there are "
              "left as they are (Update ScreenScraper Cache asks again about the old ones); no image is downloaded",
@@ -111,11 +130,12 @@ RetroScrapeCommands::RetroScrapeCommands(GDEEditorApplication& editor, RetroServ
 
     if (GDEProjectTree* tree = editor.ProjectTree())
     {
-        for (const std::string_view id : {ScrapeProjectId, FillScreenScraperCacheId})
+        for (const std::string_view id : {ScrapeProjectId, ScrapeMetadataProjectId, FillScreenScraperCacheId})
             tree->AddContextCommand(std::string(id), std::string(SystemsClassName));
-        for (const std::string_view id : {ScrapeSystemId, ScrapeSystemImagesId, FillScreenScraperCacheId, BulkClassifyId})
+        for (const std::string_view id : {ScrapeSystemId, ScrapeSystemImagesId, ScrapeMetadataSystemId, FillScreenScraperCacheId, BulkClassifyId})
             tree->AddContextCommand(std::string(id), std::string(SystemClassName));
-        tree->AddContextCommand(std::string(ScrapeGameId), std::string(GameClassName));
+        for (const std::string_view id : {ScrapeGameId, ScrapeMetadataGameId, ForgetUserEditsId})
+            tree->AddContextCommand(std::string(id), std::string(GameClassName));
     }
 }
 
@@ -135,6 +155,11 @@ void RetroScrapeCommands::BuildMenu(GDEMenuModel& model) const
     submenu.AddCommand(std::string(ScrapeSystemId));
     submenu.AddCommand(std::string(ScrapeGameId));
     submenu.AddCommand(std::string(ScrapeSystemImagesId));
+    submenu.AddSeparator();
+    submenu.AddCommand(std::string(ScrapeMetadataProjectId));
+    submenu.AddCommand(std::string(ScrapeMetadataSystemId));
+    submenu.AddCommand(std::string(ScrapeMetadataGameId));
+    submenu.AddCommand(std::string(ForgetUserEditsId));
     submenu.AddSeparator();
     submenu.AddCommand(std::string(FillScreenScraperCacheId));
     submenu.AddCommand(std::string(DownloadLaunchBoxDataId));
@@ -220,6 +245,26 @@ bool RetroScrapeCommands::CanScrapeGame() const
 bool RetroScrapeCommands::CanScrapeSystemImages() const
 {
     return CanRun();
+}
+
+bool RetroScrapeCommands::CanScrapeMetadataSystem() const
+{
+    return CanRun() && TargetSystem() != nullptr;
+}
+
+bool RetroScrapeCommands::CanScrapeMetadataGame() const
+{
+    return CanRun() && !SelectedGames().empty();
+}
+
+bool RetroScrapeCommands::CanForgetUserEdits() const
+{
+    if (m_stage != Stage::Idle || !m_services.IsIdle() || m_editor.Documents().Current() == nullptr)
+        return false;
+    for (const RetroGame* game : SelectedGames())
+        if (MetadataUserOrigins::UserFieldCount(*game) != 0)
+            return true;
+    return false;
 }
 
 bool RetroScrapeCommands::CanFillScreenScraperCache() const
@@ -337,6 +382,48 @@ void RetroScrapeCommands::ScrapeSystemImages()
     if (system != nullptr)
         request.systemId = SystemIdOf(*system);
     BeginScrape(std::move(request), std::format("Scrape System Images ({})", system != nullptr ? SystemIdOf(*system) : std::string("all systems")));
+}
+
+void RetroScrapeCommands::ScrapeMetadataProject()
+{
+    if (!CanScrapeMetadataProject())
+        return;
+    ScrapeScopeRequest request;
+    request.scope = ScrapeScope::Project;
+    BeginMetadata(std::move(request), "Scrape Project Metadata");
+}
+
+void RetroScrapeCommands::ScrapeMetadataSystem()
+{
+    if (!CanScrapeMetadataSystem())
+        return;
+    const RetroSystem* system = TargetSystem();
+    ScrapeScopeRequest request;
+    request.scope = ScrapeScope::System;
+    request.systemId = SystemIdOf(*system);
+    BeginMetadata(std::move(request), std::format("Scrape System Metadata ({})", SystemIdOf(*system)));
+}
+
+void RetroScrapeCommands::ScrapeMetadataGame()
+{
+    if (!CanScrapeMetadataGame())
+        return;
+    const std::vector<RetroGame*> games = SelectedGames();
+    ScrapeScopeRequest request;
+    request.scope = ScrapeScope::Games;
+    for (const RetroGame* game : games)
+        request.gameIds.push_back(game->Id());
+    BeginMetadata(std::move(request), games.size() == 1 ? std::format("Scrape Game Metadata ({})", games.front()->Name()) : std::format("Scrape Metadata of {} Games", games.size()));
+}
+
+void RetroScrapeCommands::ForgetUserEdits()
+{
+    if (!CanForgetUserEdits())
+        return;
+    const MetadataUserOrigins::ForgetResult result = MetadataUserOrigins::Forget(m_editor.Stack(), SelectedGames());
+    const std::string text = result.games == 0 ? std::string("Forget User Edits: no selected game has a text field that you typed")
+                                                : std::format("Forget User Edits: {} field(s) of {} game(s) go back to the scrape; the values stay", result.fields, result.games);
+    Report(text, text);
 }
 
 void RetroScrapeCommands::FillScreenScraperCache()
@@ -774,6 +861,85 @@ void RetroScrapeCommands::BeginReevaluate(ScrapeScopeRequest request, std::strin
     m_job = raw;
 }
 
+void RetroScrapeCommands::BeginMetadata(ScrapeScopeRequest request, std::string command)
+{
+    GDDocument* document = m_editor.Documents().Current();
+    if (document == nullptr || !RetroSystemTableService::HasTable())
+        return;
+    const ScrapeEnvironment& environment = Environment();
+    ScrapeServices::Options options;
+    options.developerCredentials = environment.developerCredentials;
+    // The local part only (no request is made on the main thread). ScreenScraper is connected on the worker; without an account the run works from LaunchBox and the
+    // answers that are stored already.
+    auto created = ScrapeServices::Create(*document, RetroSystemTableService::Table(), *environment.http, environment.loginStore.get(), *environment.clock, nullptr, options);
+    if (!created)
+    {
+        Fail(command, created.error().ToString());
+        return;
+    }
+    std::shared_ptr<ScrapeServices> services(std::move(*created));
+    auto snapshot = MetadataSnapshotBuilder::Build(*document, request, RetroSystemTableService::Table(), &services->CacheNames());
+    if (!snapshot)
+    {
+        Fail(command, snapshot.error().ToString());
+        return;
+    }
+    if (snapshot->GameCount() == 0)
+    {
+        std::string text = std::format("{}: nothing to do: no game is in scope (only included games are scraped, except with Scrape Game Metadata)", command);
+        for (const std::string& note : snapshot->scrape.notes)
+            text += "\n  note: " + note;
+        Report(text, text.substr(0, text.find('\n')));
+        ++m_runCount;
+        return;
+    }
+    MetadataRunOptions runOptions;
+    runOptions.engine = environment.engine;
+    auto shared = std::make_shared<const MetadataSnapshot>(std::move(*snapshot));
+    auto job = std::make_unique<MetadataRunJob>(m_editor.Application(), std::move(services), shared, runOptions, command);
+    RetroRunnerJob* raw = job.get();
+    m_stage = Stage::Running;
+    m_kind = Kind::Metadata;
+    m_command = command;
+    m_document = document;
+    if (!m_services.Jobs().StartJob(std::move(job), ProgressDialogWidth))
+    {
+        m_stage = Stage::Idle;
+        m_kind = Kind::None;
+        return;
+    }
+    m_job = raw;
+}
+
+void RetroScrapeCommands::FinishMetadata(RetroRunnerJob& job, bool cancelled)
+{
+    auto& run = static_cast<MetadataRunJob&>(job);
+    GDDocument* document = m_editor.Documents().Current();
+    m_lastMetadata = MetadataReport();
+    if (!run.HasResult())
+    {
+        if (cancelled)
+            Report(m_command + ": cancelled before it ran; nothing was changed", m_command + ": cancelled");
+        else
+            Fail(m_command, run.Error());
+        return;
+    }
+    // One undo step for everything the run found (also after a cancel: the games looked at so far get their text, the others are left as they are).
+    auto applied = MetadataApplier::Apply(*document, m_editor.Stack(), run.Result());
+    if (!applied)
+    {
+        Fail(m_command, "the text could not be applied to the project: " + applied.error().ToString());
+        return;
+    }
+    m_lastMetadata = *applied;
+    std::string text = MetadataReportText::Format(*applied);
+    if (text.ends_with('\n'))
+        text.pop_back();
+    if (applied->changed)
+        text += "\n  (one undo step)";
+    Report(text, MetadataReportText::Summary(*applied));
+}
+
 void RetroScrapeCommands::FinishReevaluate(RetroRunnerJob& job, bool cancelled)
 {
     auto& run = static_cast<ScrapeRunJob&>(job);
@@ -865,6 +1031,9 @@ void RetroScrapeCommands::OnJobEnded(RetroRunnerJob& job, bool cancelled)
         break;
     case Kind::Verify:
         FinishVerify(job, cancelled);
+        break;
+    case Kind::Metadata:
+        FinishMetadata(job, cancelled);
         break;
     case Kind::None:
         break;

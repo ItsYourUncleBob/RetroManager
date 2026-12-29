@@ -123,7 +123,8 @@ TEST_SUITE("RetroScrapeCommands")
         for (const GDEMenuItem& item : submenu->children)
             if (item.kind == GDEMenuItem::Kind::Command)
                 ids.push_back(item.commandId);
-        CHECK(ids == std::vector<std::string>{"Retro.ScrapeProject", "Retro.ScrapeSystem", "Retro.ScrapeGame", "Retro.ScrapeSystemImages", "Retro.FillScreenScraperCache",
+        CHECK(ids == std::vector<std::string>{"Retro.ScrapeProject", "Retro.ScrapeSystem", "Retro.ScrapeGame", "Retro.ScrapeSystemImages", "Retro.ScrapeMetadataProject", "Retro.ScrapeMetadataSystem", "Retro.ScrapeMetadataGame", "Retro.ForgetUserEdits",
+                                              "Retro.FillScreenScraperCache",
                                               "Retro.DownloadLaunchBoxData", "Retro.BulkClassify", "Retro.ReviewPixelcadeMatches", "Retro.ReevaluateBestMatches", "Retro.VerifyMediaCache",
                                               "Retro.UpdateScreenScraperCache", "Retro.ScreenScraperAccount"});
 

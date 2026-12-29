@@ -158,6 +158,20 @@ Best Matches** ranks the unlocked slots again with the current rules, **Verify M
 records whose file is gone (never a file), **Update ScreenScraper Cache** asks ScreenScraper again about the games
 whose answer is older than the configured number of days.
 
+**Text metadata.** `Collection > Scrape > Scrape Project Metadata`, `Scrape System Metadata` and `Scrape Game Metadata` (also in the
+project tree's context menu) fill the text of the games: description, release date, developer, publisher, genre, players,
+rating and family, from ScreenScraper's answers (kept in the scrape cache; a game without one is asked once) and from
+LaunchBox's `Metadata.xml` (`Download LaunchBox Data` first). LaunchBox alone works without a ScreenScraper account. In the
+scraper configuration (group Metadata): `MetadataSource` says which source goes first (Any is ScreenScraper first, then
+LaunchBox for what it left empty; the First values let the second source fill only the gaps; the Only values never ask the
+other) and a system configuration can choose another source for its systems; `MetadataLanguages` lists the language of
+the description (empty: English, then the language of the first region of the region priority that has a text);
+`ScrapeGameNames` (off) lets the scrape replace a game's name with the source's, which has no region or revision tags.
+**Keeping your own text:** a value you type in the property panel or in a cell of the Table panel is marked as yours (the
+Origins group of the game shows it) and a scrape never replaces it. `Collection > Scrape > Forget User Edits` gives the text
+fields of the selected games back to the scrape: the values stay, and the next Scrape Metadata may replace them. A scrape
+is one undo step, the Output panel lists what was filled from where and the first games nothing was found for.
+
 **Mixes and marquees** (`Docs/Design/Mixes.md`). A mix puts several pictures of a game together (a logo over fan art
 on a 1920 x 360 marquee, say) and a game media configuration with an *output tag* names the result as that tag's
 picture. The pictures are never stored: they are composed from what is scraped now wherever they are shown, and by

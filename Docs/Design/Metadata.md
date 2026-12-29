@@ -71,15 +71,20 @@ what older projects hold). `IdentifyPlanner` protects both as it protects `Scrap
 path; `OurRanking` is stored on the game, not recomputed from the name; the scrape cache is keyed by `ScraperGame.CacheName`, which the applier fixes
 (creating the `ScraperSystem` and `ScraperGame` nodes if needed) before it renames; game names need not be unique (`GD_NAME_UNIQUE(false)`).
 
-### Known gap: editing a field does not set origin `User`
+### A value the user typed is the user's
 
-Editing a text field in the property panel or the games table runs a `GDSetPropertyCommand` on the command stack from the library
-(`GDESelectionBinder::RunCommands`, `GDEDataTableModel`) and does not touch `MetadataOrigins`. Nothing in the library lets the application add a
-command to the same undo step, or learn what the command was (`GDCommandStack::Execute` is not virtual and only `Changed` fires; `PropertyChanged`
-also fires on undo, redo and the application's own commands). A RetroManager-only observer could not tell these apart or join the undo step, so none was
-built. What is needed in the library: a signal or hook around `Execute` that carries the command (or a way to let the application extend the command
-before it is pushed), so RetroManager can set `MetadataOrigins[field] = User` in the same step. Until then a scrape treats typed values as scraped
-values, unless the origin is set another way; merge and apply honour `User` fully (tests set it directly).
+The library lets an application add commands to an edit the user makes in the editor's own UI (`GDEditCompanions`, registered on the command stack;
+`GenericDataFramework.md`, "Commands, transactions and the command stack"). `RetroUserEditCompanions` (Views) is RetroManager's: when the edited object
+is a `RetroGame` and the property is one of the text fields of `MetadataField` (the name included), it adds the command that sets that field's entry in
+`MetadataOrigins` to `User` (`MetadataUserOrigins::MarkUserCommand`, core), so value and origin are ONE undo step. It adds nothing when the origin is
+`User` already, so a slider drag or typing in one field stays one step. It is asked for the property panel and for the cells of the Table panel (both write
+through `GDESelectionBinder`) and never for commands the application runs itself (the scrape, imports, bulk commands, undo, redo, loading). An empty value
+is the user's too (an empty value the user chose). A rename in the project tree is not asked (the tree renames through its own command); the property
+panel's Name row is.
+
+**Forget User Edits** (`MetadataUserOrigins::Forget`) removes the `User` entries of the text fields of the selected games in one undo step ("Forget User
+Edits: N field(s) of M game(s)"); the values stay and the next Scrape Metadata may replace them. The Origins group of the property panel (read only, a
+dictionary) shows which fields are the user's.
 
 ## The run
 
@@ -97,6 +102,28 @@ values, unless the origin is set another way; merge and apply honour `User` full
    filled in total, per source and per field, names changed, requests, failures with safe texts (no credentials, passwords or URLs with them).
 
 `MetadataRunTask` is the `GDWorkerTask` that does steps 1's services connection and 2 for the UI.
+
+## Commands and the job (`RetroScrapeCommands`)
+
+| Command | Label | Scope |
+|---|---|---|
+| `Retro.ScrapeMetadataProject` | Scrape Project Metadata | the included games of the project |
+| `Retro.ScrapeMetadataSystem` | Scrape System Metadata | the included games of the selected system (or of the system of the selected game) |
+| `Retro.ScrapeMetadataGame` | Scrape Game Metadata | exactly the selected games, included or not |
+| `Retro.ForgetUserEdits` | Forget User Edits | the selected games |
+
+They are in Collection > Scrape (after Scrape System Images) and in the project tree's context menu on Systems (project), a system and a game. They are
+enabled like the image scrape: a project with a scrape cache folder is open and no job or dialog runs (Forget User Edits needs no cache folder, only a
+selected game with a text field of the user's). ScreenScraper is not required: without an account (or when it fails) the run uses LaunchBox and the
+answers stored already, and says so in the report's notes.
+
+Flow: the services (`ScrapeServices::Create`, no network) and the `MetadataSnapshot` are made on the main thread; `MetadataRunJob` runs
+`MetadataRunTask` under the progress dialog ("Metadata: 12 of 40 games | last: ... | 9 with text, 3 nothing found, 0 failed | 25 fields found | 5
+ScreenScraper requests | ScreenScraper: 49880 requests left today"; `MetadataProgressText`); when it ends, `MetadataApplier::Apply` makes ONE undo step
+"Scrape Metadata: N field(s) of M game(s)" (none when nothing changes, and then the project stays clean). **Cancel** stops the run promptly and applies
+what the games looked at so far found, as the image scrape does (the stored answers are kept); the report ends with "; cancelled". Cancel before the
+job has started changes nothing. The report goes to the Output panel (headline, games, per field and per source, ScreenScraper's numbers, failures
+as warnings, the first games nothing was found for and their count, notes, "(one undo step)") and the status bar shows the headline.
 
 ## Measurements
 
@@ -118,5 +145,5 @@ dump (about 500 MB) was measured in this step, so the real build time, file size
 
 ## Not done / for later
 
-Origin `User` on edit (needs the library, above); a check against live ScreenScraper answers and the real LaunchBox dump (the text records cost real
-build time and file size, see `LaunchBox.md`); A4's commands and dialogs.
+A check against live ScreenScraper answers and the real LaunchBox dump (the text records cost real
+build time and file size, see `LaunchBox.md`).

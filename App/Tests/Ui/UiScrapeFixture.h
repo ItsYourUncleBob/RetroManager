@@ -85,11 +85,13 @@ struct UiScrapeFixture
     RetroManager::RetroEditorExtensions* extensions = nullptr;
     std::shared_ptr<GenericData::GDFakeLoginStore> logins = std::make_shared<GenericData::GDFakeLoginStore>();
 
-    explicit UiScrapeFixture(const std::string& name) : data(name), gated(data.http)
+    // `routeScreenScraper` false leaves ScreenScraper without routes: a test adds its own answers, or none (ScreenScraper then cannot be used).
+    explicit UiScrapeFixture(const std::string& name, bool routeScreenScraper = true) : data(name), gated(data.http)
     {
         data.UseLaunchBox();
         data.RouteLaunchBoxImages();
-        data.RouteScreenScraperAnswers();
+        if (routeScreenScraper)
+            data.RouteScreenScraperAnswers();
     }
 
     ~UiScrapeFixture() { RetroManager::LaunchBoxImageIndexStore::Clear(); }

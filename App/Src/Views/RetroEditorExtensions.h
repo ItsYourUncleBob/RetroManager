@@ -27,6 +27,7 @@ class RetroMixEditorPanel;
 class RetroExportCommands;
 class RetroScrapeCommands;
 class RetroServiceCommands;
+class RetroUserEditCompanions;
 
 // What RetroManager adds to the library's editor once it exists: the command "Retro.AddSystems" ("Add Systems..."), the checkable command
 // "Retro.HideExcluded", the two tree columns ("included" and "games", see RetroTreeColumns), the application
@@ -110,6 +111,7 @@ private:
     std::unique_ptr<RetroScrapeCommands> m_scrape;
     std::unique_ptr<RetroMixCommands> m_mix;
     std::unique_ptr<RetroMissingMediaDecorator> m_badges;
+    std::unique_ptr<RetroUserEditCompanions> m_userEdits;
     RetroGamesTablePanel* m_gamesPanel = nullptr; // owned by the dock layout
     RetroMediaPanel* m_mediaPanel = nullptr;      // owned by the dock layout
     RetroMixEditorPanel* m_mixPanel = nullptr;    // owned by the dock layout

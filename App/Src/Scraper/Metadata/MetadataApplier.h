@@ -23,6 +23,7 @@ class MetadataApplier
 public:
     MetadataApplier() = delete;
 
+    // `undoText` is the start of the undo step's text; the step is named "<undoText>: N field(s) of M game(s)".
     // The report has the run's numbers and what was changed. An Error only when the document is not a project.
     [[nodiscard]] static std::expected<MetadataReport, GenericData::Error> Apply(GenericData::GDDocument& document, GenericData::GDCommandStack& stack,
                                                                                 const MetadataRunResult& run, std::string undoText = "Scrape Metadata");

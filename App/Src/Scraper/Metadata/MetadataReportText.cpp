@@ -30,7 +30,7 @@ std::string MetadataReportText::Format(const MetadataReport& report)
     text += std::format("  ScreenScraper: {} requests, {} stored answers read, {} games it does not know, {} games it failed for\n", report.requests, report.storedAnswersRead,
                         report.screenScraperNotFound, report.failedGames);
     for (const auto& [failure, count] : report.failures)
-        text += std::format("  failed ({} games): {}\n", count, failure);
+        text += std::format("  failed: {} game{}: {}\n", count, count == 1 ? "" : "s", failure);
     if (report.stoppedEarly)
         text += "  ScreenScraper stopped being used during the run: " + report.stopReason + "\n";
     if (!report.notFound.empty())

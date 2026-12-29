@@ -32,6 +32,7 @@
 #include "Views/RetroMixEditorPanel.h"
 #include "Views/RetroOptions.h"
 #include "Views/RetroScrapeCommands.h"
+#include "Views/RetroUserEditCompanions.h"
 #include "Views/RetroServiceCommands.h"
 
 namespace RetroManager
@@ -58,6 +59,9 @@ RetroEditorExtensions::RetroEditorExtensions(GDEEditorApplication& editor) : m_e
     }
     hide->Bind(this, &RetroEditorExtensions::ToggleHideExcluded, nullptr, &RetroEditorExtensions::HidesExcluded);
     RetroOptions::AddPage(editor);
+    // A text value of a game the user types in the property panel or the games table becomes the user's (origin User) in the same undo step.
+    m_userEdits = std::make_unique<RetroUserEditCompanions>();
+    editor.Stack().SetEditCompanions(m_userEdits.get());
     m_services = std::make_unique<RetroServiceCommands>(editor);
     m_bulk = std::make_unique<RetroBulkCommands>(editor, *m_services);
     m_export = std::make_unique<RetroExportCommands>(editor, *m_services);
@@ -130,6 +134,8 @@ void RetroEditorExtensions::Uninstall()
 {
     if (s_instance != nullptr && s_instance->m_badges != nullptr)
         s_instance->m_badges->LeaveTree();
+    if (s_instance != nullptr && s_instance->m_userEdits != nullptr && s_instance->m_editor.Stack().EditCompanions() == s_instance->m_userEdits.get())
+        s_instance->m_editor.Stack().SetEditCompanions(nullptr);
     s_instance.reset();
 }
 
