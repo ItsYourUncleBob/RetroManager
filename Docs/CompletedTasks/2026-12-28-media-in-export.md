@@ -67,9 +67,9 @@ exports to real devices.
 - [x] 4 Composing in the export (origin kind `Composed`, estimate, `ExportComposedMedia`, copy task, manifest kind `mix`; tests in `ExportMixTests.cpp`)
 - [x] 5 Game list (published tags replace the source's per tag; removal drops tags; the same for mixes)
 - [x] 6 UI (plan summary and rows with "about", published/composed line, notes and duplicate tags checked, the snapshot under the progress dialog, `RetroExportMediaTests.cpp`; see Notes)
-- [ ] 7 Documents, real-data test, trial: documents (`Export.md`, README) and `RealExportTests` extended (counts only; not run); the trial is still to come
+- [x] 7 Documents, real-data test, trial: documents (`Export.md`, README), `RealExportTests` extended and run once into the trial export folder (counts only, see Notes); the user's trial is in the Outcome
 - [x] Export New Data removed (D30): the command, `ExportMode::ChangesOnly` and its tests are gone; Export Data is the one full export (no stored mode value existed)
-- [ ] Exit: the full workflow, from new project to an updated device, in one application
+- [x] Exit: the full workflow, from new project to an updated device, in one application (closed at the user's request; an export to a real device has not been reported, see the Outcome)
 
 ## Notes / Open questions
 
@@ -116,4 +116,40 @@ The plan has everything the dialogs need; nothing here is wired yet.
 - The snapshot is now built by `ExportPlanJob` itself (first step: only the label "Reading the project..." so that the dialog is painted; second step: `ExportSnapshotBuilder::Build` on the main thread), through `RetroJobController::StartExportPlan(ExportRequest, command)`. A snapshot that cannot be made now reaches the user through the plan job's end (the same message dialog).
 - The export has no verify option in the UI, so there is no tooltip to word; the design document says it does not apply to mix pictures.
 - Tests: `App/Tests/Ui/RetroExportMediaTests.cpp` (end to end, with a screenshot case under `RETRO_SHOT_DIR`), new cases in `ExportPlanReportTests.cpp`.
-- Step 7: `RealExportTests.cpp` prints the media counts (see `Export.md`, "Trial run"); it was not run against anything.
+- Step 7: `RealExportTests.cpp` prints the media counts (see `Export.md`, "Trial run"); the run is the real-data note above.
+
+## Outcome
+
+Closed on 2026-12-28 at the user's request ("Close stage 9 and push").
+
+What was built: one export writes ROMs, BIOS, game lists and media. Every scraped slot with an output tag and a file, and every mix with
+an output tag and a complete layout, is published to `roms/<system>/media/<tag>/<media name>.<ext>` and named in the game list, before
+the source's own medium for that tag. Mix pictures are composed by the export straight to the destination; the destination's manifest
+records the mix tag, so a later export composes only what changed. The plan dialog shows the published and composed counts and marks
+estimated sizes with "about". Design: `Docs/Design/Export.md`, `Docs/Design/Mixes.md`.
+
+What the user said and decided during the stage:
+
+- They asked what the `Generated` folder held and why pictures were generated at all, and decided: "That sounds like the right approach,
+  compose only at export and drop the Generated folder", with the Media tab still showing every mix, composed in place (D29). The folder,
+  its index, the Regenerate commands and the generated / stale states of stage 8 were removed.
+- After trying the result: "It's all looking great."
+- They asked what the difference between Export Data and Export New Data was, and decided: "Yes, remove Export New Data and keep one
+  Export Data. I think it's a lot clearer to the end user to just have the one" (D30).
+
+Not reported by anyone:
+
+- The user's own export to a real device share.
+- The new plan dialog texts on a real screen (the published line, "about", the mix rows, "Reading the project..."), and the menus after
+  Export New Data was removed. No agent has seen any of this stage on a real screen; the dialogs are checked by UI tests on the dummy
+  video driver.
+- An export of a large collection with mixes: the only real-data run is the one of 50 games in the Notes.
+
+Checks at closing: Debug build with all tests (4 of 4 ctest entries), the headless draw-list check and the Release build passed on the
+last code commit.
+
+Known limits, carried forward: a composed 1920 x 360 marquee is about 1.1 MB as PNG; the mix tag includes the paths of the source
+pictures, so an export from a machine with another cache folder composes every mix picture once more; the result line of the Output panel
+does not say how many of the written files were mix pictures; Export Gamelists adds a published tag when the destination already has the
+file; videos and manuals are stage 10. One UI test saw an extra BIOS note in the plan dialog only when all UI tests run together; the
+cause was not looked for.
