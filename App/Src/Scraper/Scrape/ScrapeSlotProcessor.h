@@ -42,6 +42,8 @@ public:
         const PixelcadeIndex* pixelcade = nullptr;
         ScrapeRunState* state = nullptr;
         ScrapeEngineOptions options;
+        // The largest video or manual to download, in bytes (ScrapeSnapshot::maxFileBytes); 0: no limit.
+        std::uint64_t maxFileBytes = 0;
     };
 
     explicit ScrapeSlotProcessor(const Services& services);
@@ -89,6 +91,8 @@ private:
         // The size when known (cache or peek), else 0.
         int width = 0;
         int height = 0;
+        // ScreenScraper only: the size of the file the answer states (a video or manual), else 0.
+        std::uint64_t size = 0;
     };
 
     enum class Step
@@ -125,6 +129,11 @@ private:
     // The pick of the list that is already in the cache or can be downloaded, in the given order.
     Step TryPicks(const GameContext& context, const ScrapeCandidate& candidate, const std::vector<Pick>& picks, Found& found, std::vector<std::string>& failures);
     Step TryPick(const GameContext& context, const ScrapeCandidate& candidate, const Pick& pick, Found& found, std::vector<std::string>& failures);
+    // A pick of a video or manual (MediaKinds): streamed into the cache folder of the game, checked by its first bytes, recorded with no size in pixels. A file over the
+    // limit of the run is skipped (a note, `filesOverLimit`), the slot then counts as not found.
+    Step DownloadFile(const GameContext& context, const ScrapeCandidate& candidate, const Pick& pick, Found& found, std::vector<std::string>& failures);
+    // The file of a record that is in the cache for another game or type, copied (never read whole) to this game's folder with its own record.
+    bool CopyHitFile(const GameContext& context, const ScrapeCandidate& candidate, const MediaRecord& hit, const std::filesystem::path& from, Found& found);
     Step DimensionSearch(const GameContext& context, const ScrapeCandidate& candidate, Found& found, std::vector<std::string>& failures);
     // The candidates of a dimension search, their sizes (the cache's, and when `peek` the first bytes of the file) and their order, best first.
     // Found: `picks` and `order` are filled (order holds indices into picks); Missing: there is no candidate.

@@ -6,6 +6,7 @@
 
 #include "Application/GDEThumbnailCache.h"
 #include "Dialogs/GDEFileDialog.h"
+#include "GDFileOpener.h"
 #include "Menus/GDEMenuProvider.h"
 #include "Scraper/Media/MediaAvailability.h"
 #include "Signals.h"
@@ -69,6 +70,9 @@ public:
     static constexpr int TagAddLocalMedia = 7;
     // The context menu of a mix cell.
     static constexpr int TagEditMix = 8;
+    // A cell that has a file: hands it to the system (the program registered for its type, or the file manager).
+    static constexpr int TagOpen = 9;
+    static constexpr int TagShowInFolder = 10;
 
     RetroMediaPanel(GenericData::GDEEditorApplication& editor, RetroScrapeCommands& scrape);
     ~RetroMediaPanel() override;
@@ -96,6 +100,10 @@ public:
 
     // The Mix tab, for the mix cells' "Edit Mix" (may be null: the entry is then disabled).
     void SetMixEditor(RetroMixEditorPanel* editor);
+    // What starts a program for "Open in Default Program" and "Show in Folder" (it must outlive the panel). Null (the default): both are disabled, so that nothing here ever starts a program
+    // unless the application gave it the means to; tests give it a GDFakeFileOpener.
+    void SetFileOpener(GenericData::GDFileOpener* opener) { m_opener = opener; }
+    [[nodiscard]] GenericData::GDFileOpener* FileOpener() const { return m_opener; }
     // Reads the project again and rebuilds the cells; the selected cell stays selected when it is still there.
     void Refresh();
     // The Media cache and the other things the marks read are read again (after a run, a selection or a local image).
@@ -113,6 +121,11 @@ public:
     void UseLocalImage(int item, bool makePreferred);
     // Uses the file for the cell: one undo step. False (with the error shown) when it cannot be used.
     bool UseLocalImageFile(int item, const std::filesystem::path& file, bool makePreferred);
+    // "Open in Default Program": the file of the cell goes to the system's program for its type (a video player, a PDF reader ...); nothing is played in the application. "Show in Folder":
+    // the file manager shows the file. False (an error shown) when the system could not do it; false without a message when the cell has no file or there is no opener.
+    bool OpenInDefaultProgram(int item);
+    bool ShowInFolder(int item);
+    [[nodiscard]] bool CanOpenFile(int item) const;
     // Lock or unlock the cell's own node: one undo step; false when there is nothing to change.
     bool SetLocked(int item, bool locked);
     // The Scrape Game command for the game of the panel.
@@ -182,6 +195,7 @@ private:
 
     GenericData::GDEEditorApplication& m_editor;
     RetroScrapeCommands& m_scrape;
+    GenericData::GDFileOpener* m_opener = nullptr;
     RetroMixEditorPanel* m_mixEditor = nullptr;
     GenericData::GDEThumbnailCache m_thumbnails;
     MediaAvailability m_availability;

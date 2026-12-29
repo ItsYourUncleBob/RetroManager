@@ -2,6 +2,7 @@
 
 #include "Data/Scraper/GameMediaSourceConfig.h"
 #include "Data/Scraper/StaticFileFallback.h"
+#include "Scraper/Media/MediaKinds.h"
 
 namespace RetroManager
 {
@@ -54,7 +55,8 @@ SlotConfigMatch::Result SlotConfigMatch::Check(const GameMediaSourceConfig& slot
         if (config.MediaType() != nodeType)
             return;
         typeInChain = true;
-        if (Allows(Effective(config.Source(), projectDefault), nodeSource))
+        // A video or a manual comes from ScreenScraper alone, whatever the slot's source says.
+        if (Allows(MediaKinds::EffectiveSource(nodeType, Effective(config.Source(), projectDefault)), nodeSource))
             sourceAllowed = true;
     };
     level(slot);

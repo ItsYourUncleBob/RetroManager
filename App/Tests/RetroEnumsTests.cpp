@@ -33,7 +33,7 @@ void CheckPinned(const char* enumName, const std::vector<std::string>& names)
 
 TEST_CASE("Scrape cache enums keep the integers of the old cache (survey 4.2)")
 {
-    SUBCASE("GameImageMediaType 0..44")
+    SUBCASE("GameImageMediaType 0..47")
     {
         CheckPinned("GameImageMediaType",
                     {"Screenshot", "TitleScreen", "GameSelectScreen", "GameOverScreen", "HighScoreScreen", "BoxFront", "BoxBack", "BoxSpine",
@@ -41,9 +41,12 @@ TEST_CASE("Scrape cache enums keep the integers of the old cache (survey 4.2)")
                      "WheelCarbon", "WheelSteel", "SteamGrid", "Marquee", "ScreenMarquee", "ScreenMarqueeSmall", "FanartBackground",
                      "FanartBoxFront", "FanartBoxBack", "FanartCartFront", "FanartCartBack", "FanartDisc", "FlyerFront", "FlyerBack",
                      "ArcadeCabinet", "ArcadeControlPanel", "ArcadeControlsInfo", "ArcadeCircuitBoard", "MixV1", "MixV2", "Bezel16x9",
-                     "Bezel4x3", "Map", "Banner", "Square", "Poster", "Icon"});
+                     "Bezel4x3", "Map", "Banner", "Square", "Poster", "Icon", "Video", "VideoNormalized", "Manual"});
         CHECK(static_cast<int>(GameImageMediaType::BoxFront) == 5);
         CHECK(static_cast<int>(GameImageMediaType::Icon) == 44);
+        CHECK(static_cast<int>(GameImageMediaType::Video) == 45);
+        CHECK(static_cast<int>(GameImageMediaType::VideoNormalized) == 46);
+        CHECK(static_cast<int>(GameImageMediaType::Manual) == 47);
     }
     SUBCASE("SystemImageMediaType 0..14")
     {

@@ -175,9 +175,61 @@ TestScrapeHttp::Result TestScrapeHttp::Send(const GDHttpRequest& request, const 
     return result;
 }
 
-TestScrapeHttp::Result TestScrapeHttp::Download(const GDHttpRequest&, const std::filesystem::path&, GenericData::GDHttpProgress*, const std::atomic<bool>*)
+void TestScrapeHttp::CancelDownloadAfterBytes(std::uint64_t bytes, std::atomic<bool>* flag)
 {
-    return std::unexpected(Error("the scrape never uses Download"));
+    const std::scoped_lock lock(m_mutex);
+    m_cancelDownloadAt = bytes;
+    m_cancelDownloadFlag = flag;
+}
+
+// The answer is looked up like a Send's, then written to the file the way the real client does: in steps, to "<file>.part", renamed when whole; a cancel between
+// steps, an error or a body over the limit leaves nothing. A non-2xx answer keeps its body in memory (it is an error text), nothing is written.
+TestScrapeHttp::Result TestScrapeHttp::Download(const GDHttpRequest& request, const std::filesystem::path& file, GenericData::GDHttpProgress* progress,
+                                                const std::atomic<bool>* cancel)
+{
+    GDHttpRequest unlimited = request;
+    unlimited.maxBodyBytes = 0;
+    Result result = Send(unlimited, cancel);
+    if (!result)
+        return result;
+    GDHttpResponse& response = *result;
+    if (response.status < 200 || response.status >= 300)
+        return result;
+    if (request.maxBodyBytes != 0 && response.body.size() > request.maxBodyBytes)
+    {
+        response.body.clear();
+        response.truncated = true;
+        return result;
+    }
+    auto target = GenericData::GDHttpDownloadFile::Create(file);
+    if (!target)
+        return std::unexpected(target.error());
+    std::uint64_t cancelAt = 0;
+    std::atomic<bool>* cancelFlag = nullptr;
+    {
+        const std::scoped_lock lock(m_mutex);
+        cancelAt = m_cancelDownloadAt;
+        cancelFlag = m_cancelDownloadFlag;
+    }
+    const std::uint64_t total = response.body.size();
+    std::uint64_t written = 0;
+    while (written < total)
+    {
+        if (cancel != nullptr && cancel->load())
+            return std::unexpected(GDHttpClient::CancelledError());
+        const std::size_t step = static_cast<std::size_t>(std::min<std::uint64_t>(DownloadChunk, total - written));
+        if (auto wrote = (*target)->Write(response.body.data() + written, step); !wrote)
+            return std::unexpected(wrote.error());
+        written += step;
+        if (progress != nullptr && progress->listener != nullptr)
+            progress->listener->OnProgress(written, total);
+        if (cancelFlag != nullptr && cancelAt != 0 && written >= cancelAt)
+            cancelFlag->store(true);
+    }
+    if (auto committed = (*target)->Commit(); !committed)
+        return std::unexpected(committed.error());
+    response.body.clear();
+    return result;
 }
 
 } // namespace RetroManagerTests

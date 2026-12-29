@@ -44,7 +44,15 @@ void RetroMediaCellPainter::Paint(GDEPaintContext& context, const GDERect& rect,
 
     bool drawn = false;
     std::string waiting;
-    if (!look.file.empty() && !area.IsEmpty())
+    // A video or a manual: the kind's icon and its extension take the place of the thumbnail (nothing is decoded).
+    if (!look.kindIcon.empty() && !area.IsEmpty())
+    {
+        const float icon = std::min(area.width, area.height) * 0.5f;
+        context.DrawIcon(look.kindIcon, {area.x + (area.width - icon) * 0.5f, area.y + (area.height - icon) * 0.5f - line * 0.5f, icon, icon}, look.line2Warning ? muted : context.ResolveColor("@Accent"));
+        context.DrawText(look.kindText.empty() ? look.placeholder : look.kindText, {area.x, area.y + (area.height + icon) * 0.5f - line * 0.5f, area.width, line}, "ui", muted, GDEAlignment::Center);
+        drawn = true;
+    }
+    if (!drawn && !look.file.empty() && !area.IsEmpty())
     {
         const GDImageHandle image = thumbnails.Request(look.file, look.loader);
         if (image && image->IsValid())

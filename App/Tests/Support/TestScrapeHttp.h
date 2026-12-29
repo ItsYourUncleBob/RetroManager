@@ -11,6 +11,8 @@
 
 #include "Error.h"
 #include "GDHttpClient.h"
+#include "GDHttpDownloadFile.h"
+#include "GDHttpProgress.h"
 
 namespace RetroManagerTests
 {
@@ -32,6 +34,11 @@ public:
     void FailEverything(bool fail) { m_failAll = fail; }
     // After `count` requests the flag is set (as a person pressing Cancel would).
     void CancelAfter(std::size_t count, std::atomic<bool>* flag);
+
+    // A Download sets lag (as a person pressing Cancel would) once ytes of the body are written, so a test cancels in the middle of a file.
+    void CancelDownloadAfterBytes(std::uint64_t bytes, std::atomic<bool>* flag);
+    // The bytes a Download writes per step (the listener is told after each).
+    static constexpr std::size_t DownloadChunk = 4096;
 
     // The URLs received, oldest first.
     [[nodiscard]] std::vector<std::string> Urls() const;
@@ -78,6 +85,8 @@ private:
     std::atomic<bool> m_failAll{false};
     std::size_t m_cancelAfter = 0;
     std::atomic<bool>* m_cancelFlag = nullptr;
+    std::uint64_t m_cancelDownloadAt = 0;
+    std::atomic<bool>* m_cancelDownloadFlag = nullptr;
 };
 
 } // namespace RetroManagerTests

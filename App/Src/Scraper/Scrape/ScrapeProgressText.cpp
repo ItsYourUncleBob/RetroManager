@@ -61,6 +61,8 @@ std::string ScrapeProgressText::Scrape(const ScrapeProgressState::View& view)
     text += std::format(" | {} downloaded, {} from cache, {} not found, {} failed", c.downloaded, c.fromCache + c.seeded, c.notFound, c.failed);
     if (view.bytes != 0)
         text += " | " + BrowserFormat::Size(view.bytes);
+    if (view.fileBytes != 0)
+        text += " | videos and manuals " + BrowserFormat::Size(view.fileBytes);
     const std::string screenScraper = ScreenScraper(view);
     if (!screenScraper.empty())
         text += " | " + screenScraper;

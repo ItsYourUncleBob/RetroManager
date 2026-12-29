@@ -6,6 +6,7 @@
 #include "Rendering/GDEImageLoader.h"
 #include "Scraper/Media/MediaTypeNames.h"
 #include "Views/RetroMediaCellPainter.h"
+#include "Views/RetroMediaFileLook.h"
 
 namespace RetroManager
 {
@@ -62,10 +63,15 @@ RetroMediaCellLook RetroAlternativesModel::Look(int item) const
         return look;
     const MediaRecord& record = entry->record;
     look.file = entry->file.generic_string();
+    const MediaKind kind = record.isSystemMedia ? MediaKind::Picture : MediaKinds::Of(record.MediaType());
+    if (kind != MediaKind::Picture)
+        RetroMediaFileLook::Apply(look, kind, entry->file);
     look.line1 = MediaTypeNames::SourceAndRegion(record.Source(), record.region.text);
     if (m_showType)
         look.line2 = record.isSystemMedia ? MediaTypeNames::Display(record.SystemMediaType()) : MediaTypeNames::Display(record.MediaType());
-    if (record.imageWidth > 0 && record.imageHeight > 0)
+    if (kind != MediaKind::Picture)
+        look.line3 = RetroMediaFileLook::Detail(entry->file);
+    else if (record.imageWidth > 0 && record.imageHeight > 0)
         look.line3 = std::format("{} x {}", record.imageWidth, record.imageHeight);
     else
     {

@@ -21,6 +21,9 @@ struct RetroMediaCellLook
     std::shared_ptr<GenericData::GDEThumbnailLoader> loader;
     // Drawn in the picture's place when there is no image ("No Image").
     std::string placeholder = "No Image";
+    // A video or manual (MediaKinds) shows no thumbnail (`file` stays empty): this icon, and the extension under it ("MP4", "PDF"), take the place of the picture.
+    std::string kindIcon;
+    std::string kindText;
     // The three text lines under the picture.
     std::string line1;
     std::string line2;

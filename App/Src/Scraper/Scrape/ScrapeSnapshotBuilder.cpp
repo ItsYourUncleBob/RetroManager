@@ -33,6 +33,7 @@
 #include "Scraper/Cache/ScrapeCachePaths.h"
 #include "Scraper/Pixelcade/PixelcadeIndex.h"
 #include "Scraper/Scrape/ScrapeSlotCatalog.h"
+#include "Scraper/Media/MediaKinds.h"
 #include "Scraper/Scrape/SlotConfigMatch.h"
 
 namespace RetroManager
@@ -103,6 +104,13 @@ struct Reader
             out = CandidateOf(*game);
             out.kind = ScrapeCandidate::Kind::GameMedia;
             out.gameType = game->MediaType();
+            // A video or a manual comes from ScreenScraper alone and has no size to search for.
+            out.source = MediaKinds::EffectiveSource(out.gameType, out.source);
+            if (!MediaKinds::IsPicture(out.gameType))
+            {
+                out.preferredWidth = 0;
+                out.preferredHeight = 0;
+            }
             return true;
         }
         if (const auto* system = dynamic_cast<const SystemMediaSourceConfig*>(&item))
@@ -192,6 +200,7 @@ std::expected<ScrapeSnapshot, Error> ScrapeSnapshotBuilder::Build(const GenericD
     }
     reader.cacheRoot = snapshot.cacheRoot;
     snapshot.pixelcadeFolder = PixelcadeIndex::ResolveFolder(config->PixelcadeMarqueesPath(), snapshot.projectFolder);
+    snapshot.maxFileBytes = config->MaxVideoOrManualMegabytes() > 0 ? static_cast<std::uint64_t>(config->MaxVideoOrManualMegabytes()) * 1024ull * 1024ull : 0;
     for (const RegionEnum region : config->RegionPriority())
         if (region != RegionEnum::Any)
             reader.globalRegions.push_back(region);

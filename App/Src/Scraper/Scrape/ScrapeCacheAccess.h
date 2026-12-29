@@ -37,6 +37,8 @@ public:
     ScrapeCacheAccess& operator=(const ScrapeCacheAccess&) = delete;
 
     const std::filesystem::path& CacheRoot() const { return m_root; }
+    // The file of a storage location of a system (the location is relative to the system's folder, or absolute).
+    [[nodiscard]] std::filesystem::path FileOf(std::string_view systemId, std::string_view location) const;
 
     // --- reading ---
 
@@ -90,7 +92,6 @@ public:
     std::size_t RecordsAdded() const;
 
 private:
-    std::filesystem::path FileOf(std::string_view systemId, std::string_view location) const;
     void Changed();
     void SaveLocked();
     std::optional<MediaRecord> SeedFrom(const std::vector<const MediaRecord*>& records, std::int32_t slotType, bool system, std::string_view systemId,

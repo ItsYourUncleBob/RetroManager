@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <string>
 
+#include "Scraper/Media/MediaKinds.h"
 #include "UniqueId.h"
 
 namespace RetroManager
@@ -42,6 +43,8 @@ struct MediaCell
     std::string priorityText;
     // The file of the image, absolute; empty when there is none.
     std::filesystem::path file;
+    // What the cell holds: the kind of its file (by the extension), or of the media type the slot asks for when the cell is missing. A Video or Document cell shows a kind\n    // icon, the extension and the size instead of a thumbnail, and its file is opened by the system's own program (RetroMediaPanel).
+    MediaKind fileKind = MediaKind::Picture;
     // The cell has an image.
     bool resolved = false;
     // The slot's own game node is locked (the person chose it).

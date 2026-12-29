@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "Scraper/Media/MediaKinds.h"
 #include "Scraper/Scrape/ScrapeProgressSink.h"
 #include "Scraper/Scrape/ScrapeResult.h"
 #include "Scraper/ScreenScraper/ScreenScraperThrottle.h"
@@ -50,6 +51,10 @@ public:
     void CountPeek();
     void CountDownload(bool screenScraper, std::uint64_t bytes);
     void CountReceived(std::uint64_t bytes);
+    // Bytes of a video or manual that came while it is still coming (reported to the sink as OnFileBytes); a file that is then finished is counted with CountFileDownload.
+    void CountFileReceived(std::uint64_t bytes);
+    void CountFileDownload(MediaKind kind, std::uint64_t bytes);
+    void CountFileOverLimit();
     void CountStaleRemoved(int count);
     void CountNewRecord();
     void CountFileWritten();
@@ -88,6 +93,7 @@ private:
     std::vector<std::string> m_notes;
     std::set<std::string> m_noteSet;
     std::uint64_t m_received = 0;
+    std::uint64_t m_fileReceived = 0;
 };
 
 } // namespace RetroManager

@@ -42,6 +42,10 @@ constexpr std::array GameTable = {
     GameEntry{GameImageMediaType::Bezel16x9, "bezel-16-9"},
     GameEntry{GameImageMediaType::Bezel4x3, "bezel-4-3"},
     GameEntry{GameImageMediaType::Map, "maps"},
+    // Not pictures (MediaKinds): files that are downloaded to the cache and never decoded. "manuel" is the French spelling ScreenScraper uses.
+    GameEntry{GameImageMediaType::Video, "video"},
+    GameEntry{GameImageMediaType::VideoNormalized, "video-normalized"},
+    GameEntry{GameImageMediaType::Manual, "manuel"},
 };
 
 struct SystemEntry

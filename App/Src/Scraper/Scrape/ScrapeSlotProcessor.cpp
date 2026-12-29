@@ -5,10 +5,12 @@
 #include <fstream>
 #include <set>
 
+#include "Browser/BrowserFormat.h"
 #include "Scraper/Cache/CacheEnumNames.h"
 #include "Scraper/Cache/CacheFileIo.h"
 #include "Scraper/Cache/ScrapeCachePaths.h"
 #include "Scraper/LaunchBox/LaunchBoxNameKey.h"
+#include "Scraper/Media/MediaKinds.h"
 #include "Scraper/Pixelcade/PixelcadeMatcher.h"
 #include "Scraper/Scrape/ImageSizeProbe.h"
 #include "Scraper/Scrape/ScrapeDimensionRanker.h"
@@ -248,6 +250,7 @@ void ScrapeSlotProcessor::GatherScreenScraper(const GameContext& context, const 
             pick.typeString = media->type;
             pick.support = media->support;
             pick.format = media->format;
+            pick.size = media->size;
             pick.screenScraperSystemId = systemId;
             pick.screenScraperGameId = info.gameId;
             picks.push_back(std::move(pick));
@@ -291,7 +294,11 @@ ScrapeSlotProcessor::Step ScrapeSlotProcessor::TryPick(const GameContext& contex
             }
             // The image is the file of another game or type: this game gets a copy in its own folder, with its own record.
             const std::filesystem::path from = ScrapeCachePaths::ResolveStorageLocation(cache.CacheRoot(), context.system->systemId, hit->storageLocation.text);
-            auto bytes = CacheFileIo::ReadAll(from);
+            const bool isFile = MediaKinds::IsFile(candidate.gameType);
+            if (isFile && CopyHitFile(context, candidate, *hit, from, found))
+                return Step::Found;
+            // A video or manual is copied above, never read into memory.
+            auto bytes = isFile ? std::expected<std::string, GenericData::Error>(std::unexpected(GenericData::Error("a file is copied, not read"))) : CacheFileIo::ReadAll(from);
             if (bytes)
             {
                 const std::string extension = from.has_extension() ? from.extension().string().substr(1) : std::string("png");
@@ -325,6 +332,8 @@ ScrapeSlotProcessor::Step ScrapeSlotProcessor::TryPick(const GameContext& contex
     }
 
     // Download it.
+    if (MediaKinds::IsFile(candidate.gameType))
+        return DownloadFile(context, candidate, pick, found, failures);
     std::string url;
     std::string format;
     std::string urlForExtension;
@@ -368,6 +377,96 @@ ScrapeSlotProcessor::Step ScrapeSlotProcessor::TryPick(const GameContext& contex
     MediaRecord record = NewRecord(context, candidate, sized);
     record.storageLocation = CacheString(location);
     record.fileSize = image->bytes.size();
+    found.record = cache.AddRecord(record);
+    state.CountNewRecord();
+    found.outcome = ScrapeOutcome::Downloaded;
+    found.hasRecord = true;
+    found.created = true;
+    return Step::Found;
+}
+
+bool ScrapeSlotProcessor::CopyHitFile(const GameContext& context, const ScrapeCandidate& candidate, const MediaRecord& hit, const std::filesystem::path& from,
+                                      Found& found)
+{
+    ScrapeCacheAccess& cache = *m_services.cache;
+    const std::string typeName = CacheEnumNames::GameMediaType(static_cast<std::int32_t>(candidate.gameType));
+    const std::string extension = from.has_extension() ? from.extension().string().substr(1) : std::string(MediaKinds::DefaultExtension(candidate.gameType));
+    const std::string location = cache.ReserveLocation(context.system->systemId, ScrapeCachePaths::FsSafe(context.game->cacheName), typeName, extension);
+    if (location.empty())
+        return false;
+    std::error_code ec;
+    std::filesystem::copy_file(from, cache.FileOf(context.system->systemId, location), std::filesystem::copy_options::overwrite_existing, ec);
+    if (ec)
+    {
+        cache.Release(context.system->systemId, location);
+        return false;
+    }
+    m_services.state->CountFileWritten();
+    MediaRecord copy = hit;
+    copy.id = 0;
+    copy.gameName = CacheString(context.game->cacheName);
+    copy.SetMediaType(candidate.gameType);
+    copy.isSystemMedia = false;
+    copy.systemMediaType = 0;
+    copy.storageLocation = CacheString(location);
+    copy.preferredForTypes.clear();
+    copy.preferredForSystemTypes.clear();
+    found.record = cache.AddRecord(copy);
+    m_services.state->CountNewRecord();
+    found.outcome = ScrapeOutcome::FromCache;
+    found.hasRecord = true;
+    found.created = true;
+    return true;
+}
+
+ScrapeSlotProcessor::Step ScrapeSlotProcessor::DownloadFile(const GameContext& context, const ScrapeCandidate& candidate, const Pick& pick, Found& found,
+                                                            std::vector<std::string>& failures)
+{
+    ScrapeRunState& state = *m_services.state;
+    ScrapeCacheAccess& cache = *m_services.cache;
+    // Only ScreenScraper has videos and manuals.
+    if (pick.source != MediaSource::ScreenScraper || m_services.screenScraper == nullptr)
+        return Step::Missing;
+    const MediaKind kind = MediaKinds::Of(candidate.gameType);
+    const std::string_view what = kind == MediaKind::Video ? "video" : "manual";
+    const std::uint64_t limit = m_services.maxFileBytes;
+    const auto overLimit = [&](std::uint64_t size) {
+        state.CountFileOverLimit();
+        state.Note(std::format("{} of '{}' {}is larger than the limit of {} set in the scraper configuration and was not downloaded", what, context.game->name,
+                               size != 0 ? "(" + BrowserFormat::Size(size) + ") " : std::string(), BrowserFormat::Size(limit)));
+        return Step::Missing;
+    };
+    // The answer states the size: a file that is too large is never asked for.
+    if (limit != 0 && pick.size > limit)
+        return overLimit(pick.size);
+
+    const std::string typeName = CacheEnumNames::GameMediaType(static_cast<std::int32_t>(candidate.gameType));
+    std::string extension = ScrapeCachePaths::FileExtension(pick.format, {});
+    if (pick.format.empty() || !MediaKinds::AllowsExtension(candidate.gameType, extension))
+        extension = std::string(MediaKinds::DefaultExtension(candidate.gameType));
+    const std::string location = cache.ReserveLocation(context.system->systemId, ScrapeCachePaths::FsSafe(context.game->cacheName), typeName, extension);
+    if (location.empty())
+    {
+        NoteFailure(failures, "the cache folder of the game cannot be written");
+        return Step::Missing;
+    }
+    const std::string url = m_services.screenScraper->BuildGameMediaUrl(pick.screenScraperSystemId, pick.screenScraperGameId, pick.typeString, pick.region, pick.support);
+    auto fetched = m_services.downloader->FetchFile(MediaSource::ScreenScraper, url, cache.FileOf(context.system->systemId, location), candidate.gameType, limit);
+    if (!fetched)
+    {
+        cache.Release(context.system->systemId, location);
+        if (fetched.error().cancelled)
+            return Step::Cancelled;
+        if (fetched.error().overLimit)
+            return overLimit(0);
+        if (!fetched.error().noMedia)
+            NoteFailure(failures, "ScreenScraper: " + fetched.error().text);
+        return Step::Missing;
+    }
+    state.CountFileWritten();
+    MediaRecord record = NewRecord(context, candidate, pick);
+    record.storageLocation = CacheString(location);
+    record.fileSize = fetched->size;
     found.record = cache.AddRecord(record);
     state.CountNewRecord();
     found.outcome = ScrapeOutcome::Downloaded;

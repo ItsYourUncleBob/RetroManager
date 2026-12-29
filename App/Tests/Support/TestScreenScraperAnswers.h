@@ -29,6 +29,8 @@ public:
     static std::string UserInfo();
     // jeuInfos.php of a made-up game with two names, five media entries (one a system entry, one multi-support) and the account blocks.
     static std::string GameInfo();
+    // jeuInfos.php of the same made-up game with a video, a normalized video and a manual ("manuel") of the sizes given (the text of the "size" field; empty: the answer states none).
+    static std::string GameInfoWithFiles(const std::string& videoSize, const std::string& manualSize);
     // systemesListe.php with two systems, names as an object.
     static std::string SystemList();
 };

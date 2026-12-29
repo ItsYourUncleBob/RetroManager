@@ -5,6 +5,7 @@
 
 #include "Scraper/Cache/ScrapeCachePaths.h"
 #include "Scraper/LaunchBox/LaunchBoxFiles.h"
+#include "Scraper/Scrape/ScrapeFileCheck.h"
 #include "Scraper/Scrape/ScrapeImageCheck.h"
 #include "Scraper/ScreenScraper/ScreenScraperErrors.h"
 #include "Scraper/ScreenScraper/ScreenScraperUrl.h"
@@ -34,7 +35,32 @@ std::string PathOfUrl(std::string_view url)
     return std::string(cut == std::string_view::npos ? url : url.substr(0, cut));
 }
 
+// Bytes of a file that is coming are passed on to the run as they are written (the downloading thread calls this).
+class FileProgress : public GenericData::GDHttpProgressListener
+{
+public:
+    explicit FileProgress(ScrapeRunState& state) : m_state(state) {}
+    void OnProgress(std::uint64_t received, std::uint64_t total) override
+    {
+        (void)total;
+        if (received > m_last)
+            m_state.CountFileReceived(received - m_last);
+        m_last = received;
+    }
+
+private:
+    ScrapeRunState& m_state;
+    std::uint64_t m_last = 0;
+};
+
 } // namespace
+
+// What a download to a file goes through: where it goes, how large it may be and where its progress is told.
+struct ScrapeDownloader::FileTarget
+{
+    std::filesystem::path path;
+    GenericData::GDHttpProgress progress;
+};
 
 ScrapeDownloader::ScrapeDownloader(GDHttpClient& http, const ScreenScraperClient* screenScraper, ScreenScraperThrottle* throttle, ScrapeRunState& state,
                                    const ScrapeEngineOptions& options)
@@ -61,7 +87,8 @@ std::string ScrapeDownloader::Extension(std::string_view format, std::string_vie
     return ScrapeCachePaths::FileExtension(format, PathOfUrl(urlForExtension));
 }
 
-std::expected<GDHttpResponse, ScrapeFetchFailure> ScrapeDownloader::Request(MediaSource source, const std::string& url, std::uint64_t maxBodyBytes)
+std::expected<GDHttpResponse, ScrapeFetchFailure> ScrapeDownloader::Request(MediaSource source, const std::string& url, std::uint64_t maxBodyBytes,
+                                                                                       FileTarget* file)
 {
     const bool screenScraper = source == MediaSource::ScreenScraper;
     if (screenScraper && (m_screenScraper == nullptr || m_throttle == nullptr || !m_state.ScreenScraperEnabled()))
@@ -100,7 +127,7 @@ std::expected<GDHttpResponse, ScrapeFetchFailure> ScrapeDownloader::Request(Medi
     if (m_state.Cancelled())
         return std::unexpected(ScrapeFetchFailure{"cancelled", false, true, false});
     m_state.CountHttp();
-    auto response = m_http.Send(request, &m_state.CancelFlag());
+    auto response = file != nullptr ? m_http.Download(request, file->path, &file->progress, &m_state.CancelFlag()) : m_http.Send(request, &m_state.CancelFlag());
     if (screenScraper)
         m_state.SetScreenScraperRemaining(m_throttle->DailyRemaining());
     if (!response)
@@ -174,6 +201,67 @@ std::expected<ScrapeFetchedImage, ScrapeFetchFailure> ScrapeDownloader::Fetch(Me
             else if (screenScraper && (status == 430 || status == 401 || status == 426 || status == 423 || status == 431))
             {
                 const ScreenScraperError error = ScreenScraperErrors::Classify(status, body.substr(0, 512));
+                m_state.DisableScreenScraper(std::string(ScreenScraperErrors::Describe(error)));
+                return std::unexpected(ScrapeFetchFailure{std::string(ScreenScraperErrors::Describe(error)), false, false, true});
+            }
+            else
+                last = ScrapeFetchFailure{"the source answered HTTP " + std::to_string(status), false, false, status >= 400 && status < 500 && status != 429};
+            if (last.permanent)
+                return std::unexpected(last);
+        }
+        if (attempt < attempts && !Sleep(m_options.downloadBackoffMs * attempt))
+            return std::unexpected(ScrapeFetchFailure{"cancelled", false, true, false});
+    }
+    return std::unexpected(last);
+}
+
+std::expected<ScrapeFetchedFile, ScrapeFetchFailure> ScrapeDownloader::FetchFile(MediaSource source, const std::string& url, const std::filesystem::path& target,
+                                                                                 GameImageMediaType type, std::uint64_t limitBytes)
+{
+    const bool screenScraper = source == MediaSource::ScreenScraper;
+    const MediaKind kind = MediaKinds::Of(type);
+    const char* what = kind == MediaKind::Video ? "video" : "manual";
+    const int attempts = 1 + (m_options.downloadRetries < 0 ? 0 : m_options.downloadRetries);
+    ScrapeFetchFailure last{"the download failed", false, false, false};
+    for (int attempt = 1; attempt <= attempts; ++attempt)
+    {
+        FileProgress listener(m_state);
+        FileTarget file;
+        file.path = target;
+        file.progress.listener = &listener;
+        auto response = Request(source, url, limitBytes, &file);
+        if (!response)
+        {
+            last = response.error();
+            if (last.cancelled || last.permanent)
+                return std::unexpected(last);
+        }
+        else
+        {
+            const int status = response->status;
+            if (status >= 200 && status < 300)
+            {
+                if (response->truncated)
+                {
+                    ScrapeFetchFailure over{std::string("the ") + what + " is larger than the limit set in the scraper configuration", false, false, true};
+                    over.overLimit = true;
+                    return std::unexpected(over);
+                }
+                if (ScrapeFileCheck::IsNoMedia(target))
+                    return std::unexpected(ScrapeFetchFailure{std::string("the source has no such ") + what + " (NOMEDIA)", true, false, true});
+                std::uint64_t size = 0;
+                if (ScrapeFileCheck::FileLooksValid(kind, target, size))
+                {
+                    m_state.CountFileDownload(kind, size);
+                    return ScrapeFetchedFile{size};
+                }
+                last = ScrapeFetchFailure{std::string("the answer is not a complete ") + what, false, false, false};
+            }
+            else if (status == 404 || status == 403 || status == 410)
+                return std::unexpected(ScrapeFetchFailure{"the source does not have the " + std::string(what) + " (HTTP " + std::to_string(status) + ")", false, false, true});
+            else if (screenScraper && (status == 430 || status == 401 || status == 426 || status == 423 || status == 431))
+            {
+                const ScreenScraperError error = ScreenScraperErrors::Classify(status, response->body.substr(0, 512));
                 m_state.DisableScreenScraper(std::string(ScreenScraperErrors::Describe(error)));
                 return std::unexpected(ScrapeFetchFailure{std::string(ScreenScraperErrors::Describe(error)), false, false, true});
             }

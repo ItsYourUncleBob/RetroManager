@@ -27,6 +27,8 @@ public:
     virtual void OnSlotFinished(const ScrapeSlotResult& result, const ScrapeCounts& counts) { (void)result; (void)counts; }
     // Bytes were received (the total so far).
     virtual void OnBytes(std::uint64_t totalBytes) { (void)totalBytes; }
+    // Bytes of videos and manuals were received (the total so far, apart from OnBytes, which is for pictures); called while a large file comes.
+    virtual void OnFileBytes(std::uint64_t totalBytes) { (void)totalBytes; }
     // The ScreenScraper limits became known or changed, or ScreenScraper was switched off.
     virtual void OnScreenScraperStatus(const ScrapeScreenScraperStatus& status) { (void)status; }
     // The run starts to use `source` for ScreenScraper (how many requests are in flight now, the peak, the requests made) and, with null, stops:

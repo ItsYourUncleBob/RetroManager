@@ -418,9 +418,47 @@ bool RetroMediaPanel::CanViewAlternatives(int item) const
 bool RetroMediaPanel::CanUseLocalImage(int item) const
 {
     const MediaCell* cell = m_model.CellAt(item);
-    if (cell == nullptr || !CanChange() || m_alternatives != nullptr || cell->kind == MediaCell::Kind::Mix)
+    // A video or a manual takes no local image: nothing here can tell whether a file is the right video, and pictures are what the dialog is for.
+    if (cell == nullptr || !CanChange() || m_alternatives != nullptr || cell->kind == MediaCell::Kind::Mix || cell->fileKind != MediaKind::Picture)
         return false;
     return !(cell->kind == MediaCell::Kind::Orphan && m_mode == Mode::System);
+}
+
+bool RetroMediaPanel::CanOpenFile(int item) const
+{
+    const MediaCell* cell = m_model.CellAt(item);
+    if (m_opener == nullptr || cell == nullptr || cell->kind == MediaCell::Kind::Mix || !cell->resolved || cell->file.empty())
+        return false;
+    std::error_code code;
+    return std::filesystem::is_regular_file(cell->file, code);
+}
+
+bool RetroMediaPanel::OpenInDefaultProgram(int item)
+{
+    if (!CanOpenFile(item))
+        return false;
+    const std::filesystem::path file = m_model.CellAt(item)->file;
+    const std::expected<void, Error> opened = m_opener->Open(file);
+    if (!opened)
+    {
+        ShowError("Open in Default Program", std::string(opened.error().Message()));
+        return false;
+    }
+    m_editor.ShowStatusMessage("Opened " + Path::ToUtf8(file.filename()));
+    return true;
+}
+
+bool RetroMediaPanel::ShowInFolder(int item)
+{
+    if (!CanOpenFile(item))
+        return false;
+    const std::expected<void, Error> shown = m_opener->ShowInFolder(m_model.CellAt(item)->file);
+    if (!shown)
+    {
+        ShowError("Show in Folder", std::string(shown.error().Message()));
+        return false;
+    }
+    return true;
 }
 
 bool RetroMediaPanel::CanLock(int item) const
@@ -557,7 +595,9 @@ bool RetroMediaPanel::UseLocalImageFile(int item, const std::filesystem::path& f
         return false;
     if (!CanUseLocalImage(item))
     {
-        ShowError(command, m_scrape.IsBusy() ? "A job is running; try again when it has ended" : "This image cannot be replaced from here");
+        ShowError(command, m_scrape.IsBusy() ? "A job is running; try again when it has ended"
+                           : cell->fileKind != MediaKind::Picture ? "A video or a manual cannot be replaced by a local image; scrape it again"
+                                                                  : "This image cannot be replaced from here");
         return false;
     }
     const RetroSystemTable& table = RetroSystemTableService::Table();
@@ -687,6 +727,9 @@ void RetroMediaPanel::BuildMenuFor(int item, GDEMenuModel& model)
     model.AddCustom("Use Local Image and Make &Preferred...", TagUseLocalPreferred, false, CanUseLocalImage(item));
     model.AddCustom("&Add Local Media...", TagAddLocalMedia, false, CanAddLocalMedia());
     model.AddSeparator();
+    model.AddCustom("&Open in Default Program", TagOpen, false, CanOpenFile(item));
+    model.AddCustom("Show in &Folder", TagShowInFolder, false, CanOpenFile(item));
+    model.AddSeparator();
     model.AddCustom("L&ock", TagLock, false, CanLock(item));
     model.AddCustom("&Unlock", TagUnlock, false, CanUnlock(item));
     model.AddSeparator();
@@ -718,6 +761,12 @@ void RetroMediaPanel::ExecuteCustomItem(std::string_view menuName, int tag)
         break;
     case TagAddLocalMedia:
         (void)AddLocalMedia();
+        break;
+    case TagOpen:
+        (void)OpenInDefaultProgram(m_menuItem);
+        break;
+    case TagShowInFolder:
+        (void)ShowInFolder(m_menuItem);
         break;
     case TagEditMix:
         (void)EditMix(m_menuItem);

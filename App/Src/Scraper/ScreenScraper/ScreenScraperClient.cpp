@@ -204,7 +204,9 @@ std::string ScreenScraperClient::BuildGameMediaUrl(std::string_view systemId, st
         selector += "(" + std::string(region) + ")";
     if (!support.empty())
         selector += "[" + std::string(support) + "]";
-    return BuildUrl("mediaJeu.php", {{"systemeid", std::string(systemId)}, {"jeuid", std::string(gameId)}, {"media", selector}}, false);
+    // The manual has its own endpoint; pictures and videos come from mediaJeu.php.
+    const char* endpoint = typeString == "manuel" ? "mediaManuelJeu.php" : "mediaJeu.php";
+    return BuildUrl(endpoint, {{"systemeid", std::string(systemId)}, {"jeuid", std::string(gameId)}, {"media", selector}}, false);
 }
 
 std::string ScreenScraperClient::BuildSystemMediaUrl(std::string_view systemId, std::string_view typeString, std::string_view region) const

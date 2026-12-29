@@ -28,6 +28,8 @@ public:
         std::string lastFinished;
         std::string lastStarted;
         std::uint64_t bytes = 0;
+        // The bytes of videos and manuals so far (shown apart from the pictures).
+        std::uint64_t fileBytes = 0;
         // ScreenScraper's limits or the reason it was switched off; known once the run reported it.
         bool screenScraperKnown = false;
         ScrapeScreenScraperStatus screenScraper;
@@ -51,6 +53,7 @@ public:
     void OnSlotStarted(const std::string& systemId, const std::string& gameName, const std::string& slotName) override;
     void OnSlotFinished(const ScrapeSlotResult& result, const ScrapeCounts& counts) override;
     void OnBytes(std::uint64_t totalBytes) override;
+    void OnFileBytes(std::uint64_t totalBytes) override;
     void OnScreenScraperStatus(const ScrapeScreenScraperStatus& status) override;
     void OnScreenScraperLive(const ScreenScraperLiveSource* source) override;
     void OnNote(const std::string& text) override;

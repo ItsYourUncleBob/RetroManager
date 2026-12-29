@@ -1,6 +1,7 @@
 #pragma once
 
 #include <expected>
+#include <filesystem>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -35,6 +36,14 @@ struct ScrapeFetchFailure
     bool cancelled = false;
     // The source says no (404, not an image): asking again at this URL is pointless.
     bool permanent = false;
+    // A video or manual that is larger than the limit (also permanent).
+    bool overLimit = false;
+};
+
+// A stored video or manual: the file is where the caller asked for it.
+struct ScrapeFetchedFile
+{
+    std::uint64_t size = 0;
 };
 
 // Downloads and peeks images (plan 7.5): checks the answer, retries, keeps to the limits of the sources. The files are written by the caller
@@ -52,12 +61,19 @@ public:
     // read from when `format` is empty (empty for ScreenScraper, whose URL has no file name).
     [[nodiscard]] std::expected<ScrapeFetchedImage, ScrapeFetchFailure> Fetch(MediaSource source, const std::string& url, std::string_view format,
                                                                              std::string_view urlForExtension);
+    // A video or manual (`type` says which; ScreenScraper only) streamed to `target`, which must be in an existing folder: the data goes to a ".part" file that replaces the target when
+    // the whole file arrived, so a cancel, a failure or a file over `limitBytes` (0: no limit; the transfer stops when it is passed) leaves nothing behind but what was there.
+    // The first bytes are checked (ScrapeFileCheck); the bytes that come are reported to ScrapeRunState::CountFileReceived as they arrive. Retries like Fetch.
+    [[nodiscard]] std::expected<ScrapeFetchedFile, ScrapeFetchFailure> FetchFile(MediaSource source, const std::string& url, const std::filesystem::path& target,
+                                                                               GameImageMediaType type, std::uint64_t limitBytes);
     // The size of the image at the URL, read from the first bytes only; nothing when it cannot be found out.
     [[nodiscard]] std::optional<ImageSizeProbe::Size> Peek(MediaSource source, const std::string& url);
 
 private:
     // One request; the throttle permit (ScreenScraper) and the LaunchBox gate are taken here.
-    std::expected<GenericData::GDHttpResponse, ScrapeFetchFailure> Request(MediaSource source, const std::string& url, std::uint64_t maxBodyBytes);
+    struct FileTarget;
+    std::expected<GenericData::GDHttpResponse, ScrapeFetchFailure> Request(MediaSource source, const std::string& url, std::uint64_t maxBodyBytes,
+                                                                          FileTarget* file = nullptr);
     bool Sleep(int ms) const;
     static std::string Extension(std::string_view format, std::string_view urlForExtension);
 

@@ -7,6 +7,7 @@
 #include "Rendering/GDEImageLoader.h"
 #include "Scraper/Media/MediaCellBuilder.h"
 #include "Views/RetroMediaCellPainter.h"
+#include "Views/RetroMediaFileLook.h"
 #include "Views/RetroMixThumbnailLoader.h"
 
 namespace RetroManager
@@ -128,9 +129,14 @@ std::string RetroMediaCellModel::SizeText(int item) const
     if (!m_sizeKnown[index])
     {
         m_sizeKnown[index] = true;
-        const GDESize size = GDEImageLoader::NaturalSize(cell->file);
-        if (size.width > 0.0f && size.height > 0.0f)
-            m_sizes[index] = std::format("{} x {}", static_cast<int>(size.width), static_cast<int>(size.height));
+        if (cell->fileKind != MediaKind::Picture)
+            m_sizes[index] = RetroMediaFileLook::Detail(cell->file); // "MP4, 12.3 MB": a video or manual is never decoded
+        else
+        {
+            const GDESize size = GDEImageLoader::NaturalSize(cell->file);
+            if (size.width > 0.0f && size.height > 0.0f)
+                m_sizes[index] = std::format("{} x {}", static_cast<int>(size.width), static_cast<int>(size.height));
+        }
     }
     return m_sizes[index];
 }
@@ -178,6 +184,8 @@ RetroMediaCellLook RetroMediaCellModel::Look(int item) const
         return look;
     }
     look.file = cell->file.empty() ? std::string() : cell->file.generic_string();
+    if (cell->fileKind != MediaKind::Picture)
+        RetroMediaFileLook::Apply(look, cell->fileKind, cell->file);
     look.line1 = cell->label;
     look.line2 = cell->sourceText;
     look.line2Warning = cell->IsMissing();

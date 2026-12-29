@@ -36,6 +36,9 @@ class ScraperConfig : public GDItem
     GD_ATTR_WIDGET(PixelcadeMarqueesPath, "Folder")
     GD_ATTR_GROUP(PixelcadeMarqueesPath, "Pixelcade")
     GD_ATTR_TOOLTIP(PixelcadeMarqueesPath, "A local folder of Pixelcade marquee images named <pixelcadeId>-<rom>.jpg or .png, used by the Pixelcade media source")
+    GD_PROPERTY(std::int32_t, MaxVideoOrManualMegabytes, 200)
+    GD_ATTR_GROUP(MaxVideoOrManualMegabytes, "Videos and manuals")
+    GD_ATTR_TOOLTIP(MaxVideoOrManualMegabytes, "The largest single video or manual file a scrape downloads, in megabytes. A larger file is skipped (the report says which) and its slot stays empty. 0 means no limit. Only ScreenScraper supplies videos and manuals; videos are often tens of megabytes, so a whole system can take a long time and a lot of disk space")
 
 public:
     ScraperConfig();

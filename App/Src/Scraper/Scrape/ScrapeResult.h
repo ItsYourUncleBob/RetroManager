@@ -121,7 +121,14 @@ struct ScrapeCounts
     std::size_t screenScraperDownloads = 0;
     std::size_t launchBoxDownloads = 0;
     std::size_t peeks = 0;
+    // Bytes of pictures; videos and manuals are counted apart (they are large): `bytesDownloaded` holds the pictures only.
     std::uint64_t bytesDownloaded = 0;
+    std::size_t videosDownloaded = 0;
+    std::size_t manualsDownloaded = 0;
+    std::uint64_t videoBytes = 0;
+    std::uint64_t manualBytes = 0;
+    // Videos and manuals not downloaded because they are larger than ScraperConfig.MaxVideoOrManualMegabytes.
+    std::size_t filesOverLimit = 0;
     std::size_t newRecords = 0;
     std::size_t filesWritten = 0;
     std::size_t staleRecordsRemoved = 0;

@@ -45,6 +45,19 @@ TEST_CASE("ScreenScraperSystemMap game media types")
             CHECK(ScreenScraperSystemMap::TypeStringForGameMedia(back) == text);
         }
     }
+    SUBCASE("videos and manuals have their own strings, and every medium of them maps back")
+    {
+        GameImageMediaType type{};
+        REQUIRE(ScreenScraperSystemMap::GameMediaTypeForTypeString("video", type));
+        CHECK(type == GameImageMediaType::Video);
+        REQUIRE(ScreenScraperSystemMap::GameMediaTypeForTypeString("video-normalized", type));
+        CHECK(type == GameImageMediaType::VideoNormalized);
+        REQUIRE(ScreenScraperSystemMap::GameMediaTypeForTypeString("manuel", type));
+        CHECK(type == GameImageMediaType::Manual);
+        CHECK(ScreenScraperSystemMap::TypeStringForGameMedia(GameImageMediaType::Video) == "video");
+        CHECK(ScreenScraperSystemMap::TypeStringForGameMedia(GameImageMediaType::VideoNormalized) == "video-normalized");
+        CHECK(ScreenScraperSystemMap::TypeStringForGameMedia(GameImageMediaType::Manual) == "manuel");
+    }
     SUBCASE("the ambiguous strings give the cartridge variants")
     {
         GameImageMediaType type{};
@@ -52,7 +65,7 @@ TEST_CASE("ScreenScraperSystemMap game media types")
         CHECK(type == GameImageMediaType::CartFront);
         REQUIRE(ScreenScraperSystemMap::GameMediaTypeForTypeString("support-3D", type));
         CHECK(type == GameImageMediaType::Cart3D);
-        CHECK_FALSE(ScreenScraperSystemMap::GameMediaTypeForTypeString("video", type));
+        CHECK_FALSE(ScreenScraperSystemMap::GameMediaTypeForTypeString("video-unknown", type));
         CHECK_FALSE(ScreenScraperSystemMap::GameMediaTypeForTypeString("", type));
     }
 }

@@ -1,6 +1,7 @@
 #include "Scraper/Media/MediaCellBuilder.h"
 
 #include "Data/RetroEnums.h"
+#include "Data/Scraper/GameMediaSourceConfig.h"
 #include "Data/Scraper/ScraperGameMedia.h"
 #include "Data/Scraper/ScraperSystemMedia.h"
 
@@ -40,6 +41,10 @@ std::vector<MediaCell> MediaCellBuilder::Build(const ResolvedSlots& resolved)
         cell.resolved = slot.resolved;
         cell.file = slot.resolved ? slot.file : std::filesystem::path();
         cell.isMix = slot.isMix;
+        if (slot.resolved)
+            cell.fileKind = MediaKinds::OfFile(slot.file);
+        else if (const auto* media = dynamic_cast<const GameMediaSourceConfig*>(slot.config); media != nullptr && !slot.isSystemSlot)
+            cell.fileKind = MediaKinds::Of(media->MediaType());
         cell.locked = slot.gameNode != nullptr && slot.locked;
         cell.lockable = slot.gameNode != nullptr;
         cell.fitsConfig = slot.fitsConfig;
@@ -80,6 +85,8 @@ std::vector<MediaCell> MediaCellBuilder::Build(const ResolvedSlots& resolved)
             cell.nodeId = orphan.systemNode->Id();
         cell.label = orphan.typeText + " (no slot)";
         cell.resolved = orphan.exists;
+        if (orphan.gameNode != nullptr)
+            cell.fileKind = MediaKinds::Of(orphan.gameNode->MediaType());
         cell.file = orphan.exists ? orphan.file : std::filesystem::path();
         cell.locked = orphan.gameNode != nullptr && orphan.locked;
         cell.lockable = orphan.gameNode != nullptr;

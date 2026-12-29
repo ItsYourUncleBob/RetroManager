@@ -50,8 +50,11 @@ std::string ScrapeReport::Text(const ScrapeRunResult& run, std::string_view proj
     out += "=== SUMMARY ===\n";
     out += std::format("Slots requested: {}\n", c.slotsTotal);
     out += std::format("Slots done: {}{}\n", c.slotsDone, run.cancelled ? " (the run was cancelled)" : "");
-    out += std::format("Downloaded: {} ({} from LaunchBox, {} from ScreenScraper, {} bytes)\n", c.downloaded, c.launchBoxDownloads, c.screenScraperDownloads,
-                       c.bytesDownloaded);
+    out += std::format("Downloaded: {} ({} from LaunchBox, {} from ScreenScraper, {} bytes of pictures)\n", c.downloaded, c.launchBoxDownloads,
+                       c.screenScraperDownloads, c.bytesDownloaded);
+    if (c.videosDownloaded != 0 || c.manualsDownloaded != 0 || c.filesOverLimit != 0)
+        out += std::format("Videos and manuals: {} video(s) ({} bytes), {} manual(s) ({} bytes), {} skipped as larger than the limit of the scraper configuration\n",
+                           c.videosDownloaded, c.videoBytes, c.manualsDownloaded, c.manualBytes, c.filesOverLimit);
     out += std::format("Cache hits (no download needed): {} (already known: {}, file of this game: {})\n", c.fromCache + c.seeded, c.fromCache, c.seeded);
     out += std::format("Static files: {}\n", c.staticFile);
     if (c.pixelcade != 0 || c.pixelcadeToReview != 0)

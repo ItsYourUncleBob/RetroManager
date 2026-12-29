@@ -51,6 +51,12 @@ void ScrapeProgressState::OnBytes(std::uint64_t totalBytes)
     m_view.bytes = totalBytes;
 }
 
+void ScrapeProgressState::OnFileBytes(std::uint64_t totalBytes)
+{
+    std::lock_guard lock(m_mutex);
+    m_view.fileBytes = totalBytes;
+}
+
 void ScrapeProgressState::OnScreenScraperStatus(const ScrapeScreenScraperStatus& status)
 {
     std::lock_guard lock(m_mutex);

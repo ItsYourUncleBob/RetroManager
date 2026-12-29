@@ -52,6 +52,22 @@ std::string TestScreenScraperAnswers::GameInfo()
            R"(]}}})";
 }
 
+std::string TestScreenScraperAnswers::GameInfoWithFiles(const std::string& videoSize, const std::string& manualSize)
+{
+    const auto size = [](const std::string& text) { return text.empty() ? std::string() : R"("size":")" + text + R"(",)"; };
+    return R"({"header":{"APIversion":"2.0","commandRequested":")" + EchoedCommand() + R"(","success":"true","error":""},)"
+           R"("response":{"serveurs":{"cpu1":"10","threadsmin":"20","maxthreadfornonmember":"1"},)"
+           R"("ssuser":{"id":")" + std::string(UserName) + R"(","niveau":"3","maxthreads":"4","requeststoday":"120"},)"
+           R"("jeu":{"id":"12345","romid":"777","notgame":"false",)"
+           R"("noms":[{"region":"wor","text":"Zeta Quest"}],)"
+           R"("systeme":{"id":"4","text":"Example System"},)"
+           R"("medias":[)"
+           R"({"id":"1","type":"video","parent":"jeu","region":"wor","crc":"AABBCCDD",)" + size(videoSize) + R"("format":"mp4"},)"
+           R"({"id":"2","type":"video-normalized","parent":"jeu","region":"wor","crc":"11223344",)" + size(videoSize) + R"("format":"mp4"},)"
+           R"({"id":"3","type":"manuel","parent":"jeu","region":"wor","crc":"55667788",)" + size(manualSize) + R"("format":"pdf"})"
+           R"(]}}})";
+}
+
 std::string TestScreenScraperAnswers::SystemList()
 {
     return R"({"header":{"commandRequested":")" + EchoedCommand() + R"("},"response":{"systemes":[)"

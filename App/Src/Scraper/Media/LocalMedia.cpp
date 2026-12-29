@@ -17,6 +17,7 @@
 #include "Path.h"
 #include "Scraper/Cache/ScrapeCachePaths.h"
 #include "Scraper/Media/MediaCacheSession.h"
+#include "Scraper/Media/MediaKinds.h"
 #include "Scraper/Media/MediaNodeEdit.h"
 #include "Scraper/Media/ScrapedSlotResolver.h"
 #include "Scraper/Scrape/ImageSizeProbe.h"
@@ -188,7 +189,8 @@ std::vector<GameImageMediaType> LocalMedia::MissingGameTypes(const RetroGame& ga
                             used.insert(media->MediaType());
     std::vector<GameImageMediaType> missing;
     for (int value = 0; value <= static_cast<int>(GameImageMediaType::Icon); ++value)
-        if (!used.contains(static_cast<GameImageMediaType>(value)))
+        // Only pictures: a video or a manual is not a local image.
+        if (MediaKinds::IsPicture(static_cast<GameImageMediaType>(value)) && !used.contains(static_cast<GameImageMediaType>(value)))
             missing.push_back(static_cast<GameImageMediaType>(value));
     return missing;
 }

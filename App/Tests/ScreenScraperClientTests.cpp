@@ -323,6 +323,11 @@ TEST_CASE("ScreenScraperClient media URLs")
 {
     Fixture f;
 
+    SUBCASE("a manual has its own endpoint, a video the usual one")
+    {
+        CHECK(Path(f.client.BuildGameMediaUrl("4", "12345", "manuel", "wor", "")) == std::string(Api) + "mediaManuelJeu.php");
+        CHECK(Path(f.client.BuildGameMediaUrl("4", "12345", "video-normalized", "wor", "")) == std::string(Api) + "mediaJeu.php");
+    }
     SUBCASE("game media with region and support")
     {
         const std::string url = f.client.BuildGameMediaUrl("4", "12345", "support-texture", "us", "1");

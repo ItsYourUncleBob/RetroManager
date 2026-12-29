@@ -151,6 +151,40 @@ void ScrapeRunState::CountReceived(std::uint64_t bytes)
         m_sink->OnBytes(total);
 }
 
+void ScrapeRunState::CountFileReceived(std::uint64_t bytes)
+{
+    std::uint64_t total = 0;
+    {
+        const std::scoped_lock lock(m_mutex);
+        m_fileReceived += bytes;
+        total = m_fileReceived;
+    }
+    if (m_sink != nullptr)
+        m_sink->OnFileBytes(total);
+}
+
+void ScrapeRunState::CountFileDownload(MediaKind kind, std::uint64_t bytes)
+{
+    const std::scoped_lock lock(m_mutex);
+    ++m_counts.screenScraperDownloads;
+    if (kind == MediaKind::Video)
+    {
+        ++m_counts.videosDownloaded;
+        m_counts.videoBytes += bytes;
+    }
+    else
+    {
+        ++m_counts.manualsDownloaded;
+        m_counts.manualBytes += bytes;
+    }
+}
+
+void ScrapeRunState::CountFileOverLimit()
+{
+    const std::scoped_lock lock(m_mutex);
+    ++m_counts.filesOverLimit;
+}
+
 void ScrapeRunState::CountStaleRemoved(int count)
 {
     const std::scoped_lock lock(m_mutex);

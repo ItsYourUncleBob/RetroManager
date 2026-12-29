@@ -8,12 +8,12 @@
 namespace RetroManager
 {
 
-// What a scraped game image shows (cache field "mediaType"). 0..44.
+// What a scraped game medium shows (cache field "mediaType"). 0..47. The last three are not pictures: Video, VideoNormalized and Manual are files that are\n// copied, never decoded (MediaKinds says which is which); they were appended in stage 10 and records written before them load unchanged.
 GD_ENUM(GameImageMediaType, Screenshot, TitleScreen, GameSelectScreen, GameOverScreen, HighScoreScreen, BoxFront, BoxBack, BoxSpine, Box3D,
         BoxTexture, CartFront, CartBack, Cart3D, Disc, Disc3D, MediaTexture, ClearLogo, LogoHD, WheelCarbon, WheelSteel, SteamGrid, Marquee,
         ScreenMarquee, ScreenMarqueeSmall, FanartBackground, FanartBoxFront, FanartBoxBack, FanartCartFront, FanartCartBack, FanartDisc, FlyerFront,
         FlyerBack, ArcadeCabinet, ArcadeControlPanel, ArcadeControlsInfo, ArcadeCircuitBoard, MixV1, MixV2, Bezel16x9, Bezel4x3, Map, Banner, Square,
-        Poster, Icon)
+        Poster, Icon, Video, VideoNormalized, Manual)
 
 // What a scraped system image shows (cache field "systemMediaType"). 0..14.
 GD_ENUM(SystemImageMediaType, SystemLogo, SystemLogoSvg, SystemLogoMonochromeSvg, SystemWheel, SystemPhoto, SystemController, SystemIllustration,

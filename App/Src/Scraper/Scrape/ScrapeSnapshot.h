@@ -151,6 +151,8 @@ struct ScrapeSnapshot
     // ScraperConfig.PixelcadeMarqueesPath, absolute (relative paths are under the project folder); empty when it is not set. A run reads the folder once,
     // and only when a slot of the snapshot asks Pixelcade.
     std::filesystem::path pixelcadeFolder;
+    // ScraperConfig.MaxVideoOrManualMegabytes in bytes: the largest single video or manual file a run downloads; 0: no limit.
+    std::uint64_t maxFileBytes = 0;
     std::vector<ScrapeSystemWork> systems;
 
     // What the builder found.

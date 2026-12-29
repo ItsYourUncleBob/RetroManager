@@ -5,7 +5,9 @@
 
 #include "Data/Games/RetroGame.h"
 #include "Data/Games/RetroSystem.h"
+#include "Data/Scraper/GameMediaSourceConfig.h"
 #include "Scraper/Media/MediaCellBuilder.h"
+#include "Scraper/Media/MediaKinds.h"
 
 namespace RetroManager
 {
@@ -70,6 +72,9 @@ std::vector<BulkClassifySlot> BulkClassifyList::SlotsFor(ScrapedSlotResolver& re
         for (const ResolvedSlot& slot : resolved.slots)
         {
             if (slot.isMix)
+                continue;
+            // A video or a manual is not classified by looking at it.
+            if (const auto* media = dynamic_cast<const GameMediaSourceConfig*>(slot.config); media != nullptr && !MediaKinds::IsPicture(media->MediaType()))
                 continue;
             if (std::none_of(found.begin(), found.end(), [&](const Found& f) { return f.id == slot.slotId; }))
                 found.push_back({slot.slotId, slot.slotName, slot.ownerName});

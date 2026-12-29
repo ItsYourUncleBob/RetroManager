@@ -20,6 +20,7 @@
 #include "Data/Scraper/ScraperSystem.h"
 #include "Data/Scraper/SystemMediaSourceConfig.h"
 #include "Path.h"
+#include "Scraper/Media/MediaKinds.h"
 
 namespace RetroManager
 {
@@ -150,6 +151,13 @@ MixSourcePlan MixPlanBuilder::ResolveSource(const MixLayer& layer, const Context
         {
             source.reason = "no game";
             source.label += " (no game)";
+            return source;
+        }
+        if (!MediaKinds::IsPicture(game->MediaType()))
+        {
+            // A video or a manual cannot be drawn: the mix says so instead of trying to read it as a picture.
+            source.kind = MixSourcePlan::Kind::Unusable;
+            source.reason = "a " + std::string(MediaKinds::KindName(MediaKinds::Of(game->MediaType()))) + " slot is not a picture and cannot be a layer of a mix";
             return source;
         }
         const ResolvedSlot slot = m_resolver.ResolveGameSource(*context.game, *game);

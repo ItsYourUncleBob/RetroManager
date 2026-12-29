@@ -212,6 +212,7 @@ std::expected<ScrapeRunResult, Error> ScrapeEngine::Execute(Kind kind, const Scr
     services.pixelcade = usesPixelcade ? &pixelcade : nullptr;
     services.state = &state;
     services.options = m_options;
+    services.maxFileBytes = snapshot.maxFileBytes;
     ScrapeSlotProcessor processor(services);
 
     for (const std::string& note : snapshot.notes)
