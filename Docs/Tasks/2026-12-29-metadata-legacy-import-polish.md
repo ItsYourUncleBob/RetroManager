@@ -119,3 +119,12 @@ Design: `Docs/Design/Metadata.md`; index file: `Docs/Design/LaunchBox.md`.
 - The Games panel (`RetroGamesTablePanel`) does not edit text; the cell edits that make a field the user's are those of the library's Table panel and the
   property panel.
 - The progress line has no live thread numbers: `MetadataProgress` keeps ScreenScraper's status as it was at the start and the request count of the run.
+
+### Real-data checks (2026-12-29)
+
+- **Text parser on stored real answers** (`RealMetadataTests`, read only): 25 answers, all parsed; name, description, rating, release date, developer,
+  publisher, genre and players in 25, family in 23; no markup left, no malformed date or rating.
+- **Videos and manuals against the real service** (`RealScrapeTests` with `RETRO_REAL_SCRAPE_FILES=1`, one game, a scratch cache folder): 3 requests
+  (1 game info, 2 downloads) in 8.7 s; one video of 5.0 MB (`.mp4`) and one manual of 7.9 MB (`.pdf`) streamed to the scratch folder and accepted by
+  the leading-bytes check; the second run had nothing to do and made no request. The manual endpoint (`mediaManuelJeu.php`) works as built.
+- **Not checked:** a file over the size limit against the real service; the normalised video type; the real LaunchBox dump.
