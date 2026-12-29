@@ -331,3 +331,8 @@ the scan of the folder in Debug).
 The account dialog's label adds that the stored login is the entry the old RetroScraper uses, so Save and Remove change it for both programs.
 
 See the task document (`Docs/Tasks/2026-12-27-scraper-core-and-cache.md`) for the figures of the real-data check.
+
+## Videos and manuals
+
+A slot of media type `Video`, `VideoNormalized` or `Manual` is scraped from ScreenScraper only, streamed to a file, limited by `ScraperConfig.MaxVideoOrManualMegabytes`; see `VideosAndManuals.md`.
+

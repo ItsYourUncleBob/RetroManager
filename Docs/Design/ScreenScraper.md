@@ -98,3 +98,8 @@ same members elsewhere in the document are kept.
 `photo`, `controller`, `illustration`, `BoitierConsole3D` exactly so, `background`, `screenmarquee`); region codes `wor`, `us`, `eu`, `jp`;
 region order: the configured regions, then World, NorthAmerica, Europe, Japan, then any other region. ScreenScraper's id of a system is
 `ScreenScraperId` in `Systems.json`; there is no second table.
+
+## Videos and manuals
+
+The media type strings `video`, `video-normalized` and `manuel` map to `Video`, `VideoNormalized` and `Manual`. A manual is requested from `mediaManuelJeu.php`, the others from `mediaJeu.php`; the endpoint names follow the old tool and have not been checked against the live service (the trial with `RETRO_REAL_SCRAPE_FILES=1` in `RealScrapeTests` does). The files are streamed to disk and checked by their first bytes; see `VideosAndManuals.md`.
+

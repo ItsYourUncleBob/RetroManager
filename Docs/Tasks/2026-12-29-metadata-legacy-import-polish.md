@@ -48,7 +48,7 @@ most of what it needs is already on disk: the ScreenScraper answers kept by the 
 ### Part B: videos and manuals
 
 New media types appended after the existing ones (ScreenScraper `video`, `video-normalized`, `manuel`), downloaded to files in the
-cache, slots in the scraper configuration like pictures, published to `videos/` and `manuals/` with the `video` and `manual` game list
+cache, slots in the scraper configuration like pictures, published to `media/video/` and `media/manual/` (the folder rule the export already has for a tag) with the `video` and `manual` game list
 tags. The Media tab shows the file with "open in the default program"; no playback in the application. Measured for size before the
 user scrapes a whole system (videos are large).
 
@@ -72,7 +72,7 @@ with screenshots made from made-up data, licence notices for the third-party cod
 - [x] A3 Source choice, precedence, origins, the run and its report (core)
 - [x] A4 Commands and UI: origin User on edit (library hook `GDEditCompanions`, `RetroUserEditCompanions`), Forget User Edits, Scrape Project / System / Game Metadata, `MetadataRunJob`, report, tests, README and `Docs/Design/Metadata.md`
 - [ ] A5 Documents, optional real-data check, the user's trial of part A
-- [ ] B Videos and manuals
+- [x] B Videos and manuals (library: `Download` size limit and progress listener, `GDFileOpener`; app: `GameImageMediaType` 45-47, `MediaKinds`, streamed `ScrapeDownloader::FetchFile`, `ScraperConfig.MaxVideoOrManualMegabytes`, Media tab Open in Default Program / Show in Folder, mix and bulk-classify guards, export through the output tag; `Docs/Design/VideosAndManuals.md`. Not run: the real-service trial `RETRO_REAL_SCRAPE_FILES=1` (the `mediaManuelJeu.php` endpoint and the `video` type strings are unverified against the live service); the cache format version is unchanged)
 - [ ] C Import Legacy Project
 - [ ] D Polish
 - [ ] Exit: a project built from plain ROM folders exports with full text, pictures, videos and manuals; an old project imports

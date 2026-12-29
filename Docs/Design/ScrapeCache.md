@@ -147,3 +147,8 @@ takes about 0.7 s, peak working set about 70 MB). The test `A real scrape cache 
 Not verified, and no longer required: that the old RetroScraper opens a cache that RetroManager has *changed*. The user does not expect
 to use RetroScraper again (2026-12-28). The format stays the old one, and the read, rewrite and compare check above stays. Also not
 verified: `QDateTime` specification 3 (time zone), which does not occur in the real cache.
+
+## Videos and manuals
+
+The game media types 45 (`Video`), 46 (`VideoNormalized`) and 47 (`Manual`) are stored like any other: the integer in `mediaType`, the real size in `fileSize`, width and height 0, the file `<game>/Video.mp4`, `<game>/VideoNormalized.mp4` or `<game>/Manual.pdf`. Nothing decodes them (the verifier and CacheDump only look for the file). The cache format version is unchanged. See `VideosAndManuals.md`.
+

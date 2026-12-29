@@ -333,3 +333,19 @@ TEST_CASE("Building the plans of many games with one builder reads the model wit
     CHECK_FALSE(m.fixture.Document().IsDirty());
     CHECK_FALSE(m.fixture.project.Stack().CanUndo());
 }
+
+TEST_CASE("A layer that refers to a video or manual slot is unusable with a reason, and the mix does not complete")
+{
+    Marquee m("MixPlanVideoSlot");
+    ScraperGameMediaConfig* videoSlot = m.fixture.AddSlot("Video", GameImageMediaType::Video);
+    TestValues::SetReference(*m.logo, "MediaConfig", *videoSlot);
+    m.fixture.GiveGameFile(*m.game, *videoSlot, GameImageMediaType::Video, "mp4", std::string("\0\0\0\x18" "ftypmp42\0\0\0\0", 16) + "video");
+    MixPlanBuilder builder(m.fixture.Document());
+    const MixPlan plan = builder.Build(*m.mix, m.game);
+    REQUIRE(plan.levels.size() == 1);
+    const MixSourcePlan& source = plan.levels[0].layers[0].source;
+    CHECK(source.kind == MixSourcePlan::Kind::Unusable);
+    CHECK_FALSE(source.exists);
+    CHECK(Contains(source.reason, "not a picture"));
+    CHECK_FALSE(plan.levels[0].complete);
+}

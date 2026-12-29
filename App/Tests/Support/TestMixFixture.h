@@ -55,6 +55,9 @@ public:
     RetroManager::MixSystemMediaSource* AddSharedSystemSource(const std::string& name, RetroManager::SystemImageMediaType type);
     RetroManager::ScraperStaticImageConfig* AddStaticImage(const std::string& name, const std::string& path);
 
+    // The video or manual the slot shows for the game: a file with these bytes in the cache and a scraped node (ScreenScraper) for the slot. Returns the file.
+    std::filesystem::path GiveGameFile(const RetroManager::RetroGame& game, const RetroManager::GameMediaSourceConfig& slot, RetroManager::GameImageMediaType type,
+                                        const std::string& extension, const std::string& bytes);
     // The image the slot shows for the game: a plain colour PNG in the cache and a scraped node for the slot. Returns the file.
     std::filesystem::path GiveGameImage(const RetroManager::RetroGame& game, const RetroManager::GameMediaSourceConfig& slot,
                                         RetroManager::GameImageMediaType type, int width, int height, GenericData::Color colour);

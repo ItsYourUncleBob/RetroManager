@@ -726,9 +726,13 @@ void RetroMediaPanel::BuildMenuFor(int item, GDEMenuModel& model)
     model.AddCustom("Use &Local Image...", TagUseLocal, false, CanUseLocalImage(item));
     model.AddCustom("Use Local Image and Make &Preferred...", TagUseLocalPreferred, false, CanUseLocalImage(item));
     model.AddCustom("&Add Local Media...", TagAddLocalMedia, false, CanAddLocalMedia());
-    model.AddSeparator();
-    model.AddCustom("&Open in Default Program", TagOpen, false, CanOpenFile(item));
-    model.AddCustom("Show in &Folder", TagShowInFolder, false, CanOpenFile(item));
+    // Only the cell of a video or a manual has these two (a picture is looked at in the application).
+    if (const MediaCell* fileCell = m_model.CellAt(item); fileCell != nullptr && fileCell->fileKind != MediaKind::Picture)
+    {
+        model.AddSeparator();
+        model.AddCustom("&Open in Default Program", TagOpen, false, CanOpenFile(item));
+        model.AddCustom("Show in &Folder", TagShowInFolder, false, CanOpenFile(item));
+    }
     model.AddSeparator();
     model.AddCustom("L&ock", TagLock, false, CanLock(item));
     model.AddCustom("&Unlock", TagUnlock, false, CanUnlock(item));

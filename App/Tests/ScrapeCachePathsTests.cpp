@@ -123,6 +123,9 @@ TEST_CASE("Enum integers have names; an unknown one is shown as a number")
 {
     CHECK(CacheEnumNames::GameMediaType(5) == "BoxFront");
     CHECK(CacheEnumNames::GameMediaType(44) == "Icon");
+    CHECK(CacheEnumNames::GameMediaType(45) == "Video");
+    CHECK(CacheEnumNames::GameMediaType(46) == "VideoNormalized");
+    CHECK(CacheEnumNames::GameMediaType(47) == "Manual");
     CHECK(CacheEnumNames::GameMediaType(777) == "#777");
     CHECK(CacheEnumNames::SystemMediaType(0) == "SystemLogo");
     CHECK(CacheEnumNames::Source(2) == "LaunchBox");

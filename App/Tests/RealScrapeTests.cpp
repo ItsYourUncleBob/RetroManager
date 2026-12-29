@@ -2,6 +2,10 @@
 // project folder) and RETRO_REAL_SCRAPE_CACHE (the WORKING COPY of the scrape cache, never the master) are set. The project is loaded in memory and
 // never saved; only the cache folder is written, and only by the network run.
 //
+//   RETRO_REAL_SCRAPE_FILES=1      the videos-and-manuals trial (needs RETRO_REAL_SCRAPE_FILES_OUT, an empty scratch folder; it is a network run): ONE game, ONE Video and
+//                                  ONE Manual slot (ScreenScraper only); the scratch folder is the cache of that run (the working copy of the cache is not
+//                                  written); at most 12 requests, a 50 MB limit per file; prints the numbers of videos and manuals, their bytes, the files over the
+//                                  limit and the notes (never names or paths). The files are streamed to disk, never held in memory.
 //   RETRO_REAL_SCRAPE_SYSTEMS      comma separated system ids (default snes); the other systems are excluded in memory
 //   RETRO_REAL_SCRAPE_MAX_GAMES    at most this many included games (default 25)
 //   RETRO_REAL_SCRAPE_NETWORK      0 (default): the cache is read with a client that fails and counts; 1: one run with the real network (the
@@ -111,9 +115,26 @@ public:
         return result;
     }
 
-    Result Download(const GDHttpRequest&, const fs::path&, GDHttpProgress* = nullptr, const std::atomic<bool>* = nullptr) override
+    // Videos and manuals: counted like any request and passed on to the real client, which streams the file to disk; the file size is added to the bytes.
+    Result Download(const GDHttpRequest& request, const fs::path& file, GDHttpProgress* progress = nullptr, const std::atomic<bool>* cancel = nullptr) override
     {
-        return std::unexpected(Error("the scrape never uses Download"));
+        {
+            const std::scoped_lock lock(m_mutex);
+            ++m_attempts;
+            ++m_byKind[Kind(request.url)];
+            if (m_inner == nullptr || m_attempts > m_budget)
+                return std::unexpected(Error(m_inner == nullptr ? "the network is off" : "the request budget of the trial is used up"));
+            ++m_sent;
+        }
+        Result result = m_inner->Download(request, file, progress, cancel);
+        if (result)
+        {
+            std::error_code ec;
+            const std::uintmax_t size = fs::file_size(file, ec);
+            const std::scoped_lock lock(m_mutex);
+            m_bytes += ec ? 0 : size;
+        }
+        return result;
     }
 
     std::size_t Attempts() const
@@ -154,7 +175,7 @@ private:
             return "ScreenScraper game info";
         if (url.find("systemesListe") != std::string::npos)
             return "ScreenScraper system list";
-        if (url.find("mediaJeu") != std::string::npos || url.find("mediaSysteme") != std::string::npos)
+        if (url.find("mediaJeu") != std::string::npos || url.find("mediaSysteme") != std::string::npos || url.find("mediaManuelJeu") != std::string::npos)
             return "ScreenScraper media";
         if (url.find("screenscraper") != std::string::npos)
             return "ScreenScraper other";
@@ -219,6 +240,8 @@ void PrintCounts(const char* label, const ScrapeRunResult& run, const CountingHt
             ++failures[std::string(ScrapeOutcomeName(slot.outcome)) + ": " + slot.failure.substr(0, 90)];
     for (const auto& [text, count] : failures)
         std::printf("  %-100s %zu\n", text.c_str(), count);
+    std::printf("  videos %zu (%llu bytes), manuals %zu (%llu bytes), files over the limit %zu\n", c.videosDownloaded, static_cast<unsigned long long>(c.videoBytes),
+                c.manualsDownloaded, static_cast<unsigned long long>(c.manualBytes), c.filesOverLimit);
     for (const std::string& note : run.notes)
         std::printf("  note: %s\n", note.substr(0, 160).c_str());
 }
@@ -231,15 +254,27 @@ TEST_CASE("A real project scrapes against a working copy of the cache: the cache
     const std::string cacheText = Env("RETRO_REAL_SCRAPE_CACHE");
     if (folder.empty() || cacheText.empty())
         return;
-    const fs::path cacheRoot = fs::path(cacheText);
+    const bool filesTrial = Env("RETRO_REAL_SCRAPE_FILES") == "1" && !Env("RETRO_REAL_SCRAPE_FILES_OUT").empty();
+    fs::path cacheRoot = fs::path(cacheText);
+    if (filesTrial)
+    {
+        cacheRoot = fs::path(Env("RETRO_REAL_SCRAPE_FILES_OUT"));
+        std::error_code createError;
+        fs::create_directories(cacheRoot, createError);
+    }
     REQUIRE(fs::is_directory(cacheRoot));
-    const bool network = Env("RETRO_REAL_SCRAPE_NETWORK") == "1";
+    const bool network = filesTrial || Env("RETRO_REAL_SCRAPE_NETWORK") == "1";
     std::size_t maxGames = 25;
     if (!Env("RETRO_REAL_SCRAPE_MAX_GAMES").empty())
         maxGames = static_cast<std::size_t>(std::atoi(Env("RETRO_REAL_SCRAPE_MAX_GAMES").c_str()));
     std::size_t maxRequests = 150;
     if (!Env("RETRO_REAL_SCRAPE_MAX_REQUESTS").empty())
         maxRequests = static_cast<std::size_t>(std::atoi(Env("RETRO_REAL_SCRAPE_MAX_REQUESTS").c_str()));
+    if (filesTrial)
+    {
+        maxGames = 1;
+        maxRequests = std::min<std::size_t>(maxRequests, 12);
+    }
     std::vector<std::string> systemIds = Split(Env("RETRO_REAL_SCRAPE_SYSTEMS"));
     if (systemIds.empty())
         systemIds = {"snes"};
@@ -369,7 +404,7 @@ TEST_CASE("A real project scrapes against a working copy of the cache: the cache
     REQUIRE(config != nullptr);
     // RETRO_REAL_SCRAPE_TYPICAL=1 replaces the project's own configuration (in memory) with the typical one, for projects whose slots the cache
     // does not hold.
-    if (Env("RETRO_REAL_SCRAPE_TYPICAL") == "1")
+    if (Env("RETRO_REAL_SCRAPE_TYPICAL") == "1" || filesTrial)
     {
         std::vector<GDItem*> own;
         for (const auto& child : config->Children())
@@ -379,22 +414,30 @@ TEST_CASE("A real project scrapes against a working copy of the cache: the cache
             (void)config->RemoveChild(item);
         std::printf("RETRO_REAL_SCRAPE: the project's %zu system configurations are replaced by the typical one (in memory)\n", own.size());
     }
+    if (filesTrial)
+        config->SetMaxVideoOrManualMegabytes(50);
     if (FindChild<ScraperSystemConfig>(*config) == nullptr)
     {
         auto* systemConfig = Make<ScraperSystemConfig>(*config, "All Systems");
         auto* gameConfig = Make<ScraperGameConfig>(*systemConfig, "Games");
-        for (const GameImageMediaType type : {GameImageMediaType::BoxFront, GameImageMediaType::Screenshot})
+        for (const GameImageMediaType type : filesTrial ? std::vector<GameImageMediaType>{GameImageMediaType::Video, GameImageMediaType::Manual}
+                                                          : std::vector<GameImageMediaType>{GameImageMediaType::BoxFront, GameImageMediaType::Screenshot})
         {
-            auto* slot = Make<ScraperGameMediaConfig>(*gameConfig, type == GameImageMediaType::BoxFront ? "Box Front" : "Screenshot");
+            auto* slot = Make<ScraperGameMediaConfig>(*gameConfig, type == GameImageMediaType::BoxFront ? "Box Front" : type == GameImageMediaType::Video ? "Video" : type == GameImageMediaType::Manual ? "Manual" : "Screenshot");
             slot->SetMediaType(type);
-            slot->SetSource(ImageSource::LaunchBoxFirst);
+            slot->SetSource(filesTrial ? ImageSource::ScreenScraperOnly : ImageSource::LaunchBoxFirst);
         }
+        if (filesTrial)
+            std::printf("RETRO_REAL_SCRAPE: files trial: one Video and one Manual slot, limit 50 MB\n");
+        if (!filesTrial)
+        {
         auto* logo = Make<ScraperGameMediaConfig>(*gameConfig, "Logo");
         logo->SetMediaType(GameImageMediaType::ClearLogo);
         logo->SetSource(ImageSource::LaunchBoxFirst);
         auto* fallback = Make<ScraperGameMediaFallback>(*logo, "Box Front instead");
         fallback->SetMediaType(GameImageMediaType::BoxFront);
         fallback->SetSource(ImageSource::LaunchBoxFirst);
+        }
         std::printf("RETRO_REAL_SCRAPE: the project has no scraper configuration; a typical one is built in memory\n");
     }
 

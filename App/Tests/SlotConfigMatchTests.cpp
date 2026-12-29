@@ -104,3 +104,15 @@ TEST_CASE("SlotConfigMatch: Any means the project's default source; a local node
     Make<StaticFileFallback>(*slot, "Placeholder");
     CHECK(SlotConfigMatch::Check(*slot, ImageSource::Any, GameImageMediaType::BoxFront, MediaSource::Local).fits);
 }
+
+TEST_CASE("SlotConfigMatch: a video or manual from ScreenScraper fits a slot whose Source says LaunchBox")
+{
+    for (const GameImageMediaType type : {GameImageMediaType::Video, GameImageMediaType::VideoNormalized, GameImageMediaType::Manual})
+    {
+        auto slot = Slot(type, ImageSource::LaunchBoxOnly);
+        CHECK(SlotConfigMatch::Check(*slot, ImageSource::Any, type, MediaSource::ScreenScraper).fits);
+    }
+    // A picture slot keeps its meaning.
+    auto picture = Slot(GameImageMediaType::ClearLogo, ImageSource::LaunchBoxOnly);
+    CHECK_FALSE(SlotConfigMatch::Check(*picture, ImageSource::Any, GameImageMediaType::ClearLogo, MediaSource::ScreenScraper).fits);
+}

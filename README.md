@@ -197,6 +197,15 @@ that folder byte for byte, and saving writes into the folder that is open, so ne
 else first. A project that names real images or ROM folders belongs outside the repository, or in `LocalTestData/`,
 which git ignores.
 
+## Videos and manuals
+
+A video or a manual is scraped like a picture, from ScreenScraper only. Add a slot to the scraper configuration (a game media slot with the
+media type `Video`, `VideoNormalized` or `Manual`; LaunchBox and Pixelcade are ignored for these) and scrape. The file goes to the scrape
+cache and the Media tab shows its kind, extension and size; the context menu has **Open in Default Program** and **Show in Folder**
+(nothing is played inside the application). Videos are large: the project setting `MaxVideoOrManualMegabytes` of the scraper
+configuration (default 200, 0 means no limit) is the largest single file that is downloaded, and the progress and the report show their
+bytes apart from the pictures. A slot with an output tag (`video`, `manual`) is exported to `media/video/` and `media/manual/` and listed in
+the game list. See `Docs/Design/VideosAndManuals.md`.
 ## Layout
 
 | Path | Content |

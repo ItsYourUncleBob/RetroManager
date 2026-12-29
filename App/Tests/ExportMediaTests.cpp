@@ -494,3 +494,29 @@ TEST_CASE("snapshot time for 5,000 games with 6 slots each [perf]")
     std::printf("  export snapshot, 5,000 games with 6 slots each (%zu published files): %.3f s\n", published, seconds);
     CHECK(published == 30000);
 }
+
+TEST_CASE("a video and a manual slot with an output tag are copied to the media folders, listed in the game list and left alone by the next export")
+{
+    MediaProject p("MediaVideoManual");
+    RetroGame* quest = p.Game("Example Quest");
+    ScraperGameMediaConfig* video = p.Slot("Video", GameImageMediaType::Video, "video");
+    ScraperGameMediaConfig* manual = p.Slot("Manual", GameImageMediaType::Manual, "manual");
+    const std::string videoBytes = std::string("\0\0\0\x18" "ftypmp42\0\0\0\0", 16) + std::string(5000, 'v');
+    const std::string manualBytes = "%PDF-1.4\n" + std::string(3000, 'm');
+    p.f.GiveGameFile(*quest, *video, GameImageMediaType::Video, "mp4", videoBytes);
+    p.f.GiveGameFile(*quest, *manual, GameImageMediaType::Manual, "pdf", manualBytes);
+    const ExportRunPlan plan = p.Plan();
+    // The ROM, the two files and the game list.
+    CHECK(plan.added == 3);
+    // The size to copy counts the real size of the files.
+    CHECK(plan.bytesToCopy >= videoBytes.size() + manualBytes.size());
+    const ExportRunResult result = p.Export();
+    CHECK_FALSE(result.failed);
+    CHECK(p.Text("roms/snes/media/video/Example Quest.mp4") == videoBytes);
+    CHECK(p.Text("roms/snes/media/manual/Example Quest.pdf") == manualBytes);
+    CHECK(Contains(p.GameList(), "<video>./media/video/Example Quest.mp4</video>"));
+    CHECK(Contains(p.GameList(), "<manual>./media/manual/Example Quest.pdf</manual>"));
+    CHECK(p.Manifest().Find("roms/snes/media/video/Example Quest.mp4") != nullptr);
+    // Nothing changed: the second plan has nothing to do.
+    CHECK(p.Plan().IsEmpty());
+}

@@ -1,5 +1,7 @@
 #include "Support/TestMixFixture.h"
 
+#include <fstream>
+
 #include <doctest/doctest.h>
 
 #include "Data/Mix/MixData.h"
@@ -160,6 +162,25 @@ std::filesystem::path TestMixFixture::GiveGameImage(const RetroGame& game, const
     node->SetMediaType(type);
     node->SetSource(MediaSource::LaunchBox);
     node->SetStorageLocation(location);
+    TestValues::SetReference(*node, "ConfigRef", slot);
+    return file;
+}
+
+std::filesystem::path TestMixFixture::GiveGameFile(const RetroGame& game, const GameMediaSourceConfig& slot, GameImageMediaType type, const std::string& extension,
+                                                   const std::string& bytes)
+{
+    const auto* system = dynamic_cast<const RetroSystem*>(game.Owner());
+    REQUIRE(system != nullptr);
+    ScraperGame* scraped = ScrapedOf(game);
+    const std::string location = std::string(game.Name()) + "/" + std::string(slot.Name()) + "." + extension;
+    const std::filesystem::path file = cacheRoot / std::string(system->Name()) / location;
+    std::filesystem::create_directories(file.parent_path());
+    std::ofstream(file, std::ios::binary) << bytes;
+    auto* node = Make<ScraperGameMedia>(*scraped, std::string(slot.Name()));
+    node->SetMediaType(type);
+    node->SetSource(MediaSource::ScreenScraper);
+    node->SetStorageLocation(location);
+    node->SetFileSize(bytes.size());
     TestValues::SetReference(*node, "ConfigRef", slot);
     return file;
 }
