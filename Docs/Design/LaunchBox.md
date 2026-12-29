@@ -105,7 +105,7 @@ the scrape job should keep.
 `{ScrapeCacheRoot}/LaunchBox/LaunchBoxImages.rmidx` beside the data, written through `<file>.part` and renamed. Little endian, structures as in memory.
 
 ```
-char[4] "RMLB"; u32 version (1); u32 sectionCount;
+char[4] "RMLB"; u32 version (2); u32 sectionCount;
 Stamp: u64 Metadata.xml size, i64 its time, u64 Files.xml size, i64 its time
 sections: u32 id; u32 reserved (0); u64 length; payload      (unknown ids are skipped; a payload may grow at its end)
   1 types:    u32 count, then u32 length + bytes each
@@ -114,6 +114,7 @@ sections: u32 id; u32 reserved (0); u64 length; payload      (unknown ids are sk
   4 arcade:   the same
   5 images:   u64 groupCount, u64 imageCount, u64 namePoolSize, i32 groupIds[], u32 groupStart[groupCount+1],
               Image[imageCount] {u32 nameOffset, u32 crc, u8 nameLength, u8 type, u8 region, u8 flags}, name pool
+  6 text:     u64 recordCount, u64 poolSize, Record[recordCount] sorted by id, pool        (version 2; see below)
 u32 "END!"
 ```
 
@@ -123,14 +124,20 @@ now (size or time of `Metadata.xml` or `Files.xml`: a new download, or an edited
 `saveProblem` and the next run builds again. The build checks the stamp before and after, so data replaced during a build is an error, not a stale index.
 `LaunchBoxImageIndexStore` also keeps the index for the session (key: folder, index file and stamp).
 
-### Where D28's text metadata will go
+### Game text (section 6, version 2)
 
-Decision D28 makes LaunchBox a second source of text metadata in stage 10 (description, release date, developer, publisher, genre, players, community
-rating). Nothing of it is stored now: `WantsField` does not ask the reader for those elements, so they are skipped unread (the 507 MB file is read in
-4 to 5 s with them skipped). Then: a new section **6 "game text"**, one record per `DatabaseID` that has any (ids ascending, with offsets into its own text
-pool), added by asking the sink for `Overview`, `ReleaseDate` / `ReleaseYear`, `Developer`, `Publisher`, `Genres`, `MaxPlayers`, `CommunityRating`
-and `CommunityRatingCount`; `FormatVersion` becomes 2, so that every existing file is built again from `Metadata.xml` (no download). Readers skip
-sections they do not know, so the images keep their section. No other change is needed, because the game table already gives the id.
+D28 makes LaunchBox a second source of text metadata (`Docs/Design/Metadata.md`). `WantsField("Game")` now also asks for `Overview`, `ReleaseDate`,
+`ReleaseYear`, `Developer`, `Publisher`, `Genres`, `MaxPlayers`, `CommunityRating` and `CommunityRatingCount`, and the builder keeps one text record for
+every `Game` record (name too), first record per `DatabaseID` winning, sorted by id. `FormatVersion` is 2, so a version 1 file is built again from
+`Metadata.xml` (no download).
+
+Record (64 bytes): `i32 id; {u32 offset, u32 length}` for name, overview, release date, developer, publisher and genres (into the text pool);
+`float communityRating; u32 communityRatingCount; u16 maxPlayers; u16 reserved`. `LaunchBoxTextIndex::Find(id)` is a binary search.
+
+**Image-only readers do not pay for text.** `Load` records where section 6 lies and skips it; `LaunchBoxImageIndex::Text()` reads it from the file the
+first time it is asked and keeps it only weakly (it goes when nobody uses it). After building and saving, `LaunchBoxImageIndexStore` drops the in-memory
+text (`ReleaseText`), so the index kept for the session is the image index alone. A damaged text section only loses the text (reported as a problem),
+never the images. A file replaced since it was loaded (stamp) is refused rather than read.
 
 ## Measurements
 

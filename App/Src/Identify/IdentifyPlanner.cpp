@@ -14,7 +14,8 @@ namespace
 
 bool IsProtectedOrigin(const std::optional<MetadataOrigin>& origin)
 {
-    return origin.has_value() && (*origin == MetadataOrigin::User || *origin == MetadataOrigin::Scraped);
+    return origin.has_value() && (*origin == MetadataOrigin::User || *origin == MetadataOrigin::Scraped ||
+                                *origin == MetadataOrigin::ScrapedScreenScraper || *origin == MetadataOrigin::ScrapedLaunchBox);
 }
 
 } // namespace

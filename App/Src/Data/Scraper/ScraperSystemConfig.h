@@ -20,6 +20,9 @@ class ScraperSystemConfig : public GDItem
     GD_PROPERTY(SystemCategory, Category, SystemCategory::All)
     GD_ATTR_GROUP(Category, "Systems")
     GD_ATTR_TOOLTIP(Category, "The kind of system this configuration is meant for (not used to filter yet)")
+    GD_PROPERTY(ImageSource, MetadataSource, ImageSource::Any)
+    GD_ATTR_GROUP(MetadataSource, "Metadata")
+    GD_ATTR_TOOLTIP(MetadataSource, "Where Scrape Metadata takes the text of the games of these systems from. Any means the project's choice (ScraperConfig.MetadataSource); another value overrides it. When several configurations cover a system the first one that chooses a source decides")
 
 public:
     ScraperSystemConfig();

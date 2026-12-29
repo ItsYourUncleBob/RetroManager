@@ -67,9 +67,9 @@ with screenshots made from made-up data, licence notices for the third-party cod
 ## Status
 
 - [x] Task document
-- [ ] A1 ScreenScraper text from the raw answers
-- [ ] A2 LaunchBox text in the index
-- [ ] A3 Source choice, precedence, origins, the run and its report (core)
+- [x] A1 ScreenScraper text from the raw answers (`ScreenScraperTextParser`, `MetadataRegionTable`; asked once via the existing catalog; JSON shapes not yet checked against a live answer)
+- [x] A2 LaunchBox text in the index (section 6, `FormatVersion` 2, text loaded lazily; real dump not measured)
+- [x] A3 Source choice, precedence, origins, the run and its report (core; User-origin on edit is NOT done, needs the library, see Notes)
 - [ ] A4 Commands and UI
 - [ ] A5 Documents, optional real-data check, the user's trial of part A
 - [ ] B Videos and manuals
@@ -88,3 +88,25 @@ Defaults I am building with; each is a setting or a small change if the user wan
   any. A setting (a list of language codes) changes it.
 - **Scraping again.** A later Scrape Metadata replaces earlier scraped values with the current ones, never values the user typed.
 - **Rating.** ScreenScraper's is out of 20 and LaunchBox's community rating out of 5; both become the game list's 0 to 1.
+
+### Part A core (A1 to A3): decisions and what A4 must wire
+
+Design: `Docs/Design/Metadata.md`; index file: `Docs/Design/LaunchBox.md`.
+
+- **Origins.** `MetadataOrigin` gained `ScrapedScreenScraper` and `ScrapedLaunchBox` (appended). `IdentifyPlanner` protects them like `Scraped`.
+- **Settings.** `ScraperConfig`: `MetadataSource` (default `Any` = ScreenScraperFirst), `ScrapeGameNames` (false), `MetadataLanguages`;
+  `ScraperSystemConfig.MetadataSource` (`Any` = use the project's). No existing project file needed re-saving.
+- **Name.** Only with `ScrapeGameNames`, never over a User name; the applier fixes `ScraperGame.CacheName` first (the cache is keyed by it).
+- **Open: origin User on edit.** Editing a field in the panel or table does not set origin User, and RetroManager alone cannot do it correctly
+  (no hook around `GDCommandStack::Execute`; no way to join the undo step). The library needs a signal/hook carrying the executed command, or a way
+  to extend it. The scrape honours User fully.
+- **Catalog tweak.** `ScreenScraperGameCatalog::Get` with `ignoreShard` replaces a memoized shard-only answer so a game whose shard hit has no raw
+  answer is asked once.
+- **Entry points for A4.** `MetadataSnapshotBuilder::Build(document, ScrapeScopeRequest, systemTable, cacheNames*)` on the main thread;
+  `ScrapeServices::Create` as the scrape job does; `MetadataRunTask` (GDWorkerTask; takes services, snapshot, options, a `MetadataProgress` and a cancel
+  flag); `MetadataApplier::Apply(document, stack, run, undoText)` on the main thread (one undo step); `MetadataReportText::Format/Summary`.
+- **Progress counters.** `MetadataRunCounts` (games, done, found, notFound, allUser, skipped, requests, storedAnswersRead, failed, fieldsPlanned,
+  screenScraperNotFound), read through `MetadataProgress::Get()`.
+- **Report fields.** `MetadataReport`: games looked at, changed, unchanged, gone, all-user, not-found names (first N), fields filled in total / per
+  source / per field, names changed, requests, failures (safe texts), cancelled.
+- **Not verified:** real ScreenScraper answers and the real LaunchBox dump (build time, file size, peak memory).

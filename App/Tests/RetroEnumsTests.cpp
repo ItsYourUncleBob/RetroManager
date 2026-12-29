@@ -68,7 +68,8 @@ TEST_CASE("Scrape cache enums keep the integers of the old cache (survey 4.2)")
 
 TEST_CASE("The origin and the dump status are stored by name; new entries are appended")
 {
-    CheckPinned("MetadataOrigin", {"Source", "Scraped", "User", "Identified"});
+    CheckPinned("MetadataOrigin", {"Source", "Scraped", "User", "Identified", "ScrapedScreenScraper", "ScrapedLaunchBox"});
     CHECK(static_cast<int>(MetadataOrigin::Identified) == 3);
+    CHECK(static_cast<int>(MetadataOrigin::ScrapedLaunchBox) == 5);
     CheckPinned("DumpStatus", {"NotChecked", "Known", "Unknown"});
 }

@@ -105,7 +105,13 @@ ScreenScraperGameCatalog::Answer ScreenScraperGameCatalog::Get(const ScrapeSyste
         {
             entry = found->second;
             m_changed.wait(lock, [&entry] { return entry->done; });
-            return entry->answer;
+            // An answer that came from the shard is not the answer to "ask again, whatever the shard says" (Scrape Metadata, for a game whose stored answer is
+            // missing): that asker starts a query of its own and its answer replaces the remembered one.
+            if (!ignoreShard || !entry->answer || !(*entry->answer)->fromShard)
+                return entry->answer;
+            entry = std::make_shared<Entry>();
+            found->second = entry;
+            mine = true;
         }
     }
     (void)mine;

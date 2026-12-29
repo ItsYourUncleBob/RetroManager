@@ -33,7 +33,9 @@ LaunchBoxImageIndexBuilder::LaunchBoxImageIndexBuilder()
 bool LaunchBoxImageIndexBuilder::WantsField(std::string_view recordType, std::string_view field) const
 {
     if (recordType == "Game")
-        return field == "DatabaseID" || field == "Name" || field == "Platform";
+        return field == "DatabaseID" || field == "Name" || field == "Platform" || field == "Overview" || field == "ReleaseDate" || field == "ReleaseYear" ||
+               field == "Developer" || field == "Publisher" || field == "Genres" || field == "MaxPlayers" || field == "CommunityRating" ||
+               field == "CommunityRatingCount";
     if (recordType == "GameAlternateName")
         return field == "DatabaseID" || field == "AlternateName";
     if (recordType == "GameImage")
@@ -79,6 +81,46 @@ std::uint8_t LaunchBoxImageIndexBuilder::Intern(std::vector<std::string>& names,
     return number;
 }
 
+LaunchBoxTextIndex::Ref LaunchBoxImageIndexBuilder::Pool(const std::string& text)
+{
+    LaunchBoxTextIndex::Ref ref;
+    if (text.empty() || m_textPool.size() + text.size() > UINT32_MAX)
+        return ref;
+    ref.offset = static_cast<std::uint32_t>(m_textPool.size());
+    ref.length = static_cast<std::uint32_t>(text.size());
+    m_textPool += text;
+    return ref;
+}
+
+void LaunchBoxImageIndexBuilder::AddText(const LaunchBoxRecord& record, std::int32_t id)
+{
+    RawText text;
+    text.id = id;
+    text.name = Pool(record.Field("Name"));
+    text.overview = Pool(record.Field("Overview"));
+    const std::string& date = record.Field("ReleaseDate");
+    text.releaseDate = Pool(date.empty() ? record.Field("ReleaseYear") : date);
+    text.developer = Pool(record.Field("Developer"));
+    text.publisher = Pool(record.Field("Publisher"));
+    text.genres = Pool(record.Field("Genres"));
+    std::int64_t number = 0;
+    // The rating is a decimal ("4.5"); a text that is not a whole decimal number is none.
+    const std::string& rating = record.Field("CommunityRating");
+    float value = 0.0f;
+    if (!rating.empty())
+    {
+        const auto [end, ec] = std::from_chars(rating.data(), rating.data() + rating.size(), value);
+        if (ec != std::errc() || end != rating.data() + rating.size() || !(value > 0.0f))
+            value = 0.0f;
+    }
+    text.communityRating = value;
+    if (ParseNumber(record.Field("CommunityRatingCount"), number) && number > 0 && number <= UINT32_MAX)
+        text.communityRatingCount = static_cast<std::uint32_t>(number);
+    if (ParseNumber(record.Field("MaxPlayers"), number) && number > 0 && number <= UINT16_MAX)
+        text.maxPlayers = static_cast<std::uint16_t>(number);
+    m_texts.push_back(text);
+}
+
 void LaunchBoxImageIndexBuilder::OnRecord(const LaunchBoxRecord& record)
 {
     std::int64_t id = 0;
@@ -93,6 +135,7 @@ void LaunchBoxImageIndexBuilder::OnRecord(const LaunchBoxRecord& record)
         bool stripped = false;
         const std::string normalised = LaunchBoxNameKey::Normalise(name, &stripped);
         ClaimKey(LaunchBoxNameKey::GameKey(platform, normalised), stripped ? 1 : 3, static_cast<std::int32_t>(id));
+        AddText(record, static_cast<std::int32_t>(id));
     }
     else if (record.type == "GameAlternateName")
     {
@@ -189,6 +232,20 @@ std::expected<std::shared_ptr<const LaunchBoxImageIndex>, GenericData::Error> La
         parts.groupStart = {0};
     m_images.clear();
     m_images.shrink_to_fit();
+    // The text: ascending by id, the first record of an id when the file has several.
+    std::stable_sort(m_texts.begin(), m_texts.end(), [](const RawText& a, const RawText& b) { return a.id < b.id; });
+    LaunchBoxTextIndex::Parts textParts;
+    textParts.records.reserve(m_texts.size());
+    for (const RawText& text : m_texts)
+        if (textParts.records.empty() || textParts.records.back().id != text.id)
+            textParts.records.push_back(text);
+    m_texts.clear();
+    m_texts.shrink_to_fit();
+    textParts.pool = std::move(m_textPool);
+    std::expected<std::shared_ptr<const LaunchBoxTextIndex>, GenericData::Error> text = LaunchBoxTextIndex::Create(std::move(textParts));
+    if (!text)
+        return std::unexpected(text.error());
+    parts.text = std::move(*text);
     parts.namePool = std::move(m_namePool);
     parts.typeNames = std::move(m_typeNames);
     parts.regionNames = std::move(m_regionNames);

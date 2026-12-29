@@ -29,7 +29,8 @@ enum SectionId : std::uint32_t
     RegionsSection = 2,
     GamesSection = 3,
     ArcadeSection = 4,
-    ImagesSection = 5
+    ImagesSection = 5,
+    TextSection = 6
 };
 
 constexpr int RegionCount = 5;
@@ -88,6 +89,15 @@ public:
         Array(table.Entries());
     }
 
+    void Text(const LaunchBoxTextIndex::Parts& text)
+    {
+        SectionHeader(TextSection, 16 + text.records.size() * sizeof(LaunchBoxTextIndex::Record) + text.pool.size());
+        Value(static_cast<std::uint64_t>(text.records.size()));
+        Value(static_cast<std::uint64_t>(text.pool.size()));
+        Array(text.records);
+        Bytes(text.pool.data(), text.pool.size());
+    }
+
 private:
     std::ofstream m_out;
 };
@@ -99,9 +109,12 @@ public:
     {
         std::error_code ec;
         const std::uintmax_t size = std::filesystem::file_size(file, ec);
-        m_remaining = ec ? 0 : size;
+        m_size = ec ? 0 : size;
+        m_remaining = m_size;
     }
     bool IsOpen() const { return m_in.is_open(); }
+    // Bytes read or skipped so far.
+    std::uint64_t Position() const { return m_size - m_remaining; }
     std::uint64_t Remaining() const { return m_remaining; }
     bool Bytes(void* data, std::uint64_t size)
     {
@@ -168,6 +181,7 @@ public:
 
 private:
     std::ifstream m_in;
+    std::uint64_t m_size = 0;
     std::uint64_t m_remaining = 0;
 };
 
@@ -175,6 +189,10 @@ private:
 
 LaunchBoxImageIndex::LaunchBoxImageIndex(Parts parts) : m_parts(std::move(parts))
 {
+    m_text = std::move(m_parts.text);
+    m_textFile = std::move(m_parts.textFile);
+    m_textOffset = m_parts.textOffset;
+    m_textLength = m_parts.textLength;
     m_regionMasks.resize(m_parts.regionNames.size());
     for (std::size_t r = 0; r < m_parts.regionNames.size(); ++r)
     {
@@ -237,6 +255,92 @@ bool LaunchBoxImageIndex::RegionMatches(const Image& image, RegionEnum region) c
     return (m_regionMasks[image.region] & (1u << static_cast<int>(region))) != 0;
 }
 
+namespace
+{
+
+// The header of an index file up to and including the stamp; false when it is not one.
+bool ReadHeader(Reader& in, std::uint32_t& sections, LaunchBoxFiles::Stamp& stamp)
+{
+    char magic[4] = {};
+    std::uint32_t version = 0;
+    return in.Bytes(magic, 4) && std::memcmp(magic, Magic, 4) == 0 && in.Value(version) && version == LaunchBoxImageIndex::FormatVersion && in.Value(sections) &&
+           in.Value(stamp.metadataSize) && in.Value(stamp.metadataTime) && in.Value(stamp.filesSize) && in.Value(stamp.filesTime);
+}
+
+} // namespace
+
+std::shared_ptr<const LaunchBoxTextIndex> LaunchBoxImageIndex::Text(std::string* problem) const
+{
+    const std::lock_guard<std::mutex> lock(m_textMutex);
+    if (m_text != nullptr)
+        return m_text;
+    if (std::shared_ptr<const LaunchBoxTextIndex> held = m_loadedText.lock())
+        return held;
+    const auto fail = [problem](std::string text) -> std::shared_ptr<const LaunchBoxTextIndex> {
+        if (problem != nullptr)
+            *problem = std::move(text);
+        return nullptr;
+    };
+    if (m_textFile.empty())
+    {
+        // Made without a file and without text: LaunchBox has none.
+        std::expected<std::shared_ptr<const LaunchBoxTextIndex>, Error> empty = LaunchBoxTextIndex::Create({});
+        return empty ? *empty : nullptr;
+    }
+    const std::string name = GenericData::Path::ToNativeUtf8(m_textFile);
+    Reader in(m_textFile);
+    std::uint32_t sections = 0;
+    LaunchBoxFiles::Stamp stamp;
+    if (!in.IsOpen() || !ReadHeader(in, sections, stamp))
+        return fail(std::format("cannot read the LaunchBox text from {}", name));
+    if (!(stamp == m_parts.stamp))
+        return fail("the LaunchBox index file was replaced since this index was read; build the index again");
+    std::uint64_t count = 0;
+    std::uint64_t poolSize = 0;
+    LaunchBoxTextIndex::Parts parts;
+    if (m_textOffset < in.Position() || !in.Skip(m_textOffset - in.Position()) || !in.Value(count) || !in.Value(poolSize) ||
+        count > m_textLength / sizeof(LaunchBoxTextIndex::Record) || 16 + count * sizeof(LaunchBoxTextIndex::Record) + poolSize != m_textLength ||
+        !in.Array(parts.records, count) || poolSize > in.Remaining())
+        return fail(std::format("the LaunchBox text in {} is damaged", name));
+    parts.pool.resize(static_cast<std::size_t>(poolSize));
+    if (!in.Bytes(parts.pool.data(), poolSize))
+        return fail(std::format("the LaunchBox text in {} is damaged", name));
+    std::expected<std::shared_ptr<const LaunchBoxTextIndex>, Error> text = LaunchBoxTextIndex::Create(std::move(parts));
+    if (!text)
+        return fail(text.error().ToString());
+    m_loadedText = *text;
+    return *text;
+}
+
+bool LaunchBoxImageIndex::ReleaseText(const std::filesystem::path& file) const
+{
+    Reader in(file);
+    std::uint32_t sections = 0;
+    LaunchBoxFiles::Stamp stamp;
+    if (!in.IsOpen() || !ReadHeader(in, sections, stamp) || !(stamp == m_parts.stamp))
+        return false;
+    for (std::uint32_t s = 0; s < sections; ++s)
+    {
+        std::uint32_t id = 0;
+        std::uint32_t reserved = 0;
+        std::uint64_t length = 0;
+        if (!in.Value(id) || !in.Value(reserved) || !in.Value(length) || length > in.Remaining())
+            return false;
+        if (id == TextSection)
+        {
+            const std::lock_guard<std::mutex> lock(m_textMutex);
+            m_textFile = file;
+            m_textOffset = in.Position();
+            m_textLength = length;
+            m_text.reset();
+            return true;
+        }
+        if (!in.Skip(length))
+            return false;
+    }
+    return false;
+}
+
 std::expected<void, Error> LaunchBoxImageIndex::Save(const std::filesystem::path& file) const
 {
     std::filesystem::path part = file;
@@ -246,7 +350,7 @@ std::expected<void, Error> LaunchBoxImageIndex::Save(const std::filesystem::path
         return std::unexpected(Error(std::format("cannot write {}", GenericData::Path::ToNativeUtf8(part))));
     out.Bytes(Magic, sizeof(Magic));
     out.Value(FormatVersion);
-    out.Value(static_cast<std::uint32_t>(5));
+    out.Value(static_cast<std::uint32_t>(6));
     out.Value(m_parts.stamp.metadataSize);
     out.Value(m_parts.stamp.metadataTime);
     out.Value(m_parts.stamp.filesSize);
@@ -265,6 +369,8 @@ std::expected<void, Error> LaunchBoxImageIndex::Save(const std::filesystem::path
     out.Array(m_parts.groupStart);
     out.Array(m_parts.images);
     out.Bytes(m_parts.namePool.data(), m_parts.namePool.size());
+    const std::shared_ptr<const LaunchBoxTextIndex> text = Text();
+    out.Text(text != nullptr ? text->GetParts() : LaunchBoxTextIndex::Parts());
     out.Value(EndMarker);
     if (!out.Finish())
     {
@@ -340,6 +446,13 @@ std::expected<std::shared_ptr<const LaunchBoxImageIndex>, Error> LaunchBoxImageI
                 }
                 break;
             }
+            case TextSection:
+                // Not read: found again when somebody asks for the text.
+                parts.textFile = file;
+                parts.textOffset = in.Position();
+                parts.textLength = length;
+                ok = in.Skip(length);
+                break;
             default:
                 ok = in.Skip(length);
                 break;

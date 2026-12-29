@@ -41,9 +41,10 @@ GD_ENUM(SystemCategory, All, Console, Arcade, Handheld, Computer, Pinball, Other
 // Whether the metadata map of a source lists the kinds to take or the kinds to leave out.
 GD_ENUM(MetaDataListMode, Include, Exclude)
 
-// Where the value of a RetroGame text field came from (plan 5.3). Precedence: User, then Scraped, then Identified, then Source. Identified is a
-// name taken from a DAT file by Identify Games; appended (the first three are stored by name, never renumber).
-GD_ENUM(MetadataOrigin, Source, Scraped, User, Identified)
+// Where the value of a RetroGame text field came from (plan 5.3). Precedence: User, then a scraper, then Identified, then Source. Identified is a
+// name taken from a DAT file by Identify Games. ScrapedScreenScraper and ScrapedLaunchBox say which scraper wrote the value (Scrape Metadata); Scraped
+// is the older, general value and means the same as either. Appended (stored by name, never renumber).
+GD_ENUM(MetadataOrigin, Source, Scraped, User, Identified, ScrapedScreenScraper, ScrapedLaunchBox)
 
 // What identifying a game against the DAT files found out. NotChecked: never identified, or the game has no hashes.
 GD_ENUM(DumpStatus, NotChecked, Known, Unknown)

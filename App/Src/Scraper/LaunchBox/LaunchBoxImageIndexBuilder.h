@@ -19,7 +19,7 @@
 namespace RetroManager
 {
 
-// Builds the LaunchBoxImageIndex from the records of Metadata.xml (Game, GameAlternateName, GameImage) and Files.xml (File), with the key
+// Builds the LaunchBoxImageIndex, with the text of the games (LaunchBoxTextIndex), from the records of Metadata.xml (Game, GameAlternateName, GameImage) and Files.xml (File), with the key
 // rules of the old scraper: a key is claimed by the highest of four priorities (a game's own name 3, an alternate name 2, a game's name with
 // its trailing "(...)" removed 1, an alternate name so reduced 0), and by the first record among equals. It is a sink of the record reader;
 // Build runs it in the same pass as the name index of the list filter.
@@ -60,6 +60,11 @@ private:
         LaunchBoxImageIndex::Image image;
     };
 
+    // A game's text before the records are sorted by id: the same layout as the index, the texts already in the pool.
+    using RawText = LaunchBoxTextIndex::Record;
+
+    LaunchBoxTextIndex::Ref Pool(const std::string& text);
+    void AddText(const LaunchBoxRecord& record, std::int32_t id);
     void ClaimKey(std::string key, std::uint8_t priority, std::int32_t id);
     std::uint8_t Intern(std::vector<std::string>& names, std::unordered_map<std::string, std::uint8_t>& index, const std::string& name, bool& full);
     std::uint16_t PlatformIndex(const std::string& platform);
@@ -71,6 +76,8 @@ private:
     std::vector<std::pair<std::int32_t, std::string>> m_aliases;
     std::vector<std::pair<std::string, std::string>> m_arcadeFiles;
     std::vector<RawImage> m_images;
+    std::vector<RawText> m_texts;
+    std::string m_textPool;
     std::string m_namePool;
     std::vector<std::string> m_typeNames;
     std::unordered_map<std::string, std::uint8_t> m_typeIndex;

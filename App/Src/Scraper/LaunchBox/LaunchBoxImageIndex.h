@@ -4,6 +4,7 @@
 #include <expected>
 #include <filesystem>
 #include <memory>
+#include <mutex>
 #include <span>
 #include <string>
 #include <string_view>
@@ -13,6 +14,7 @@
 #include "Error.h"
 #include "Scraper/LaunchBox/LaunchBoxFiles.h"
 #include "Scraper/LaunchBox/LaunchBoxKeyTable.h"
+#include "Scraper/LaunchBox/LaunchBoxTextIndex.h"
 
 namespace RetroManager
 {
@@ -22,8 +24,9 @@ namespace RetroManager
 // - the arcade table: lower-case ROM file name (from Files.xml) -> DatabaseID;
 // - the image records of every DatabaseID: type, region, file name, CRC-32, in the order of Metadata.xml (the old scraper picks "the last one").
 // Built by LaunchBoxImageIndexBuilder in the same pass over Metadata.xml that builds the name index of the list filter; saved to its own
-// versioned file (Docs/Design/LaunchBox.md has the layout and where the text metadata of decision D28 will go). Read-only after it exists, so
-// any number of threads may use it at once.
+// versioned file (Docs/Design/LaunchBox.md has the layout). The file also holds the text of the games (decision D28, LaunchBoxTextIndex), which this
+// object does not load or keep: Text() reads it from the file when somebody asks. Read-only after it exists (the lazy text load is guarded), so any
+// number of threads may use it at once.
 class LaunchBoxImageIndex
 {
 public:
@@ -56,10 +59,16 @@ public:
         std::vector<Image> images;
         std::string namePool;
         LaunchBoxFiles::Stamp stamp;
+        // The text of the games: given by the builder (kept until ReleaseText), or null.
+        std::shared_ptr<const LaunchBoxTextIndex> text;
+        // Where the text section of the file is, for a loaded index (Load fills them): the file, the offset of the section's payload, its length.
+        std::filesystem::path textFile;
+        std::uint64_t textOffset = 0;
+        std::uint64_t textLength = 0;
     };
 
     // The file format version; a file of another version is not read (the index is built again from the data).
-    static constexpr std::uint32_t FormatVersion = 1;
+    static constexpr std::uint32_t FormatVersion = 2;
 
     // Checks the parts (every offset, type and region in range, ids ascending) and makes an index of them.
     [[nodiscard]] static std::expected<std::shared_ptr<const LaunchBoxImageIndex>, GenericData::Error> Create(Parts parts);
@@ -89,6 +98,15 @@ public:
     // The size and time of the data files this index was made from.
     [[nodiscard]] const LaunchBoxFiles::Stamp& Stamp() const { return m_parts.stamp; }
 
+    // --- text ---
+    // The text of the games: the part the builder handed over, else read from the text section of the file (a loaded index, or after ReleaseText),
+    // and held only as long as the caller holds the result (a second call while it is held shares it). Null, with `problem` (when given) set, when
+    // the file cannot be read, was replaced by another build, or is damaged. An index made without a file and without text has an empty one.
+    [[nodiscard]] std::shared_ptr<const LaunchBoxTextIndex> Text(std::string* problem = nullptr) const;
+    // After Save: forgets the text held in memory and finds it in `file` from now on (the index of a session that built it does not keep it).
+    // False when the file has no text section (then the text stays in memory).
+    bool ReleaseText(const std::filesystem::path& file) const;
+
     // --- file ---
     // Writes the index to `file` (through "<file>.part", renamed when complete).
     [[nodiscard]] std::expected<void, GenericData::Error> Save(const std::filesystem::path& file) const;
@@ -100,6 +118,12 @@ private:
     explicit LaunchBoxImageIndex(Parts parts);
 
     Parts m_parts;
+    mutable std::mutex m_textMutex;
+    mutable std::shared_ptr<const LaunchBoxTextIndex> m_text;
+    mutable std::weak_ptr<const LaunchBoxTextIndex> m_loadedText;
+    mutable std::filesystem::path m_textFile;
+    mutable std::uint64_t m_textOffset = 0;
+    mutable std::uint64_t m_textLength = 0;
     // Per region name, a bit for each RegionEnum it satisfies.
     std::vector<std::uint8_t> m_regionMasks;
 };

@@ -43,6 +43,9 @@ std::expected<LaunchBoxImageIndexStore::Got, GenericData::Error> LaunchBoxImageI
     const std::expected<void, Error> saved = built->images->Save(indexFile);
     if (!saved)
         got.saveProblem = saved.error().ToString();
+    else
+        // The session keeps the image part only; the text is read from the file when somebody asks.
+        built->images->ReleaseText(indexFile);
     s_index = built->images;
     s_folder = folder;
     s_indexFile = indexFile;

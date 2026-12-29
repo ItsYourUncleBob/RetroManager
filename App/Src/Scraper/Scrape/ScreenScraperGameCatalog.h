@@ -44,7 +44,7 @@ public:
     ScreenScraperGameCatalog(const ScreenScraperClient& client, ScreenScraperThrottle& throttle, ScrapeCacheAccess& cache, ScrapeRunState& state,
                              const ScrapeEngineOptions& options);
 
-    // Blocks until the answer is there (a shard hit returns at once; `ignoreShard` asks ScreenScraper again, for a refresh). The game's identity: its id when it has one, else the hashes.
+    // Blocks until the answer is there (a shard hit returns at once; `ignoreShard` asks ScreenScraper again, for a refresh, also when an earlier asker of this run was answered from the shard). The game's identity: its id when it has one, else the hashes.
     [[nodiscard]] Answer Get(const ScrapeSystemWork& system, const ScrapeGameWork& game, bool ignoreShard = false);
 
     // The systems of ScreenScraper (one query per run, kept in memory); the entry of a system id, or an error.
