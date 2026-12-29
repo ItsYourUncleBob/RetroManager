@@ -38,7 +38,7 @@ exports to real devices.
 - **Origins.** A published file comes from the scrape cache folder, from a file used where it is (a Pixelcade
   marquee, a local file, a static file), or is composed by the export (a mix; origin kind `Composed`, manifest kind `mix`, identity the `MixTag`). The manifest records which of these and a
   path (relative to the cache folder where it is inside it, the tag for a mix), with the size and time, so a changed pick (another file), a changed picture (size or time) and a mix whose tag changed
-  are all rewritten, also by Export New Data (a composed picture is unchanged when its tag is); a slot that no longer publishes is removed through the manifest like any other file.
+  are all rewritten, by the next export (a composed picture is unchanged when its tag is); a slot that no longer publishes is removed through the manifest like any other file.
 - **A scraped file that is recorded and missing on disk** is not published (the slot counts as empty), with a problem line per system as
   for source media.
 
@@ -68,6 +68,7 @@ exports to real devices.
 - [x] 5 Game list (published tags replace the source's per tag; removal drops tags; the same for mixes)
 - [x] 6 UI (plan summary and rows with "about", published/composed line, notes and duplicate tags checked, the snapshot under the progress dialog, `RetroExportMediaTests.cpp`; see Notes)
 - [ ] 7 Documents, real-data test, trial: documents (`Export.md`, README) and `RealExportTests` extended (counts only; not run); the trial is still to come
+- [x] Export New Data removed (D30): the command, `ExportMode::ChangesOnly` and its tests are gone; Export Data is the one full export (no stored mode value existed)
 - [ ] Exit: the full workflow, from new project to an updated device, in one application
 
 ## Notes / Open questions

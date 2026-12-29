@@ -13,7 +13,7 @@ namespace RetroManager
 {
 
 // From a snapshot to a plan, on the calling thread (a worker or a test): reads the manifest and checks the destination folder, asks the
-// sources what exists (ExportGatherer) and, when the destination takes BIOS files and the mode is Everything or ChangesOnly, which BIOS files
+// sources what exists (ExportGatherer) and, when the destination takes BIOS files and the mode is Everything, which BIOS files
 // there are (BiosPlanner), reads the destination (a listing of the system folders for Export Data and Export Metadata Only; a
 // stat per file otherwise) and plans. Writes nothing. An Error means there is no plan: the manifest cannot be read (damaged, a newer
 // version, a path in it that leaves the folder), the destination folder is not there, or the run was cancelled.

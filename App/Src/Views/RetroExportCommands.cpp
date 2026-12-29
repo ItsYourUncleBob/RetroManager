@@ -37,9 +37,6 @@ RetroExportCommands::RetroExportCommands(GDEEditorApplication& editor, RetroServ
     Register(editor, ExportDataId, "Export Data",
              "Copy the ROMs, media, BIOS files and game lists of the project to a destination folder; what an earlier export wrote and the project no longer wants is removed (a plan is shown first)",
              &RetroExportCommands::ExportData, &RetroExportCommands::CanExportData);
-    Register(editor, ExportNewDataId, "Export New Data",
-             "The same as Export Data, trusting the destination's manifest: files that did not change in the sources are not looked at again",
-             &RetroExportCommands::ExportNewData, &RetroExportCommands::CanExportNewData);
     Register(editor, ExportMetadataOnlyId, "Export Metadata Only", "Copy only the media and the game lists of the project to a destination folder; ROMs and BIOS files are not touched",
              &RetroExportCommands::ExportMetadataOnly, &RetroExportCommands::CanExportMetadataOnly);
     Register(editor, ExportGamelistsId, "Export Gamelists", "Write only the game lists (gamelist.xml) of the project to a destination folder, merged with the ones that are there",
@@ -49,7 +46,7 @@ RetroExportCommands::RetroExportCommands(GDEEditorApplication& editor, RetroServ
 
     if (GDEProjectTree* tree = editor.ProjectTree())
     {
-        for (const std::string_view id : {ExportDataId, ExportNewDataId, ExportMetadataOnlyId, ExportGamelistsId})
+        for (const std::string_view id : {ExportDataId, ExportMetadataOnlyId, ExportGamelistsId})
             tree->AddContextCommand(std::string(id), std::string(DestinationClassName));
     }
 }
@@ -67,7 +64,6 @@ void RetroExportCommands::BuildMenu(GDEMenuModel& model) const
 {
     GDEMenuModel submenu;
     submenu.AddCommand(std::string(ExportDataId));
-    submenu.AddCommand(std::string(ExportNewDataId));
     submenu.AddCommand(std::string(ExportMetadataOnlyId));
     submenu.AddCommand(std::string(ExportGamelistsId));
     model.AddSubmenu(std::string(MenuTitle), submenu);

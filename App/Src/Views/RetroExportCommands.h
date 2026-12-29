@@ -30,7 +30,7 @@ class RetroDestinationPickerDialog;
 class RetroExportPlanDialog;
 class RetroServiceCommands;
 
-// Export Data, Export New Data, Export Metadata Only and Export Gamelists (the four modes of ExportRunPlan): the "Export" submenu of the
+// Export Data, Export Metadata Only and Export Gamelists (the three modes of ExportRunPlan): the "Export" submenu of the
 // Collection menu and the context menu of a Destination. They act on the selected Destination; with none selected, on the only one the
 // project has; with several, a picker dialog asks. They are disabled while a job runs, without a project and without a Destination. No
 // default chords.
@@ -48,7 +48,6 @@ class RetroExportCommands : public GenericData::SignalReceiver
 {
 public:
     static constexpr std::string_view ExportDataId = "Retro.ExportData";
-    static constexpr std::string_view ExportNewDataId = "Retro.ExportNewData";
     static constexpr std::string_view ExportMetadataOnlyId = "Retro.ExportMetadataOnly";
     static constexpr std::string_view ExportGamelistsId = "Retro.ExportGamelists";
     static constexpr std::string_view DestinationClassName = "Destination";
@@ -71,11 +70,9 @@ public:
     void Run(ExportMode mode);
     [[nodiscard]] bool CanRun(ExportMode mode) const;
     void ExportData() { Run(ExportMode::Everything); }
-    void ExportNewData() { Run(ExportMode::ChangesOnly); }
     void ExportMetadataOnly() { Run(ExportMode::MetadataOnly); }
     void ExportGamelists() { Run(ExportMode::GamelistsOnly); }
     bool CanExportData() const { return CanRun(ExportMode::Everything); }
-    bool CanExportNewData() const { return CanRun(ExportMode::ChangesOnly); }
     bool CanExportMetadataOnly() const { return CanRun(ExportMode::MetadataOnly); }
     bool CanExportGamelists() const { return CanRun(ExportMode::GamelistsOnly); }
 

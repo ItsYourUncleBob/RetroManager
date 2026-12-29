@@ -19,8 +19,7 @@ namespace RetroManager
 //   - a file at the destination that is not in the manifest, or that changed since, is never replaced: it is a Conflict;
 //   - a manifest file that is no longer wanted is removed when it is still as written, and only forgotten when it is gone or was changed;
 //   - nothing is removed at all when a source could not be read (the files may only be unavailable).
-// The mode and the destination's flags decide which files are wanted (and which roles may be removed). ChangesOnly trusts the manifest for
-// a file whose source is unchanged and does not look at the destination for it.
+// The mode and the destination's flags decide which files are wanted (and which roles may be removed).
 class ExportPlanner
 {
 public:

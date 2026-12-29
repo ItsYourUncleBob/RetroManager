@@ -36,7 +36,7 @@ std::expected<ExportRunPlan, Error> ExportPlanBuilder::Build(const ExportSnapsho
         wanted.problems.push_back(problem);
     if (cancel != nullptr && cancel->load())
         return std::unexpected(Error("the export was cancelled while the sources were read"));
-    if (snapshot.destination.exportBios && (snapshot.mode == ExportMode::Everything || snapshot.mode == ExportMode::ChangesOnly))
+    if (snapshot.destination.exportBios && snapshot.mode == ExportMode::Everything)
     {
         BiosPlan bios = BiosPlanner::Plan(snapshot, sources, cancel);
         if (cancel != nullptr && cancel->load())

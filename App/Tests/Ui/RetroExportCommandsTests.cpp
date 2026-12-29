@@ -218,7 +218,6 @@ TEST_CASE("The export commands are registered without chords, in the Export subm
 {
     UiImportFixture f;
     const std::pair<std::string_view, const char*> expected[] = {{RetroExportCommands::ExportDataId, "Export Data"},
-                                                                {RetroExportCommands::ExportNewDataId, "Export New Data"},
                                                                 {RetroExportCommands::ExportMetadataOnlyId, "Export Metadata Only"},
                                                                 {RetroExportCommands::ExportGamelistsId, "Export Gamelists"}};
     for (const auto& [id, label] : expected)
@@ -236,7 +235,7 @@ TEST_CASE("The export commands are registered without chords, in the Export subm
     std::vector<std::string> ids;
     for (const GDEMenuItem& item : submenu->children)
         ids.push_back(item.commandId);
-    CHECK(ids == std::vector<std::string>{"Retro.ExportData", "Retro.ExportNewData", "Retro.ExportMetadataOnly", "Retro.ExportGamelists"});
+    CHECK(ids == std::vector<std::string>{"Retro.ExportData", "Retro.ExportMetadataOnly", "Retro.ExportGamelists"});
 
     Destination* destination = AddDestination(f, "Staging");
     SelectDestination(f, *destination);
@@ -254,7 +253,7 @@ TEST_CASE("The export commands are disabled without a project, without a destina
     {
         UiFixture none(true, false);
         RetroEditorExtensions& extensions = RetroEditorExtensions::Install(*none.editor);
-        for (const std::string_view id : {RetroExportCommands::ExportDataId, RetroExportCommands::ExportNewDataId, RetroExportCommands::ExportMetadataOnlyId,
+        for (const std::string_view id : {RetroExportCommands::ExportDataId, RetroExportCommands::ExportMetadataOnlyId,
                                           RetroExportCommands::ExportGamelistsId})
             CHECK_FALSE(none.editor->Application().Commands().Find(id)->IsEnabled());
         CHECK_FALSE(extensions.Export().IsBusy());
@@ -264,14 +263,14 @@ TEST_CASE("The export commands are disabled without a project, without a destina
     // a project without a Destination
     CHECK_FALSE(commands.Find(RetroExportCommands::ExportDataId)->IsEnabled());
     AddDestination(f, "Staging");
-    for (const std::string_view id : {RetroExportCommands::ExportDataId, RetroExportCommands::ExportNewDataId, RetroExportCommands::ExportMetadataOnlyId,
+    for (const std::string_view id : {RetroExportCommands::ExportDataId, RetroExportCommands::ExportMetadataOnlyId,
                                       RetroExportCommands::ExportGamelistsId})
         CHECK(commands.Find(id)->IsEnabled());
     // a running job disables them
     f.ui.editor->Selection().Clear();
     f.extensions->Services().ImportData();
     REQUIRE(f.extensions->Services().Jobs().IsBusy());
-    for (const std::string_view id : {RetroExportCommands::ExportDataId, RetroExportCommands::ExportNewDataId, RetroExportCommands::ExportMetadataOnlyId,
+    for (const std::string_view id : {RetroExportCommands::ExportDataId, RetroExportCommands::ExportMetadataOnlyId,
                                       RetroExportCommands::ExportGamelistsId})
         CHECK_FALSE(commands.Find(id)->IsEnabled());
     f.extensions->Export().ExportData();
@@ -338,16 +337,16 @@ TEST_CASE("Export Data: plan dialog with the expected numbers, Export copies the
     CHECK(log.Count(LogLevel::Info, "Export Data to 'Staging': copied 3 file(s)") == 1);
 }
 
-TEST_CASE("Export New Data finds nothing to do the second time: the plan dialog says so and offers only Close")
+TEST_CASE("Export Data finds nothing to do the second time: the plan dialog says so and offers only Close")
 {
     UiImportFixture f;
     ImportGames(f);
     Destination* destination = AddDestination(f, "Staging");
     SelectDestination(f, *destination);
-    PressExport(f, PlanOf(f, ExportMode::ChangesOnly), 1);
-    CHECK(LastExportOf(f, "Staging").find("Export New Data: copied 2 file(s)") != std::string::npos);
+    PressExport(f, PlanOf(f, ExportMode::Everything), 1);
+    CHECK(LastExportOf(f, "Staging").find("Export Data: copied 2 file(s)") != std::string::npos);
 
-    RetroExportPlanDialog& again = PlanOf(f, ExportMode::ChangesOnly);
+    RetroExportPlanDialog& again = PlanOf(f, ExportMode::Everything);
     CHECK(again.Report().nothingToDo);
     CHECK(HasLine(again.Report().lines, "Nothing to do"));
     CHECK(again.ExportButton() == nullptr);
@@ -439,13 +438,13 @@ RetroExportPlanDialog& PlanWithOneGameLeftOut(UiImportFixture& f, Destination& d
 
 } // namespace
 
-TEST_CASE("Export New Data after a game was left out: the dialog lists the game's file as a Remove row, counts no problem, and the Output panel names what was deleted")
+TEST_CASE("Export Data after a game was left out: the dialog lists the game's file as a Remove row, counts no problem, and the Output panel names what was deleted")
 {
     UiImportFixture f;
     ImportGames(f);
     Destination* destination = AddDestination(f, "Staging");
     TestLogCapture log;
-    RetroExportPlanDialog& dialog = PlanWithOneGameLeftOut(f, *destination, ExportMode::ChangesOnly);
+    RetroExportPlanDialog& dialog = PlanWithOneGameLeftOut(f, *destination, ExportMode::Everything);
     const ExportPlanReport& report = dialog.Report();
     CHECK(report.removeCount == 1);
     CHECK(report.ProblemCount() == 0);
@@ -465,20 +464,6 @@ TEST_CASE("Export New Data after a game was left out: the dialog lists the game'
     PressExport(f, dialog, 2);
     CHECK_FALSE(fs::exists(RootOf(*destination) / "roms/snes/Other Game.sfc"));
     CHECK(f.extensions->Export().LastResult().removedFiles.size() == 1);
-    CHECK(log.Count(LogLevel::Info, "removed: roms/snes/Other Game.sfc (snes, Other Game)") == 1);
-}
-
-TEST_CASE("Export Data after a game was left out lists the same Remove row")
-{
-    UiImportFixture f;
-    ImportGames(f);
-    Destination* destination = AddDestination(f, "Staging");
-    TestLogCapture log;
-    RetroExportPlanDialog& dialog = PlanWithOneGameLeftOut(f, *destination, ExportMode::Everything);
-    CHECK(FindItemRow(dialog, "Remove", "Other Game", "roms/snes/Other Game.sfc") >= 0);
-    CHECK(dialog.Report().ProblemCount() == 0);
-    PressExport(f, dialog, 2);
-    CHECK_FALSE(fs::exists(RootOf(*destination) / "roms/snes/Other Game.sfc"));
     CHECK(log.Count(LogLevel::Info, "removed: roms/snes/Other Game.sfc (snes, Other Game)") == 1);
 }
 

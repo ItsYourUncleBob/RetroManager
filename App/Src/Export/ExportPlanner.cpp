@@ -54,12 +54,11 @@ public:
         : m_snapshot(snapshot), m_wanted(wanted), m_manifest(manifest), m_view(view), m_dest(snapshot.destination)
     {
         const ExportMode mode = snapshot.mode;
-        const bool full = mode == ExportMode::Everything || mode == ExportMode::ChangesOnly;
+        const bool full = mode == ExportMode::Everything;
         m_wantRoms = m_dest.exportRoms && full;
         m_wantMedia = m_dest.exportMedia && mode != ExportMode::GamelistsOnly;
         m_wantBios = m_dest.exportBios && full;
         m_wantGameLists = m_dest.exportRoms;
-        m_trustManifest = mode == ExportMode::ChangesOnly;
     }
 
     ExportRunPlan Run()
@@ -112,7 +111,6 @@ private:
         switch (m_snapshot.mode)
         {
         case ExportMode::Everything:
-        case ExportMode::ChangesOnly:
             return role != ExportFileRole::GameList && role != ExportFileRole::Backup;
         case ExportMode::MetadataOnly:
             return role == ExportFileRole::Media;
@@ -202,11 +200,6 @@ private:
         for (const auto& [path, wanted] : m_files)
         {
             const ExportManifestFile* recorded = m_manifest.Find(path);
-            if (m_trustManifest && recorded != nullptr && SourceUnchanged(*recorded, *wanted))
-            {
-                Emit(MakeItem(*wanted, ExportAction::Keep, "unchanged (trusted from the manifest)"));
-                continue;
-            }
             const ExportDestinationFile found = m_view.Find(path);
             if (found.exists && found.isDirectory)
             {
@@ -560,7 +553,6 @@ private:
     bool m_wantMedia = true;
     bool m_wantBios = true;
     bool m_wantGameLists = true;
-    bool m_trustManifest = false;
     std::map<std::string, const ExportWantedFile*> m_files;
     std::unordered_map<std::string, std::string> m_caseKeys;
     std::unordered_map<std::string, ExportAction> m_actions;

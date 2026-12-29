@@ -309,24 +309,17 @@ TEST_CASE("two different files wanted at one path, or at paths that differ only 
     CHECK(duplicates == 2);
 }
 
-TEST_CASE("Export New Data trusts the manifest for unchanged files and does not look at the destination for them")
+TEST_CASE("Export Data puts back a file the user deleted at the destination and finds a changed source")
 {
     Scenario scenario(4);
     ExportManifest manifest;
     TestMemoryDestination destination;
     Apply(ExportPlanner::Plan(scenario.snapshot, scenario.Wanted(), manifest, destination), manifest, destination);
 
-    // The user deleted a file at the destination; Export Data puts it back, Export New Data does not look.
+    // The user deleted a file at the destination; Export Data puts it back.
     destination.Remove("roms/snes/G2.sfc");
     scenario.snapshot.mode = ExportMode::Everything;
     CHECK(ExportPlanner::Plan(scenario.snapshot, scenario.Wanted(), manifest, destination).added == 1);
-    scenario.snapshot.mode = ExportMode::ChangesOnly;
-    TestMemoryDestination counting;
-    const ExportRunPlan trusted = ExportPlanner::Plan(scenario.snapshot, scenario.Wanted(), manifest, counting);
-    CHECK(trusted.added == 0);
-    CHECK(trusted.kept == 8);
-    // Only the game list is looked at (its text is not in the counting view, so the list is planned from nothing: not counted here).
-    CHECK(counting.FindCount() <= 1);
     // A changed source is still found.
     scenario.Find("roms/snes/G3.sfc")->origin.size = 4;
     CHECK(ExportPlanner::Plan(scenario.snapshot, scenario.Wanted(), manifest, destination).replaced == 1);
@@ -433,10 +426,7 @@ TEST_CASE("plan time for 5,000 games [perf]")
     const ExportRunPlan first = ExportPlanner::Plan(scenario.snapshot, wanted, manifest, destination);
     Apply(first, manifest, destination);
     const ExportRunPlan second = ExportPlanner::Plan(scenario.snapshot, wanted, manifest, destination);
-    scenario.snapshot.mode = ExportMode::ChangesOnly;
-    const ExportRunPlan changes = ExportPlanner::Plan(scenario.snapshot, wanted, manifest, destination);
     std::printf("  plan, 5,000 games (10,000 files), empty destination: %.3f s (%zu files to add, game list %zu bytes)\n", first.seconds, first.added, first.gameLists[0].text.size());
     std::printf("  plan, nothing changed (Export Data): %.3f s (%zu kept)\n", second.seconds, second.kept);
-    std::printf("  plan, nothing changed (Export New Data): %.3f s (%zu kept)\n", changes.seconds, changes.kept);
     CHECK(second.IsEmpty());
 }

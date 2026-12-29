@@ -575,7 +575,7 @@ TEST_CASE("A real project can be exported to a trial folder (only with RETRO_REA
     CHECK(second->conflicts == 0);
     CHECK(second->IsEmpty());
 
-    // Exclude a handful of games with files; ChangesOnly takes their files and entries away and nothing else.
+    // Exclude a handful of games with files; Export Data takes their files and entries away and nothing else.
     std::vector<RetroGame*> dropped;
     for (RetroSystem* system : chosen)
     {
@@ -591,16 +591,16 @@ TEST_CASE("A real project can be exported to a trial folder (only with RETRO_REA
         game->SetIsIncluded(false);
     std::printf("RETRO_REAL_EXPORT excluded %zu game(s) in memory\n", dropped.size());
     const std::size_t manifestBefore = ExportManifest::Load(root)->Count();
-    auto changes = ExportService::Plan(document, RequestFor(*destination, ExportMode::ChangesOnly), *table);
+    auto changes = ExportService::Plan(document, RequestFor(*destination, ExportMode::Everything), *table);
     REQUIRE_MESSAGE(changes.has_value(), (changes ? "" : changes.error().ToString()));
-    PrintPlan("ChangesOnly plan", *changes);
+    PrintPlan("exclusion plan", *changes);
     CHECK(changes->added == 0);
     CHECK(changes->replaced == 0);
     CHECK(changes->conflicts == 0);
     if (!dropped.empty())
         CHECK(changes->removed >= dropped.size());
     const ExportRunResult changed = ExportService::Execute(std::move(*changes));
-    PrintResult("ChangesOnly", changed);
+    PrintResult("exclusion export", changed);
     CHECK_FALSE(changed.failed);
     CHECK(changed.entriesRemoved == dropped.size());
     CHECK(changed.added == 0);

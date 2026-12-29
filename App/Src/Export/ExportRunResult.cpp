@@ -13,8 +13,6 @@ std::string ExportRunResult::ModeName(ExportMode mode)
     {
     case ExportMode::Everything:
         return "Export Data";
-    case ExportMode::ChangesOnly:
-        return "Export New Data";
     case ExportMode::MetadataOnly:
         return "Export Metadata Only";
     case ExportMode::GamelistsOnly:

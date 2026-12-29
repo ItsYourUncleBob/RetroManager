@@ -278,7 +278,7 @@ TEST_CASE("the manifest records the system and game of each file; the plan and t
     CHECK(manifest->Find("roms/snes/gamelist.xml")->system == "snes");
 
     t.Project().Game("snes", "Example Quest")->SetIsIncluded(false);
-    const ExportRunPlan plan = t.Plan(dest, ExportMode::ChangesOnly);
+    const ExportRunPlan plan = t.Plan(dest, ExportMode::Everything);
     const ExportPlanReport report = ExportPlanReport::Build(plan, std::nullopt);
     CHECK(report.removeCount == 2);
     REQUIRE(report.rows.size() >= 2);
@@ -319,9 +319,9 @@ TEST_CASE("a manifest from before systems and games were recorded still works: t
         CHECK(old.ToText().find("\"game\"") == std::string::npos);
     }
     // nothing changed: the plan is empty (an old manifest is as good as a new one) and the old records are refreshed by the export
-    CHECK(t.Plan(dest, ExportMode::ChangesOnly).IsEmpty());
+    CHECK(t.Plan(dest, ExportMode::Everything).IsEmpty());
     const std::int64_t questTime = TimeOf(root / "roms/snes/Quest.sfc");
-    REQUIRE_FALSE(t.Export(dest, ExportMode::ChangesOnly).failed);
+    REQUIRE_FALSE(t.Export(dest, ExportMode::Everything).failed);
     CHECK(TimeOf(root / "roms/snes/Quest.sfc") == questTime);
     auto refreshed = ExportManifest::Load(root);
     REQUIRE(refreshed.has_value());
@@ -351,7 +351,7 @@ TEST_CASE("a manifest from before systems and games were recorded still works: t
         REQUIRE(old.Save(root).has_value());
     }
     t.Project().Game("snes", "Example Quest")->SetIsIncluded(false);
-    const ExportRunPlan plan = t.Plan(dest, ExportMode::ChangesOnly);
+    const ExportRunPlan plan = t.Plan(dest, ExportMode::Everything);
     const ExportPlanReport report = ExportPlanReport::Build(plan, std::nullopt);
     CHECK(report.removeCount == 3);
     const ExportPlanRow* rom = nullptr;
@@ -687,23 +687,20 @@ TEST_CASE("metadata only copies media and writes lists, game lists only writes l
     CHECK_FALSE(TestExportProject::Exists(root / "roms/snes/Quest.sfc"));
     CHECK(Contains(TestExportProject::ReadText(root / "roms/snes/gamelist.xml"), "<image>./media/images/Quest.png</image>"));
 
-    // Export New Data then adds the rest, and a second one finds nothing to do.
-    const ExportRunResult changes = t.Export(dest, ExportMode::ChangesOnly);
+    // Export Data then adds the rest, and a second one finds nothing to do.
+    const ExportRunResult changes = t.Export(dest, ExportMode::Everything);
     CHECK(changes.added == 6);
-    CHECK(t.Plan(dest, ExportMode::ChangesOnly).IsEmpty());
     CHECK(t.Plan(dest, ExportMode::Everything).IsEmpty());
 }
 
-TEST_CASE("Export New Data does not put back a file the user deleted at the destination, Export Data does")
+TEST_CASE("Export Data puts back a file the user deleted at the destination")
 {
-    TestExportProject t("ExportNewData");
+    TestExportProject t("ExportPutBack");
     MakeBasicProject(t);
     Destination* dest = t.AddDestination("a");
     const fs::path root = t.DestinationRoot("a");
     REQUIRE_FALSE(t.Export(dest).failed);
     fs::remove(root / "roms/snes/Racer.sfc");
-    CHECK(t.Plan(dest, ExportMode::ChangesOnly).IsEmpty());
-    CHECK(t.Export(dest, ExportMode::ChangesOnly).added == 0);
     CHECK_FALSE(TestExportProject::Exists(root / "roms/snes/Racer.sfc"));
     CHECK(t.Export(dest, ExportMode::Everything).added == 1);
     CHECK(TestExportProject::Exists(root / "roms/snes/Racer.sfc"));

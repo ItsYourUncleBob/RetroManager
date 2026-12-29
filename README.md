@@ -110,7 +110,7 @@ Build\Win64-Release-Static\Bin\RetroImageTool.exe help
 **Exporting** (`Docs/Design/Export.md`). Add a `Destination` under `Destinations` and set its `RootPath` to an existing
 folder that holds (or will hold) `roms` and `bios`: a staging folder, or a device's share mapped as a folder. The
 application never writes into a disk image and never creates the root folder. `Collection > Export` (or the context menu
-of the destination): **Export Data** checks every file, **Export New Data** writes what changed since the last export,
+of the destination): **Export Data** checks every file and writes what is new or changed since the last export,
 **Export Metadata Only** and **Export Gamelists** leave the ROMs alone. A summary dialog shows what will be added,
 replaced and removed (a table with the system, game and path of each file), the free space and any problems before
 anything is written. The export records what it wrote in
@@ -129,7 +129,7 @@ place; nothing is stored in the project), as PNG files of the mix's canvas size.
 files are published from the scrape and how many pictures will be composed, with the sizes of the composed ones marked
 "about" (the real size is known when they are written); a game with no complete layout for a mix gets nothing for it,
 which the dialog notes without calling it a problem, and two configurations with one `OutputTag` are a serious problem.
-Export New Data writes a mix picture again only when the mix, its layers or the pictures they use changed.
+An export writes a mix picture again only when the mix, its layers or the pictures they use changed.
 
 **Scraping** (`Docs/Design/Scraping.md`, `ScrapeCache.md`, `ScreenScraper.md`, `LaunchBox.md`). Set `ScrapeCacheRoot` of
 the project to an existing folder: the cache of downloaded images, in the format of the earlier RetroScraper tool, so

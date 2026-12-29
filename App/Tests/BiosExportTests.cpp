@@ -254,7 +254,7 @@ TEST_CASE("console BIOS: ExportBios off exports no BIOS files and reads no list"
     s.dest->SetExportBios(true);
     CHECK(BiosItems(s.t.Plan(s.dest, ExportMode::MetadataOnly)).empty());
     CHECK(BiosItems(s.t.Plan(s.dest, ExportMode::GamelistsOnly)).empty());
-    CHECK(BiosItems(s.t.Plan(s.dest, ExportMode::ChangesOnly)).size() == 3);
+    CHECK(BiosItems(s.t.Plan(s.dest, ExportMode::Everything)).size() == 3);
 }
 
 TEST_CASE("console BIOS: a second export copies nothing; a file no longer listed is removed, an unknown file of the device stays")

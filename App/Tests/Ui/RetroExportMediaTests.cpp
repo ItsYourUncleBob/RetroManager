@@ -33,7 +33,7 @@ using namespace RetroManagerTests;
 
 namespace fs = std::filesystem;
 
-// Export Data and Export New Data end to end with media: one scraped slot with an output tag ("box") and one marquee mix ("marquee", composed by the
+// Export Data end to end with media: one scraped slot with an output tag ("box") and one marquee mix ("marquee", composed by the
 // export), through the plan dialog and the progress dialogs of a real editor on SDL's dummy video driver. Made-up data in temporary folders only.
 namespace
 {
@@ -277,7 +277,7 @@ TEST_CASE("Export Data with media: the plan dialog counts published and composed
     CHECK(m.Export().RunCount() == 1);
 }
 
-TEST_CASE("Export New Data after a layer changed replaces only the mix picture that is drawn from it")
+TEST_CASE("Export Data after a layer changed replaces only the mix picture that is drawn from it")
 {
     MediaExportFixture m("UiExportMediaChanged");
     m.PressExport(m.Plan(ExportMode::Everything), 1);
@@ -288,7 +288,7 @@ TEST_CASE("Export New Data after a layer changed replaces only the mix picture t
 
     TestValues::SetColor(*m.f.Find<MixLayer>(m.f.back), "FillColor", 60, 20, 20);
     m.f.ui.Settle();
-    RetroExportPlanDialog& dialog = m.Plan(ExportMode::ChangesOnly);
+    RetroExportPlanDialog& dialog = m.Plan(ExportMode::Everything);
     const ExportPlanReport& report = dialog.Report();
     // Mystic Quest is drawn from the mix itself; Zeta Quest, which has no logo, from the fallback "Plain", which did not change
     CHECK(report.replaceCount == 1);

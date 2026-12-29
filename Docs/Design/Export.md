@@ -64,7 +64,7 @@ For a wanted file W (from a source) with the manifest record M and the destinati
 | M, D missing | **add** (restored) |
 | M, D has M's size and time (as written), W has the size and time M recorded for the source | **keep** |
 | M, D as written, the source file changed (size or time) | **replace** |
-| M, D as written, the file comes from another origin (another pick of a slot, another file, a source file now a cache file or the other way round) | **replace**, whatever the sizes and times ("another file is published now"). Export New Data does not trust a record whose origin differs |
+| M, D as written, the file comes from another origin (another pick of a slot, another file, a source file now a cache file or the other way round) | **replace**, whatever the sizes and times ("another file is published now"). a record whose origin differs is never trusted as unchanged |
 | M, D as written, a composed picture (origin kind `mix`) with another tag than M's | **replace** ("the mix or its pictures changed"), in both modes. The same tag is **keep** whatever sizes and times the sources have now: the tag already holds the identity (path, size, time) of every picture the mix draws |
 | no M, D exists, a composed picture | **conflict**, as for any file: there is nothing to compare D with (no size or time of a source), so it is never "identical to the source". Exception: D was marked pending by an interrupted export: **replace** (it is composed again; the write is whole or not at all) |
 | M, D is not as written (the user or the device changed it) | **conflict** (never replaced). Exception: D is identical to W (size and time): **keep**, the record is refreshed |
@@ -88,14 +88,12 @@ A wanted path that two different source files want, or two paths that differ onl
 | Mode | Wanted files | May remove files of role |
 |---|---|---|
 | `Everything` (Export Data) | ROM sets and text files (if `ExportRoms`), media (if `ExportMedia`), BIOS (if `ExportBios`, step 3); game lists (if `ExportRoms`) | all of them (a role whose flag was turned off is "no longer wanted") |
-| `ChangesOnly` (Export New Data) | the same | the same |
 | `MetadataOnly` | media (if `ExportMedia`); game lists (if `ExportRoms`) | media only |
 | `GamelistsOnly` | game lists (if `ExportRoms`) | none |
 
-`ChangesOnly` differs from `Everything` in what it looks at: a file the manifest records, whose source still has the size and time the manifest recorded for it, is
-**trusted** (kept) without asking the destination about it, and the destination's folders are not listed first (a stat per file that has to be looked at
-instead). So a file the user deleted at the destination is not put back by Export New Data; Export Data restores it. Changed sources, new files, removals
-and game lists are handled exactly as in `Everything`. (The old Export New Data compared by size only and then deleted everything it had not written in the run.)
+There is one full export, Export Data (`Everything`): it compares every wanted file with the destination (a listing of the system folders is read once), so a file
+the user deleted at the destination is put back and a changed source is replaced. A second, "trust the manifest" mode (Export New Data) existed once and was removed
+(decision D30): Export Data does what it was for, and having one command is clearer. There is no option to rewrite everything: unchanged files are kept.
 
 A game list is written when the destination takes ROMs (`ExportRoms`: "ROM files and game lists"), whatever the mode.
 
@@ -178,8 +176,8 @@ ExportSnapshotBuilder       ExportGatherer                ExportPlanner      Exp
   `MemFileTree` of the system's folder is read once.
 - `ExportPlanner::Plan(snapshot, wanted, manifest, view)`: the items (one per file: add, replace, keep, remove, forget or conflict, with size and reason), the game list work (the **merged text is
   computed here**, so the plan shows what will be written), problems and totals. `ExportDestinationView` is what it may ask about the destination (what is at a path; the text of a game list);
-  `ExportFolderView` is the disk, with `Preload` listing `roms/<system>` of every system in play (and every system the manifest knows) once; `Everything` and `MetadataOnly` preload, `ChangesOnly` and
-  `GamelistsOnly` stat. Extra wanted files from other producers (BIOS) are passed to `ExportPlanBuilder::Build` / `ExportService::Plan` as `ExportWantedFile` records; the planner treats them like any other.
+  `ExportFolderView` is the disk, with `Preload` listing `roms/<system>` of every system in play (and every system the manifest knows) once; `Everything` and `MetadataOnly` preload, `GamelistsOnly`
+  stats. Extra wanted files from other producers (BIOS) are passed to `ExportPlanBuilder::Build` / `ExportService::Plan` as `ExportWantedFile` records; the planner treats them like any other.
 - `ExportPlanBuilder::Build(snapshot, extra, cancel)` does manifest + gather + listing + plan on the calling thread; `ExportPlanTask` runs it on a worker.
 - `ExportExecutor(pool, plan, options)`: `Start`, `Cancel`, signals `ProgressChanged(ExportProgress)` and `Finished(ExportRunResult)`, all on the main thread.
   - Start checks the root, applies the "adopt" items to the manifest, writes the `pending` list (the files about to be copied) into the manifest, saves it, and submits one `ExportCopyTask` per Add/Replace in order of
@@ -234,7 +232,7 @@ Tags are matched by exact (lower-case) name when merging; the reader of the impo
 
 ## BIOS (D27)
 
-Nothing is shipped: the lists come from the user's own material at run time. Planning is `BiosPlanner` (`App/Src/Bios/`); `ExportPlanBuilder` calls it after the gather when the destination has `ExportBios` and the mode is Everything or ChangesOnly. Its files go in as `wanted.extra` with the role `Bios` and follow the manifest rules of every other file (replace and remove only for manifest files, conflicts reported, no removal after a source failure).
+Nothing is shipped: the lists come from the user's own material at run time. Planning is `BiosPlanner` (`App/Src/Bios/`); `ExportPlanBuilder` calls it after the gather when the destination has `ExportBios` and the mode is Everything. Its files go in as `wanted.extra` with the role `Bios` and follow the manifest rules of every other file (replace and remove only for manifest files, conflicts reported, no removal after a source failure).
 
 ### Console BIOS: `bios/readme.txt`
 
@@ -255,7 +253,7 @@ Nothing is shipped: the lists come from the user's own material at run time. Pla
 
 ## Commands and dialogs
 
-Four commands, in the Export submenu of the Collection menu and in the context menu of a `Destination`, no default chords: Export Data (Everything), Export New Data (ChangesOnly), Export Metadata Only, Export Gamelists. They act on the selected `Destination`; with none selected on the only one; with several a picker asks. Disabled without a project, without a `Destination` and while a job runs. Code: `Views/RetroExportCommands`, `RetroExportPlanDialog`, `RetroDestinationPickerDialog`, `Views/Jobs/ExportPlanJob` and `ExportRunJob`; the logic that needs no window is `ExportDestinationCheck` and `ExportPlanReport` in `Export/`.
+Three commands, in the Export submenu of the Collection menu and in the context menu of a `Destination`, no default chords: Export Data (Everything), Export Metadata Only, Export Gamelists. They act on the selected `Destination`; with none selected on the only one; with several a picker asks. Disabled without a project, without a `Destination` and while a job runs. Code: `Views/RetroExportCommands`, `RetroExportPlanDialog`, `RetroDestinationPickerDialog`, `Views/Jobs/ExportPlanJob` and `ExportRunJob`; the logic that needs no window is `ExportDestinationCheck` and `ExportPlanReport` in `Export/`.
 
 Flow:
 
@@ -286,7 +284,7 @@ Tests: `App/Tests/Ui/RetroExportCommandsTests.cpp` (each command end to end, Can
 | Old (BatoceraManager) | Here |
 |---|---|
 | Export Data deleted the contents of `<root>/roms` | nothing is deleted that the manifest does not list, and only when still as written |
-| Export New Data compared by size and deleted everything under `roms` it had not written in that run | size and modification time; removal only of manifest files; Export New Data trusts the manifest for unchanged files |
+| Export New Data compared by size and deleted everything under `roms` it had not written in that run | there is one Export Data, which is what Export New Data was for: it writes what is new or changed (size and modification time), keeps the rest and removes only manifest files |
 | `gamelist.xml` regenerated, device play state overwritten | merged; device state kept; unknown elements, comments, order and the device's own entries kept; backup |
 | `SortName` lost | written |
 | copy failures ignored | recorded per file; the result is failed |
@@ -306,7 +304,6 @@ Release, this machine (local SSD, a folder source and destination; `RETRO_PERF=1
 |---|---|
 | plan, 5,000 games (10,000 files), empty destination, merged game list of 757 KB included | 0.030 s |
 | plan, nothing changed, Export Data (in-memory destination) | 0.045 s |
-| plan, nothing changed, Export New Data | 0.042 s |
 | export of 32 files, 256 MB, 4 workers, verify off | 0.18 s (about 1.4 GB/s, from the file cache) |
 | the same with verify on (re-read, CRC-32 + MD5 + SHA-1) | 1.17 s (about 220 MB/s) |
 
@@ -327,7 +324,7 @@ Release, same machine, `RealExportTests.cpp` (optional; see below). Scope: 2 con
 | first plan (gather of the wanted files from an image and a folder source included) | 0.09 s; add 254 files (245.2 MB: 250 ROMs, 4 text files), 2 game lists (253 KB of text); 243 files (241.7 MB) from the image, 11 files (3.4 MB) from the folder |
 | Export Data, 4 workers, verify off | 7.1 s for 245.2 MB (34.6 MB/s overall, 254 files; the disk image is the slower source), 0 failures |
 | second plan, nothing changed | 0.08 s, nothing to add, replace or remove; no game list to write |
-| 6 games excluded, Export New Data | plan 0.08 s; 6 files (5.2 MB) removed, 6 game list entries removed, 2 game lists rewritten (each leaves its `.retromanager.bak`); nothing copied |
+| 6 games excluded (measured as the removed Export New Data; the same plan now also looks at the destination) | plan 0.08 s; 6 files (5.2 MB) removed, 6 game list entries removed, 2 game lists rewritten (each leaves its `.retromanager.bak`); nothing copied |
 | Export Gamelists, nothing changed | nothing written |
 | the 6 games included again, Export Data | 6 files (5.2 MB) copied in 0.1 s, 6 entries added |
 | peak working set of the whole run (project load, import, 4 plans, 4 exports) | 95 MB |

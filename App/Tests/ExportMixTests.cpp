@@ -294,9 +294,8 @@ TEST_CASE("an export composes the picture at the destination, records it in the 
     REQUIRE(again.has_value());
     CHECK(again->ToText() == text);
 
-    // A second export changes nothing, in both modes.
+    // A second export changes nothing.
     CHECK(p.Plan().IsEmpty());
-    CHECK(p.Plan(ExportMode::ChangesOnly).IsEmpty());
     const ExportRunPlan second = p.Plan();
     const ExportRunPlanItem* kept = FindItem(second, "roms/snes/media/marquee/Example Quest.png");
     REQUIRE(kept != nullptr);
@@ -304,7 +303,7 @@ TEST_CASE("an export composes the picture at the destination, records it in the 
     CHECK(kept->reason == "unchanged");
 }
 
-TEST_CASE("a changed layer or a replaced source picture changes the tag and the picture is replaced, by Export Data and by Export New Data")
+TEST_CASE("a changed layer or a replaced source picture changes the tag and the picture is replaced")
 {
     MixProject p("ExportMixChanged");
     RetroGame* quest = p.Game("Example Quest");
@@ -314,9 +313,8 @@ TEST_CASE("a changed layer or a replaced source picture changes the tag and the 
 
     // A property of the layout.
     TestValues::SetVector2(*p.logo->Transform(), "FitSize", 16.0f, 8.0f);
-    for (const ExportMode mode : {ExportMode::Everything, ExportMode::ChangesOnly})
     {
-        const ExportRunPlan plan = p.Plan(mode);
+        const ExportRunPlan plan = p.Plan(ExportMode::Everything);
         const ExportRunPlanItem* item = FindItem(plan, "roms/snes/media/marquee/Example Quest.png");
         REQUIRE(item != nullptr);
         CHECK(item->action == ExportAction::Replace);
@@ -324,7 +322,7 @@ TEST_CASE("a changed layer or a replaced source picture changes the tag and the 
         CHECK(item->sizeEstimated);
         CHECK(plan.replaced == 1);
     }
-    CHECK_FALSE(p.Export(ExportMode::ChangesOnly).failed);
+    CHECK_FALSE(p.Export(ExportMode::Everything).failed);
     CHECK(p.Manifest().Find("roms/snes/media/marquee/Example Quest.png")->origin.identity != before);
     CHECK(p.Text("roms/snes/media/marquee/Example Quest.png") != pictureBefore);
     CHECK(p.Plan().IsEmpty());
@@ -333,9 +331,8 @@ TEST_CASE("a changed layer or a replaced source picture changes the tag and the 
 
     // A source picture that is replaced (another size and time).
     p.f.GiveGameImage(*quest, *p.source, GameImageMediaType::ClearLogo, 40, 30, Blue);
-    for (const ExportMode mode : {ExportMode::Everything, ExportMode::ChangesOnly})
     {
-        const ExportRunPlan plan = p.Plan(mode);
+        const ExportRunPlan plan = p.Plan(ExportMode::Everything);
         const ExportRunPlanItem* item = FindItem(plan, "roms/snes/media/marquee/Example Quest.png");
         REQUIRE(item != nullptr);
         CHECK(item->action == ExportAction::Replace);
@@ -344,7 +341,7 @@ TEST_CASE("a changed layer or a replaced source picture changes the tag and the 
     CHECK_FALSE(p.Export().failed);
     CHECK(p.Manifest().Find("roms/snes/media/marquee/Example Quest.png")->origin.identity != layoutTag);
     CHECK(p.Text("roms/snes/media/marquee/Example Quest.png") != layoutPicture);
-    CHECK(p.Plan(ExportMode::ChangesOnly).IsEmpty());
+    CHECK(p.Plan(ExportMode::Everything).IsEmpty());
 }
 
 TEST_CASE("a game with no complete layout publishes nothing, the source's medium for the tag stays, and one note counts them")

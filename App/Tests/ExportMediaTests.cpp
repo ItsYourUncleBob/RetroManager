@@ -319,12 +319,11 @@ TEST_CASE("an export copies the published pictures, names them in the game list 
     CHECK(Contains(text, "\"originKind\": \"cache\""));
     CHECK(Contains(text, "\"originPath\": \"snes/Example Quest/Screen.png\""));
 
-    // A second export changes nothing, in both modes.
+    // A second export changes nothing.
     CHECK(p.Plan().IsEmpty());
-    CHECK(p.Plan(ExportMode::ChangesOnly).IsEmpty());
 }
 
-TEST_CASE("another pick of the same size and time is replaced, by Export Data and by Export New Data")
+TEST_CASE("another pick of the same size and time is replaced")
 {
     MediaProject p("MediaChangedPick");
     RetroGame* quest = p.Game("Example Quest");
@@ -340,17 +339,14 @@ TEST_CASE("another pick of the same size and time is replaced, by Export Data an
     for (const auto& child : scraped->Children())
         if (auto* node = dynamic_cast<ScraperGameMedia*>(child.get()))
             node->SetStorageLocation("Example Quest/Other.png");
-    for (const ExportMode mode : {ExportMode::ChangesOnly, ExportMode::Everything})
+    const ExportRunPlan plan = p.Plan(ExportMode::Everything);
+    REQUIRE(plan.replaced == 1);
+    for (const ExportRunPlanItem& item : plan.items)
     {
-        const ExportRunPlan plan = p.Plan(mode);
-        REQUIRE(plan.replaced == 1);
-        for (const ExportRunPlanItem& item : plan.items)
-        {
-            if (item.action == ExportAction::Replace)
-                CHECK(item.reason == "another file is published now");
-        }
+        if (item.action == ExportAction::Replace)
+            CHECK(item.reason == "another file is published now");
     }
-    const ExportRunResult result = p.Export(ExportMode::ChangesOnly);
+    const ExportRunResult result = p.Export(ExportMode::Everything);
     CHECK(result.replaced == 1);
     CHECK(p.Text("roms/snes/media/marquee/Example Quest.png") == TestExportProject::ReadText(second));
     CHECK(p.Manifest().Find("roms/snes/media/marquee/Example Quest.png")->origin.identity == "snes/Example Quest/Other.png");
@@ -366,7 +362,7 @@ TEST_CASE("a picture that changed in the cache is replaced")
     p.Export();
     TestMixFixture::WritePng(file, 6, 6, Blue);
     REQUIRE(ExportFileTimes::Set(file, 1600000000));
-    CHECK(p.Plan(ExportMode::ChangesOnly).replaced == 1);
+    CHECK(p.Plan(ExportMode::Everything).replaced == 1);
     CHECK(p.Export().replaced == 1);
     CHECK(p.Text("roms/snes/media/marquee/Example Quest.png") == TestExportProject::ReadText(file));
 }
@@ -392,9 +388,9 @@ TEST_CASE("a file used where it is is copied, recorded by its absolute path and 
     CHECK(fs::path(record->origin.identity) == one.lexically_normal());
     CHECK(p.Plan().IsEmpty());
     fallback->SetMediaFile(two.generic_string());
-    const ExportRunPlan plan = p.Plan(ExportMode::ChangesOnly);
+    const ExportRunPlan plan = p.Plan(ExportMode::Everything);
     CHECK(plan.replaced == 1);
-    p.Export(ExportMode::ChangesOnly);
+    p.Export(ExportMode::Everything);
     CHECK(p.Text("roms/snes/media/wheel/Example Quest.png") == TestExportProject::ReadText(two));
 }
 
