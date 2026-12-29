@@ -443,14 +443,16 @@ TEST_CASE("Cache fill asks about the games that are not in the shard, remembers 
 
 TEST_CASE("Cache fill that is cancelled keeps what it learned and the next run asks only about the rest")
 {
-    FillFixture fill("FillResume", 6);
+    // More games than the workers can have in flight when the cancel flag is set (four workers, cancelled at the third request), so the run can
+    // never finish them all.
+    FillFixture fill("FillResume", 20);
     const ScrapeSnapshot snapshot = fill.Snapshot();
     std::atomic<bool> cancel{false};
     fill.fixture.http.CancelAfter(3, &cancel);
     const ScreenScraperCacheFillResult first = fill.Run(snapshot, &cancel);
     CHECK(first.cancelled);
     CHECK(first.counts.done >= 1);
-    CHECK(first.counts.done < 6);
+    CHECK(first.counts.done < 20);
     const std::size_t asked = fill.fixture.http.Count("jeuInfos.php");
 
     // The shards were saved at the end of the cancelled run: a new store sees the entries.
@@ -461,7 +463,7 @@ TEST_CASE("Cache fill that is cancelled keeps what it learned and the next run a
 
     const ScreenScraperCacheFillResult second = fill.Run(snapshot);
     CHECK(second.counts.alreadyKnown == first.counts.found + first.counts.notFound);
-    CHECK(second.counts.toFetch == 6 - second.counts.alreadyKnown);
+    CHECK(second.counts.toFetch == 20 - second.counts.alreadyKnown);
     CHECK(fill.fixture.http.Count("jeuInfos.php") == asked + second.counts.toFetch);
     CHECK(second.counts.done == second.counts.toFetch);
 }
