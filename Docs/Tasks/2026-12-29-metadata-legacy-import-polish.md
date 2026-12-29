@@ -1,0 +1,90 @@
+# Stage 10: metadata, videos and manuals, legacy import, polish
+
+Plan: `Docs/PlanningDocs/RetroManagerPlan.md`, stage 10, sections 5.3 (text metadata precedence), 5.6 and decisions D17, D24, D28. Design
+it extends: `Docs/Design/ScreenScraper.md` (the raw answers kept under `ScreenScraperCache/Raw/`), `Docs/Design/LaunchBox.md` ("Where
+D28's text metadata will go"), `Docs/Design/Scraping.md`, `Docs/Design/Export.md`.
+
+## Goal
+
+The last large stage before custom systems: the text of a game (description, dates, people, genre, players, rating) comes from
+ScreenScraper and LaunchBox as well as from the sources; videos and manuals are scraped and exported; an old BatoceraManager or
+RetroScraper project can be imported; and the application gets its help, notices and release build.
+
+## Rules that stand
+
+- Local commits of verified steps; nothing is pushed until the user asks.
+- Tests use made-up data, fake services and temporary folders. Real requests to ScreenScraper and LaunchBox only in optional,
+  environment-gated checks: few requests, the account's own limits, cached answers, nothing the user does not have.
+- Nothing is written to the user's collections, devices, shares or images. A destination is a folder (D25); a trial export goes to the
+  trial export folder under `LocalFiles/` only (D26).
+- The old RetroScraper does not have to read a cache RetroManager changed (the user, 2026-12-28): the check for it is dropped.
+
+## The stage in four parts, each one the user can try on its own
+
+The stage is large and its parts do not depend on each other, so each part is built, verified and handed to the user before the next.
+
+### Part A: text metadata (first)
+
+First because it is what a device shows for every game, because games from plain ROM folders have no text at all today, and because
+most of what it needs is already on disk: the ScreenScraper answers kept by the scrape and the cache-fill job, and LaunchBox's
+`Metadata.xml`. It adds no new kind of download.
+
+1. **ScreenScraper text.** Read from the raw answer of a game (`ScreenScraperRawStore`): name, description, rating, release date,
+   developer, publisher, genre, players, region, family. Names, descriptions and dates exist per region or language: the project's region
+   priority chooses, and a language list chooses the description (see the open questions). A game with no raw answer is asked for once,
+   through the same limiter as a scrape.
+2. **LaunchBox text.** A new section of the LaunchBox index file (format version 2, built again from `Metadata.xml` without a
+   download): overview, release date, developer, publisher, genres, players, community rating, by the game's database id.
+3. **Which source, and precedence (D28, plan 5.3).** A `MetadataSource` setting with the values of the image source choice (Any,
+   ScreenScraperFirst, LaunchBoxFirst, ScreenScraperOnly, LaunchBoxOnly): a project default in `ScraperConfig`, which a
+   `ScraperSystemConfig` can override. With a "first" choice the second source fills only what the first left empty; Any means
+   ScreenScraper first. Per field: a value the user typed is never replaced; a scraped value replaces a value from a source game list or
+   from identification; `RetroGame.MetadataOrigins` records where each field came from.
+4. **Commands.** Scrape Metadata for the project, a system or the selected games (Collection > Scrape and the tree's context menu),
+   under the progress dialog, one undo step, a report in the Output panel (fields filled per source, games nothing was found for).
+5. **In the export.** Nothing new: the game list already writes these fields from `RetroGame`.
+6. Tests, `Docs/Design/Metadata.md`, README; an optional real-data check (counts only).
+
+### Part B: videos and manuals
+
+New media types appended after the existing ones (ScreenScraper `video`, `video-normalized`, `manuel`), downloaded to files in the
+cache, slots in the scraper configuration like pictures, published to `videos/` and `manuals/` with the `video` and `manual` game list
+tags. The Media tab shows the file with "open in the default program"; no playback in the application. Measured for size before the
+user scrapes a whole system (videos are large).
+
+### Part C: Import Legacy Project
+
+Read a `.batoceraproj` and a `.scraperproj` (JSON, survey 3.1 and 4.1) into a new project: systems, games with inclusion and ranking,
+scraper games matched by ROM path, locked picks and local images; mixes and their configurations; shader configurations reported and
+skipped. Built against small made-up project files written from the survey's format notes; the user runs it on the machine that has the
+real projects and reports what does not come across.
+
+### Part D: polish
+
+"Write Gamelist To Source" (plan 5.6), the RetroBat check and `Docs/Design/Destinations.md`, help pages in the Markdown viewer, README
+with screenshots made from made-up data, licence notices for the third-party code, a release build script.
+
+## Status
+
+- [x] Task document
+- [ ] A1 ScreenScraper text from the raw answers
+- [ ] A2 LaunchBox text in the index
+- [ ] A3 Source choice, precedence, origins, the run and its report (core)
+- [ ] A4 Commands and UI
+- [ ] A5 Documents, optional real-data check, the user's trial of part A
+- [ ] B Videos and manuals
+- [ ] C Import Legacy Project
+- [ ] D Polish
+- [ ] Exit: a project built from plain ROM folders exports with full text, pictures, videos and manuals; an old project imports
+
+## Notes / Open questions
+
+Defaults I am building with; each is a setting or a small change if the user wants it otherwise:
+
+- **The game's name.** ScreenScraper's and LaunchBox's names have no region or version tags ("Example Quest", where the source or the DAT
+  file says "Example Quest (USA) (Rev 1)"). Default: the name is **not** replaced by a scrape; a project setting turns it on. The name
+  is what the top lists matched and what the user sees in the tree, so changing 5,000 of them silently seems wrong as a default.
+- **Language of the description.** Default English, then the language of the first region of the region priority that has a text, then
+  any. A setting (a list of language codes) changes it.
+- **Scraping again.** A later Scrape Metadata replaces earlier scraped values with the current ones, never values the user typed.
+- **Rating.** ScreenScraper's is out of 20 and LaunchBox's community rating out of 5; both become the game list's 0 to 1.
