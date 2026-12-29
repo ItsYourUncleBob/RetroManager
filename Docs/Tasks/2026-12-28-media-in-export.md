@@ -72,6 +72,11 @@ exports to real devices.
 
 ## Notes / Open questions
 
+- **Decided by the user (2026-12-28), D30:** "Yes, remove Export New Data and keep one Export Data. I think it's a lot clearer to the end
+  user to just have the one". Export Data already did everything Export New Data did and also looks at the destination; the command, the
+  `ChangesOnly` mode and its tests are removed in this stage. Where this document says "also by Export New Data", read "by the next export".
+- The user's first word on the trial (2026-12-28): "It's all looking great."
+
 - **Real-data run (2026-12-28, Release, `RealExportTests.cpp`, counts only, into a new subfolder of the trial export folder; the project
   was loaded in memory and its files were unchanged afterwards):** one system, 50 included games, each publishing one scraped picture
   from the cache and one composed 1920 x 360 mix picture. Snapshot 0.08 s; first plan 0.09 s, add 152 files (estimated 102.0 MB); Export

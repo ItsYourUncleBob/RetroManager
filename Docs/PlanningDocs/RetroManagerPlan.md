@@ -74,6 +74,7 @@ is made to keep them in step with their origins.
 | D27 | The two BIOS data files of the old tool (`batocera_system_bios.tsv`, `mame_deps.tsv`) are not added to the repository. The console BIOS list is read at run time from `bios/readme.txt` of the user's own Batocera source, and arcade dependencies from a MAME `-listxml` file the user supplies; without that file arcade games are exported without their dependency sets, with a warning. | decided by the user (2026-12-26) |
 | D28 | LaunchBox is a second source of text metadata (description, release date, developer, publisher, genre, players, community rating) beside ScreenScraper, read from the `Metadata.xml` already in the scrape cache. Which source is used follows the same choices as for images (`ImageSource`: Any, ScreenScraperFirst, LaunchBoxFirst, ScreenScraperOnly, LaunchBoxOnly): a project default, which a system configuration can override. With a "first" choice the second source fills only the fields the first left empty. Built in stage 10; stage 6 keeps the LaunchBox index open to these fields. | decided by the user (2026-12-27) |
 | D29 | Mix pictures are files only at a destination. They are composed live, in memory, wherever the application shows them (the Mix tab, the Media tab), and composed by the export straight to the destination; the destination's manifest records the tag of the mix (layout and source pictures) the file was made from, so an export composes only the pictures whose tag changed. There is no `Generated` folder beside the project, no index of generated pictures and no Regenerate command (stage 8 had built them; removed in stage 9). | decided by the user (2026-12-28) |
+| D30 | There is one Export Data command. It compares everything against the destination and its manifest, updates only what differs and removes what no longer belongs, with the plan dialog for review. Export New Data (the same, but trusting the manifest without looking at the destination) is removed; no 'rewrite everything' option for now. Export Metadata Only and Export Gamelists stay. | decided by the user (2026-12-28) |
 | D14 | A project is a folder. Each system's games and each system's scraped data are stored in their own files | decided here (section 5.5) |
 | D15 | Names: library keeps the `GD` / `GDE` / `DD` prefixes; RetroManager classes use the names in section 5 without a prefix, in the folder layout of section 3.2 | decided here |
 
@@ -154,7 +155,7 @@ What RetroManager must do, where it comes from, and the stage that delivers it.
 | ROM hashing (CRC32, MD5) for plain folders | `RomHasher` (disabled today) | 3 |
 | Filter by top-games list, max games, ranking order | `BatoceraManagerWindow` filter code, `GameTitleMatcher`, `LaunchBoxNameIndex` | 4 |
 | Include / exclude, favourites, kid games, low-rated exclusion, counts, tree badges, hide excluded | `BatoceraManagerWindow`, `BatoceraTreeCustomizer` | 4 |
-| Destinations; Export Data, Export New Data, Export Metadata Only, Export Gamelists | `BatoceraRomsExporter`, `BatoceraExportDataWorker`, `GamelistWriter`, `BatoceraWriteDest`; destinations, merge and manifest are new | 5 |
+| Destinations; Export Data, Export Metadata Only, Export Gamelists (D30) | `BatoceraRomsExporter`, `BatoceraExportDataWorker`, `GamelistWriter`, `BatoceraWriteDest`; destinations, merge and manifest are new | 5 |
 | BIOS export (console table, MAME / FBNeo dependency chain) | `BatoceraBiosExporter`, `BatoceraBiosData` | 5 |
 | Scraper configuration (systems, media slots, fallbacks, regions, preferred dimensions) | `ConfigData.h` | 2 (data), 6 |
 | Scrape cache compatibility | `MediaCacheStore`, `ScreenScraperCacheStore`, `LaunchBoxMetadataIndex` | 6 |
@@ -512,13 +513,13 @@ RetroManager replaces BatoceraManager.
    device-side fields (the device wins on favourite and kid-game flags, D11); write `SortName`; atomic with
    backup.
 5. BIOS (from `BatoceraBiosExporter`, `BatoceraBiosData`; the two TSV data files and their generator scripts).
-6. Commands: Export Data (full: everything the plan wants, removing only manifest files), Export New Data
-   (changes only), Export Metadata Only, Export Gamelists; a plan summary dialog; progress, cancel at file level,
+6. Commands: Export Data (everything the plan wants, removing only manifest files), Export Metadata Only, Export Gamelists
+   (an Export New Data command was built here and removed in stage 9, D30); a plan summary dialog; progress, cancel at file level,
    copy failures reported and the export marked failed.
 7. Tests on temporary folders, including: unknown files and saves under `roms` survive; device play state
    survives; a second export with no changes copies nothing; removing a game from the project removes its files.
 
-Exit: export a project to a local folder, change the project, Export New Data updates it in place; the same
+Exit: export a project to a local folder, change the project, Export Data updates it in place; the same
 project exported to a second destination. Checked by looking at the folder structure and reading the
 `gamelist.xml` files; **no export to a real device in this stage** (the user runs device exports from stage 9).
 
@@ -597,7 +598,7 @@ Goal: one export writes ROMs, BIOS, gamelists and all media. From here the user 
    `media/<tag>/<media name>.<ext>`, compose the mixes during the export (D29), write the gamelist tags.
 2. Fix the old collisions: the same ROM stem in different subfolders, and two configurations with one
    `OutputTag` (reported before export starts).
-3. Export New Data covers media: a slot whose pick, mix definition or source image changed is rewritten; media
+3. A later export covers media: a slot whose pick, mix definition or source image changed is rewritten; media
    for removed slots is removed through the manifest.
 4. Tests as in stage 5, with media.
 5. With the user: first export to a real device share, on a destination they choose.
