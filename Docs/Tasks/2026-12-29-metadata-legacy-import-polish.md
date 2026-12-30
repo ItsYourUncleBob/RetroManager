@@ -73,7 +73,7 @@ with screenshots made from made-up data, licence notices for the third-party cod
 - [x] A4 Commands and UI: origin User on edit (library hook `GDEditCompanions`, `RetroUserEditCompanions`), Forget User Edits, Scrape Project / System / Game Metadata, `MetadataRunJob`, report, tests, README and `Docs/Design/Metadata.md`
 - [ ] A5 Documents, optional real-data check, the user's trial of part A
 - [x] B Videos and manuals (library: `Download` size limit and progress listener, `GDFileOpener`; app: `GameImageMediaType` 45-47, `MediaKinds`, streamed `ScrapeDownloader::FetchFile`, `ScraperConfig.MaxVideoOrManualMegabytes`, Media tab Open in Default Program / Show in Folder, mix and bulk-classify guards, export through the output tag; `Docs/Design/VideosAndManuals.md`. Not run: the real-service trial `RETRO_REAL_SCRAPE_FILES=1` (the `mediaManuelJeu.php` endpoint and the `video` type strings are unverified against the live service); the cache format version is unchanged)
-- [ ] C Import Legacy Project
+- [x] C Import Legacy Project (core `App/Src/Import/Legacy/`, command and dialog in `Views/`, `Docs/Design/LegacyImport.md`; made-up files in `App/Tests/Data/Legacy/`. Not run on the user's real projects: the format was read from the old tools' code, the first real run is the check)
 - [ ] D Polish
 - [ ] Exit: a project built from plain ROM folders exports with full text, pictures, videos and manuals; an old project imports
 
@@ -128,3 +128,12 @@ Design: `Docs/Design/Metadata.md`; index file: `Docs/Design/LaunchBox.md`.
   (1 game info, 2 downloads) in 8.7 s; one video of 5.0 MB (`.mp4`) and one manual of 7.9 MB (`.pdf`) streamed to the scratch folder and accepted by
   the leading-bytes check; the second run had nothing to do and made no request. The manual endpoint (`mediaManuelJeu.php`) works as built.
 - **Not checked:** a file over the size limit against the real service; the normalised video type; the real LaunchBox dump.
+
+### Part C: decisions and what the first real run should check
+
+Design and mapping: `Docs/Design/LegacyImport.md`.
+
+- **Old code over survey.** The old tools wrote no destination into the project; the two output folders (`OutputGameLocationRoot`, `TargetRomsPath`) become destinations. `UseForShare` is the new `UseForBios`; `UseForBoot` is skipped. `ImageCacheRoot` is `ScrapeCacheRoot` as written.
+- **Matching.** Scraper games match games by ROM path inside the system (exact after backslash and leading `./` normalisation; a difference of letter case only is a second, counted rule). The first of two games with one ROM path is the match.
+- **Atomic.** The project is written to a hidden `.<folder>.importing` folder and renamed; cancel or failure removes it.
+- **Not decided by old code, check on a real run:** the real project's `BatoceraGame` property set (read from the class, not from a file), the form of ids in real files (hex and decimal are both read), whether the real `RomPath` of a scraper game equals the game's (the report counts the ones that do not match), and that every enum name in a real file is read (an unreadable one is counted).

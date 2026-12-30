@@ -160,6 +160,7 @@ add_executable(RetroManagerUiTests ${RetroUiTestSources}
     App/Tests/Support/TestNewProject.cpp
     App/Tests/Support/TestObjectCompare.cpp
     App/Tests/Support/TestLaunchBoxData.cpp
+    App/Tests/Support/TestLegacyImport.cpp
     App/Tests/Support/TestMetadataData.cpp
     App/Tests/Support/TestMixFixture.cpp
     App/Tests/Support/TestPng.cpp

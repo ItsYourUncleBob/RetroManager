@@ -18,6 +18,7 @@ namespace RetroManager
 
 class RetroAddSystemsDialog;
 class RetroImageBrowserHost;
+class RetroLegacyImportCommands;
 class RetroBulkCommands;
 class RetroGamesTablePanel;
 class RetroMediaPanel;
@@ -66,6 +67,8 @@ public:
     RetroServiceCommands& Services() { return *m_services; }
     // The bulk curation commands (Include All, Order Alphabetically ...).
     RetroBulkCommands& Bulk() { return *m_bulk; }
+    // Import Legacy Project (File menu).
+    RetroLegacyImportCommands& LegacyImport() { return *m_legacy; }
     RetroExportCommands& Export() { return *m_export; }
     // The scraping commands (Scrape Project, Fill ScreenScraper Cache, the account dialog ...).
     RetroScrapeCommands& Scrape() { return *m_scrape; }
@@ -107,6 +110,7 @@ private:
     GenericData::Connection m_closed;
     std::unique_ptr<RetroServiceCommands> m_services;
     std::unique_ptr<RetroBulkCommands> m_bulk;
+    std::unique_ptr<RetroLegacyImportCommands> m_legacy;
     std::unique_ptr<RetroExportCommands> m_export;
     std::unique_ptr<RetroScrapeCommands> m_scrape;
     std::unique_ptr<RetroMixCommands> m_mix;

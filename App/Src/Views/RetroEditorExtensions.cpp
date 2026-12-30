@@ -28,6 +28,7 @@
 #include "Views/RetroGamesTablePanel.h"
 #include "Views/RetroMediaPanel.h"
 #include "Views/RetroMissingMediaDecorator.h"
+#include "Views/RetroLegacyImportCommands.h"
 #include "Views/RetroMixCommands.h"
 #include "Views/RetroMixEditorPanel.h"
 #include "Views/RetroOptions.h"
@@ -63,6 +64,7 @@ RetroEditorExtensions::RetroEditorExtensions(GDEEditorApplication& editor) : m_e
     m_userEdits = std::make_unique<RetroUserEditCompanions>();
     editor.Stack().SetEditCompanions(m_userEdits.get());
     m_services = std::make_unique<RetroServiceCommands>(editor);
+    m_legacy = std::make_unique<RetroLegacyImportCommands>(editor);
     m_bulk = std::make_unique<RetroBulkCommands>(editor, *m_services);
     m_export = std::make_unique<RetroExportCommands>(editor, *m_services);
     m_scrape = std::make_unique<RetroScrapeCommands>(editor, *m_services);

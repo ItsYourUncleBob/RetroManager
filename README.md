@@ -206,6 +206,21 @@ cache and the Media tab shows its kind, extension and size; the context menu has
 configuration (default 200, 0 means no limit) is the largest single file that is downloaded, and the progress and the report show their
 bytes apart from the pictures. A slot with an output tag (`video`, `manual`) is exported to `media/video/` and `media/manual/` and listed in
 the game list. See `Docs/Design/VideosAndManuals.md`.
+## Importing a project of the old tools
+
+**File > Import Legacy Project...** makes a new RetroManager project from the project files of the old BatoceraManager and RetroScraper
+tools. Choose the `.batoceraproj` (required) and the `.scraperproj` (optional), a new or empty folder for the new project and its name.
+The old files are only read; nothing else on the disk is looked at (no pictures, ROM folders, caches or network). The import runs under a
+progress dialog and **Cancel** leaves no project folder behind. When it is done the new project is opened (it is already saved) and the
+**Output** panel holds the report: what was read, converted and skipped for each kind of object, with the reason and the first examples.
+
+What comes across: the sources, the systems and all their games (every property, the media paths, which source supplied which file), the
+scraper configuration, the mixes with their layers, the scraped media of each game matched by ROM path (locked picks and local images
+included), and the output folders as destinations. Shader configurations, disk-image destinations and games of systems that are not in the
+system table are reported and skipped. The scrape cache folder is carried over as written: check it. See `Docs/Design/LegacyImport.md` for
+the full mapping. The first run on a real project is the real check: the format was written down from the old tools' code, not from a
+trial.
+
 ## Layout
 
 | Path | Content |
