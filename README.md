@@ -141,8 +141,12 @@ and the full report to `ScrapeReport.txt` beside the project file. **Download La
 metadata file into the cache (about 100 MB; needed once, and again when you want newer data). **Fill ScreenScraper
 Cache** asks ScreenScraper about the included games it has no answer for yet. **ScreenScraper Account...** tests and
 stores your ScreenScraper login in Windows Credential Manager and shows the account's limits. ScreenScraper also
-needs developer credentials, which are not part of this repository: see
-`App/Src/Scraper/ScreenScraper/ScreenScraperDevCredentials.local.h.example`; without them only LaunchBox is used.
+needs developer credentials (the program's, not your login), which are not part of this repository. To build a
+program that can use ScreenScraper, register your own developer account with ScreenScraper (ask on its forum at
+`https://www.screenscraper.fr`), then run `Tools\MakeDevCredentials.ps1`: it asks for your developer id and password
+without showing them and writes `App/Src/Scraper/ScreenScraper/ScreenScraperDevCredentials.local.h`, which git
+ignores and the next build compiles in (`ScreenScraperDevCredentials.local.h.example` shows its shape). A build
+without that file works: ScreenScraper is reported as not configured and only LaunchBox is used.
 `CacheDump` is a console program that lists and checks a cache (`CacheDump <cache folder> summary`).
 
 **Looking at the media** (`Docs/Design/ScraperViews.md`). The **Media** tab, beside Games, shows the selected game's
@@ -230,8 +234,9 @@ licence line and a **Licence Notices** button that opens `THIRD-PARTY-NOTICES.md
 
 `Tools\Package.ps1` builds Win64-Release, runs the tests (unless `-SkipTests`) and assembles `Build\Package\RetroManager-<version>\` (with `-Zip`
 also a zip): the program, the assets and help pages (the program reads the `Assets` and `App\Assets` folders beside it first, and the source tree it was built from only when they are missing), `LICENSE`, `THIRD-PARTY-NOTICES.md`, `README.md` and the licence texts of the third-party
-components in `Licenses\`. It prints the files with their sizes. **If the git-ignored developer credentials header exists, the Release program has
-the developer's ScreenScraper credentials compiled in**; the script prints a warning and you decide who gets the package.
+components in `Licenses\`. It prints the files with their sizes. **If the git-ignored developer credentials header exists, the Release program in
+the package has your ScreenScraper developer credentials compiled in**; the script prints a warning. That is what a release you publish yourself
+is meant to carry; build one on purpose, and remove the header first for a package that must not carry them.
 
 ## Layout
 

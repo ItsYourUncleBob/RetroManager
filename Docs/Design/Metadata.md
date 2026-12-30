@@ -1,6 +1,6 @@
 # Text metadata (Scrape Metadata, core)
 
-Stage 10, part A (`Docs/Tasks/2026-12-29-metadata-legacy-import-polish.md`); plan decision D28. The core has no UI: everything is in
+Stage 10, part A (`Docs/CompletedTasks/2026-12-29-metadata-legacy-import-polish.md`); plan decision D28. The core has no UI: everything is in
 `App/Src/Scraper/Metadata/` (target `RetroManagerCore`) and is tested without a window (`MetadataParserTests`, `LaunchBoxTextTests`,
 `MetadataRunTests`). The commands and dialogs that call it are step A4.
 

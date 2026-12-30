@@ -71,16 +71,16 @@ with screenshots made from made-up data, licence notices for the third-party cod
 - [x] A2 LaunchBox text in the index (section 6, `FormatVersion` 2, text loaded lazily; real dump not measured)
 - [x] A3 Source choice, precedence, origins, the run and its report (core)
 - [x] A4 Commands and UI: origin User on edit (library hook `GDEditCompanions`, `RetroUserEditCompanions`), Forget User Edits, Scrape Project / System / Game Metadata, `MetadataRunJob`, report, tests, README and `Docs/Design/Metadata.md`
-- [ ] A5 Documents, optional real-data check, the user's trial of part A
+- [x] A5 Documents, optional real-data check, the user's trial of part A (the user reported no issue with part A; see Outcome)
 - [x] B Videos and manuals (library: `Download` size limit and progress listener, `GDFileOpener`; app: `GameImageMediaType` 45-47, `MediaKinds`, streamed `ScrapeDownloader::FetchFile`, `ScraperConfig.MaxVideoOrManualMegabytes`, Media tab Open in Default Program / Show in Folder, mix and bulk-classify guards, export through the output tag; `Docs/Design/VideosAndManuals.md`. Not run: the real-service trial `RETRO_REAL_SCRAPE_FILES=1` (the `mediaManuelJeu.php` endpoint and the `video` type strings are unverified against the live service); the cache format version is unchanged)
 - [x] C Import Legacy Project (core `App/Src/Import/Legacy/`, command and dialog in `Views/`, `Docs/Design/LegacyImport.md`; made-up files in `App/Tests/Data/Legacy/`. Not run on the user's real projects: the format was read from the old tools' code, the first real run is the check)
-- [ ] D Polish (code and tests done and committed locally; the README screenshots are not made, they need a window; the user's trial of the help pages is still to do)
+- [x] D Polish (code and tests done; the README screenshots are not made, they need a window)
   - [x] D1 Write Gamelist To Source: dropped at the user's request, see the plan's D31 (the code was removed again)
   - [x] D2 `Docs/Design/Destinations.md` (the kind is read nowhere in the code; RetroBat statements marked, checklist for a real RetroBat folder; no code change)
   - [x] D3 Help pages `App/Assets/Help/*.md`, `RetroHelpCommands` (Help > RetroManager Help), library `GDEMarkdownDialog`; tests `Ui/RetroHelpTests`
   - [x] D4 `THIRD-PARTY-NOTICES.md` in both repositories, Help > About with version, MIT line and a notices button (library `GDEAboutExtras`)
   - [x] D5 `Tools\Package.ps1` (run once with `-SkipTests`)
-- [ ] Exit: a project built from plain ROM folders exports with full text, pictures, videos and manuals; an old project imports
+- [x] Exit: closed on the user's word (2026-12-30); what was and was not reported is in the Outcome
 
 ## Notes / Open questions
 
@@ -207,3 +207,48 @@ User decisions on the open questions of the second round:
   first and uses the compiled-in source-tree path only as the fallback, so a package never reads the developer's source tree. Done in the library's
   `GDEAssetsLocator` (task `2026-12-30-asset-locator-prefers-exe.md`); `Main.cpp` and `RetroStartup` go through it, so `RETRO_ASSETS_DIR` is the fallback too.
   `Tools/Package.ps1` now fails when the package lacks `Assets\Fonts`, `App\Assets\Data\Systems.json` or `App\Assets\Help`. Test: `Ui/RetroAssetLocatorTests.cpp`.
+- **Developer credentials (D32, user decision 2026-12-30)**: the mechanism stays as built. The ScreenScraper developer id and password are compiled in
+  from the git-ignored header and are never in the repository; the owner builds their own into programs they release, and anyone building their own version
+  supplies their own (README, "ScreenScraper also needs developer credentials"). Reading them at run time was not chosen. The `Package.ps1` warning was reworded.
+- The other open questions: the part A defaults stay as built; the absolute paths in the planning documents stay; the licence gaps wait for the user's audit
+  before a public release; the library's documents no longer name the application.
+
+## Outcome
+
+Closed 2026-12-30 on the user's word: "I'm ready for a close and push. Everything is looking good."
+
+What the user reported from their trial (the Release program, a small real project, the working copy of the scrape cache):
+
+- "It's looking really good", with these issues, all fixed and tried again by them before closing ("That's all looking good"):
+  - Open in Default Program and Show in Folder were greyed out on a scraped video and manual; they wanted both on pictures as well.
+  - The alternatives icon showed on video and manual cells that had no alternatives.
+  - The stored `HasAlternatives` of a scraped medium disagreed with the icon, and could be edited; they asked for read-only markup that affects
+    only the user interface and an audit of all properties.
+
+Decisions the user made during the stage:
+
+- **D31**: sources are read-only inputs; Write Gamelist To Source was built and removed. Writing identification results back to a source, and how
+  a 1g1r collection is managed as the source of every project, is a separate design task that starts when the user makes that collection
+  available. Not started.
+- **Read-only**: the audit's borderline properties stay editable except the scraped media's `StorageLocation`. Scraped nodes cannot be renamed
+  by the user (the library's name lock, made a rule of the user interface only).
+- **D32**: the developer credentials stay compiled in from the git-ignored header and are never in the repository.
+- The program prefers the asset folders beside its executable; the compiled-in path is the fallback.
+- The part A defaults stay as built (names not replaced by default, the description's language order, a re-scrape never replaces what the user
+  typed). The absolute paths in the planning documents stay. The licence gaps wait for the user's own audit before any public release.
+
+Not reported by the user, so not claimed here:
+
+- Scrape Metadata against the live services on real data (agents never ran it live either; the parser was checked against 25 stored answers).
+- Import Legacy Project on the real old projects, which are on another machine. The format was read from the old tool's code and made-up files.
+- The help pages, the About window and the licence notices, and the RetroBat checklist of `Docs/Design/Destinations.md`.
+- The third round (name lock, `StorageLocation` read-only, the asset folder preference): made after the user's last trial, verified by tests only.
+- A file over the size limit and a normalised video against the real service.
+
+Verification of the final state (2026-12-30): library Debug tests 14 of 14 and Release build; application Debug tests 4 of 4, the recorded main
+window unchanged, Release build, Release tests 927 of 927. `Tools\Package.ps1 -SkipTests` assembled a package of 207 files; no packaged program
+was started.
+
+Left alone: the README screenshots; the file commands in the Alternatives dialog, the image browser and the Mix tab; the alternatives icon does not
+know that ScreenScraper is switched off for a session; a stored `HasAlternatives` is as old as the slot's last scrape; Scrape System Metadata takes
+one system; a rename in the tree does not mark the name as the user's.

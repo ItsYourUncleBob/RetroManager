@@ -156,6 +156,6 @@ Write-Host ('{0} files, {1:N0} bytes ({2:N1} MB)' -f $all.Count, $total, ($total
 if ($zipPath) { Write-Host ('Zip: {0} ({1:N0} bytes)' -f $zipPath, (Get-Item $zipPath).Length) }
 if ($SkipTests) { Write-Host 'The tests were NOT run (-SkipTests).' }
 if ($hasCredentials) {
-    Write-Host -ForegroundColor Yellow 'WARNING: the git-ignored credentials header (*.local.h) exists in the source tree, so RetroManager.exe in this package almost certainly has the developer credentials compiled in. Do not give this package to anyone you do not trust with them; build without the header for a public release.'
+    Write-Host -ForegroundColor Yellow 'WARNING: the git-ignored credentials header (*.local.h) exists in the source tree, so RetroManager.exe in this package has your ScreenScraper developer credentials compiled in. That is intended for a release you publish yourself: publish it deliberately. For a package that must not carry them, remove the header and build again.'
 }
 exit 0
