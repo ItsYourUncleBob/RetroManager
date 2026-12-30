@@ -80,6 +80,13 @@ struct ScrapeSlotResult
     bool keptOldImage = false;
     // Why the slot failed or was skipped; never holds a credential or an unredacted ScreenScraper URL.
     std::string failure;
+
+    // What the node made from this result gets as HasAlternatives: the rule of the Media tab's icon (AlternativeSlotCheck), worked out by the run once all
+    // its slots were done (ScrapeAlternativesPass), over the media cache, ScreenScraper's stored answers and LaunchBox's index. `alternativesKnown` is false
+    // for a result that makes no node, for a local or Pixelcade picture (it has no alternatives to offer), and for a result of a run that does not work it
+    // out (the applier then leaves the node's flag as it is).
+    bool alternativesKnown = false;
+    bool hasAlternatives = false;
 };
 
 // What the run learned about a game other than media.

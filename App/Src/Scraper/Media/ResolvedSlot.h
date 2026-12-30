@@ -104,6 +104,8 @@ struct ResolvedSlots
     std::filesystem::path cacheRoot;
     // The name the game's cache records are stored under (the ScraperGame's, else the game's own name); empty for a system.
     std::string cacheName;
+    // The project's default source (ScraperConfig.DefaultSource): a slot whose own source is Any uses it, as a scrape does.
+    ImageSource defaultSource = ImageSource::LaunchBoxFirst;
     std::vector<ResolvedSlot> slots;
     std::vector<ResolvedOrphan> orphans;
 };

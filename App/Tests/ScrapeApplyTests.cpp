@@ -106,7 +106,7 @@ struct Pipeline
     {
         MediaCacheStore cache(fixture.cacheRoot);
         REQUIRE(cache.Load().has_value());
-        auto applied = ScrapeResultApplier::Apply(fixture.project.Document(), fixture.project.Stack(), run, cache);
+        auto applied = ScrapeResultApplier::Apply(fixture.project.Document(), fixture.project.Stack(), run);
         REQUIRE_MESSAGE(applied.has_value(), std::string(applied ? "" : applied.error().Message()));
         return *applied;
     }
@@ -259,7 +259,7 @@ TEST_CASE("The system's own image becomes a ScraperSystemMedia")
     const ScrapeRunResult run = fixture.Run(snapshot);
     MediaCacheStore cache(fixture.cacheRoot);
     REQUIRE(cache.Load().has_value());
-    const auto applied = ScrapeResultApplier::Apply(fixture.project.Document(), fixture.project.Stack(), run, cache);
+    const auto applied = ScrapeResultApplier::Apply(fixture.project.Document(), fixture.project.Stack(), run);
     REQUIRE(applied.has_value());
     CHECK(applied->systemMediaCreated == 1);
     bool found = false;

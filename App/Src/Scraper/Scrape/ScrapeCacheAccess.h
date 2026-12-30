@@ -64,6 +64,11 @@ public:
     [[nodiscard]] bool IsPinned(std::int32_t platform, std::string_view gameName, std::int32_t slotType);
     [[nodiscard]] int CountForGameAndType(std::int32_t platform, std::string_view gameName, std::int32_t mediaType);
     [[nodiscard]] std::optional<ScreenScraperCacheGame> FindShardEntry(std::string_view systemId, std::string_view gameName);
+    // The records of the game and image type (a copy, peeked-only ones included: the record says which they are), in id order.
+    [[nodiscard]] std::vector<MediaRecord> RecordsForGameAndType(std::int32_t platform, std::string_view gameName, std::int32_t mediaType);
+    // The CRCs of the game's medias ("jeu") of ScreenScraper's type string in the stored answer; nothing when there is no answer or it says the
+    // game is not known.
+    [[nodiscard]] std::vector<std::string> ShardMediaCrcs(std::string_view systemId, std::string_view gameName, std::string_view typeString);
 
     // --- writing ---
 

@@ -14,6 +14,7 @@ class ScraperGame : public GDItem
     GD_ALLOWED_CHILDREN(ScraperGameMedia)
 
     GD_REFERENCE(RetroGame, Game)
+    GD_ATTR_READONLY(Game)
     GD_ATTR_GROUP(Game, "Game")
     GD_ATTR_TOOLTIP(Game, "The game of the project this scraped data belongs to")
     GD_PROPERTY(std::string, ScreenScraperGameId, "")

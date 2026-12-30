@@ -83,10 +83,9 @@ std::expected<ScrapeSnapshot, Error> ReevaluateBestMatches::MakeSnapshot(const G
     return ScrapeSnapshotBuilder::Build(document, request, table, ScrapeSnapshotBuilder::Purpose::Reevaluate);
 }
 
-std::expected<ScrapeApplyReport, Error> ReevaluateBestMatches::Apply(GDDocument& document, GDCommandStack& stack, const ScrapeRunResult& run,
-                                                                    const MediaCacheStore& cache)
+std::expected<ScrapeApplyReport, Error> ReevaluateBestMatches::Apply(GDDocument& document, GDCommandStack& stack, const ScrapeRunResult& run)
 {
-    return ScrapeResultApplier::Apply(document, stack, run, cache, "Re-evaluate Best Matches");
+    return ScrapeResultApplier::Apply(document, stack, run, "Re-evaluate Best Matches");
 }
 
 } // namespace RetroManager

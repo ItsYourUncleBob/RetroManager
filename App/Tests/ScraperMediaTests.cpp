@@ -63,7 +63,7 @@ struct MediaPipeline
     {
         MediaCacheStore cache(fixture.cacheRoot);
         REQUIRE(cache.Load().has_value());
-        auto applied = ScrapeResultApplier::Apply(fixture.project.Document(), fixture.project.Stack(), run, cache, undoText);
+        auto applied = ScrapeResultApplier::Apply(fixture.project.Document(), fixture.project.Stack(), run, undoText);
         REQUIRE_MESSAGE(applied.has_value(), std::string(applied ? "" : applied.error().Message()));
     }
 

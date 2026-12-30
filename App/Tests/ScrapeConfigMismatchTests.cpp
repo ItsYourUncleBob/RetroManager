@@ -107,7 +107,7 @@ struct Pipe
     {
         MediaCacheStore cache(fixture.cacheRoot);
         REQUIRE(cache.Load().has_value());
-        auto applied = ScrapeResultApplier::Apply(fixture.project.Document(), fixture.project.Stack(), run, cache, "Scrape test");
+        auto applied = ScrapeResultApplier::Apply(fixture.project.Document(), fixture.project.Stack(), run, "Scrape test");
         REQUIRE_MESSAGE(applied.has_value(), std::string(applied ? "" : applied.error().Message()));
         return *applied;
     }

@@ -8,6 +8,7 @@
 #include "Scraper/Cache/ScrapeCacheLock.h"
 #include "Scraper/Cache/ScrapeCachePaths.h"
 #include "Scraper/Pixelcade/PixelcadeIndex.h"
+#include "Scraper/Scrape/ScrapeAlternativesPass.h"
 #include "Scraper/Scrape/ScrapeCacheAccess.h"
 #include "Scraper/Scrape/ScrapeDownloader.h"
 #include "Scraper/Scrape/ScrapeRunState.h"
@@ -256,6 +257,9 @@ std::expected<ScrapeRunResult, Error> ScrapeEngine::Execute(Kind kind, const Scr
     state.EndLive();
     ScrapeRunResult run = state.Finish(cancel.load(), std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
     order.Sort(run);
+    // What the nodes the results become will say about alternatives, with the same rule as the icon, now that no slot is running any more.
+    if (kind != Kind::Alternatives)
+        ScrapeAlternativesPass::Run(snapshot, cache, m_inputs.launchBox, run);
     if (auto saved = cache.SaveAll(); !saved)
         run.notes.push_back("The scrape cache could not be saved completely: " + std::string(saved.error().Message()));
     run.counts.filesWritten = cache.FilesWritten();

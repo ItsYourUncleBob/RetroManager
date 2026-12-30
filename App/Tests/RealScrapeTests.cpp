@@ -566,11 +566,11 @@ TEST_CASE("A real project scrapes against a working copy of the cache: the cache
         MediaCacheStore cache(cacheRoot);
         REQUIRE(cache.Load().has_value());
         const std::size_t before = stack.Count();
-        const auto applied = ScrapeResultApplier::Apply(document, stack, first, cache);
+        const auto applied = ScrapeResultApplier::Apply(document, stack, first);
         REQUIRE_MESSAGE(applied.has_value(), (applied ? "" : applied.error().ToString()));
         std::printf("RETRO_REAL_SCRAPE apply: systems %zu, games %zu, game media %zu, system media %zu, stale removed %zu, cache names %zu, ids learned %zu, alternatives %zu; undo steps made %zu\n",
                     applied->systemsCreated, applied->gamesCreated, applied->gameMediaCreated, applied->systemMediaCreated, applied->staleRemoved,
-                    applied->cacheNamesFixed, applied->gameIdsLearned, applied->hasAlternativesChanged, stack.Count() - before);
+                    applied->cacheNamesFixed, applied->gameIdsLearned, applied->gameMediaWithAlternatives, stack.Count() - before);
         CHECK(stack.Count() - before <= 1);
     }
 

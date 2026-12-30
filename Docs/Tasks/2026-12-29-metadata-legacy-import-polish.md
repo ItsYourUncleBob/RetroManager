@@ -173,3 +173,20 @@ Reported by the user while trying the program:
    `AlternativeCandidates` (a picture other than the shown one, counted once), used by the icon, Bulk Classify and `ScrapeResultApplier`; the node's flag
    is no longer a reason for the icon. Docs: `ScraperViews.md`, `VideosAndManuals.md`, `Scraping.md`, the help page.
 
+
+### Second round (2026-12-30): read-only properties and the stored `HasAlternatives`
+
+The user found `HasAlternatives` editable in the property panel and asked for an audit of read-only properties.
+
+- **Library (`GenericDataEditor`, commit `3baa32f`, its task `2026-12-30-read-only-binder-guard.md`).** `ReadOnly` stays a rule of the user interface only, but the
+  selection binder's write functions and the row's reset button now refuse a read-only property themselves (a warning in the log); code is not held back.
+- **Tagged read-only (`GD_ATTR_READONLY`):** `ScraperMedia` (both derived classes): `SourceUrl`, `Crc`, `Region`, `FileSize`, `Source`; `ScraperGameMedia`: `MediaType`,
+  `HasAlternatives` (`ConfigRef` already was); `ScraperSystemMedia.MediaType`; `ScraperGame.Game`; `ScraperSystem.System`. **Not tagged, the user decides:** `Locked`,
+  `StorageLocation`, `ScreenScraperGameId`, the game's `ScreenScraperId`, `GameId`, `GenreId`, `RomPath`, the media path fields, `OurRanking`, `RetroSystem.System`. No
+  flow of the program edits a tagged property through the property panel or table; every writer is code. Pinned by `App/Tests/RetroReadOnlyTests.cpp`.
+- **Stored `HasAlternatives`** now follows the rule of the Media tab icon (`AlternativeSlotCheck`), worked out by the scrape run on its own thread
+  (`ScrapeAlternativesPass`) and handed to `ScrapeResultApplier` in the result; the applier does no lookup. Design: `ScraperViews.md`. Tests:
+  `ScrapeStoredAlternativesTests.cpp`, `Ui/RetroReadOnlyRowsTests.cpp`. The tooltip says "as of the last scrape of this slot".
+- **Left as it is:** nodes of slots a scrape does not touch (locked, local image, Pixelcade) and nodes from before this rule keep their old value until the slot is scraped again.
+- **Measured:** `AlternativesCostTests.cpp` (Debug build): about 98 microseconds per cell over 5,000 games x 6 slots (30,000 cells, 2.9 s) with a cache of two pictures and
+  three ScreenScraper medias per slot; Release is several times faster.

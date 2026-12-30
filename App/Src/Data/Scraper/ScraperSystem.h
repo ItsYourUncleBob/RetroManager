@@ -16,6 +16,7 @@ class ScraperSystem : public GDItem
     GD_ALLOWED_CHILDREN(ScraperGame, ScraperSystemMedia)
 
     GD_REFERENCE(RetroSystem, System)
+    GD_ATTR_READONLY(System)
     GD_ATTR_GROUP(System, "System")
     GD_ATTR_TOOLTIP(System, "The system of the project this scraped data belongs to")
 

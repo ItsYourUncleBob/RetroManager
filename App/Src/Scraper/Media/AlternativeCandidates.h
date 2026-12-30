@@ -11,8 +11,8 @@ namespace RetroManager
 // The one rule of "does this slot have alternatives?": the pictures that could be offered for a slot, each once, leaving out the picture the slot shows
 // now. A picture is identified as the Alternatives dialog identifies it (AlternativesCollector::SamePicture): the same non-empty source URL, or the same
 // non-empty CRC; a candidate with neither is its own picture. The icon of a cell (AlternativeCounts), the "Has Alternatives" filter of Bulk Classify and the
-// HasAlternatives flag a scrape writes (ScrapeResultApplier) all count with this class, so they cannot drift apart: they differ only in which sources
-// they can see (a scrape sees the media cache; the grid also sees ScreenScraper's stored answer and LaunchBox's index).
+// HasAlternatives value a scrape stores (ScrapeAlternativesPass) all count through AlternativeSlotCheck, which uses this class, so they cannot drift apart:
+// they read the same three sources (the media cache, ScreenScraper's stored answer, LaunchBox's index), each on its own thread.
 class AlternativeCandidates
 {
 public:

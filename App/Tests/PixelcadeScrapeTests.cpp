@@ -89,7 +89,7 @@ struct Scene
     {
         MediaCacheStore cache(fixture.cacheRoot);
         REQUIRE(cache.Load().has_value());
-        auto applied = ScrapeResultApplier::Apply(fixture.project.Document(), fixture.project.Stack(), run, cache);
+        auto applied = ScrapeResultApplier::Apply(fixture.project.Document(), fixture.project.Stack(), run);
         REQUIRE_MESSAGE(applied.has_value(), std::string(applied ? "" : applied.error().Message()));
         return *applied;
     }

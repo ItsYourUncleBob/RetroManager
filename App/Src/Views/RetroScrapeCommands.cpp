@@ -957,7 +957,7 @@ void RetroScrapeCommands::FinishReevaluate(RetroRunnerJob& job, bool cancelled)
     m_lastApply = ScrapeApplyReport();
     // One undo step for the replacements (none when every pick stays; also after a cancel: what was decided is in the cache).
     std::string applyError;
-    auto applied = ReevaluateBestMatches::Apply(*document, m_editor.Stack(), result, run.Services()->MediaCache());
+    auto applied = ReevaluateBestMatches::Apply(*document, m_editor.Stack(), result);
     if (applied)
         m_lastApply = *applied;
     else
@@ -1061,7 +1061,7 @@ void RetroScrapeCommands::FinishScrape(RetroRunnerJob& job, bool cancelled)
     // One undo step for everything the run found (also after a cancel: the files are in the cache, so the project gets what the cache has).
     std::string applyError;
     const std::string undoText = std::format("{}: {} image(s)", m_command, ScrapeLogText::ImageCount(result));
-    auto applied = ScrapeResultApplier::Apply(*document, m_editor.Stack(), result, run.Services()->MediaCache(), undoText);
+    auto applied = ScrapeResultApplier::Apply(*document, m_editor.Stack(), result, undoText);
     if (applied)
         m_lastApply = *applied;
     else
@@ -1101,7 +1101,7 @@ void RetroScrapeCommands::FinishFill(RetroRunnerJob& job, bool cancelled)
     m_lastApply = ScrapeApplyReport();
     // The ScreenScraper game ids the answers taught, in one undo step.
     std::string applyError;
-    auto applied = ScrapeResultApplier::Apply(*document, m_editor.Stack(), result.ToRunResult(), run.Services()->MediaCache(),
+    auto applied = ScrapeResultApplier::Apply(*document, m_editor.Stack(), result.ToRunResult(),
                                               std::format("{}: {} game id(s)", m_command, result.learnedIds.size()));
     if (applied)
         m_lastApply = *applied;

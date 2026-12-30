@@ -56,8 +56,19 @@ the ScreenScraper shard's media of those types and LaunchBox's candidates, each 
 node's when its file exists (a local image, a fallback's picture or nothing shown excludes nothing). So: one ScreenScraper video or manual, the one
 shown, has no icon; the shown one plus any other has; a slot filled from LaunchBox while ScreenScraper has one picture has; an empty slot with one
 candidate has (the dialog would list it); a slot showing a local image has when a source offers anything. The node's `HasAlternatives` is **not** a
-reason: it is written by a scrape (`ScrapeResultApplier`, the same class over the cache only) and can be stale (an older rule, a legacy import,
-a cache that changed since), so the grid never reads it; it is refreshed by the next scrape of the slot. No network, no writes, one result per cell.
+reason: it is written by a scrape and can be stale (an older rule, a legacy import, a cache that changed since), so the grid never reads it. No network,
+no writes, one result per cell.
+
+**The stored `HasAlternatives` is the same rule, as of the last scrape of the slot.** The rule is one class, `AlternativeSlotCheck::Evaluate`, over a plain
+`AlternativeSlotQuery` (the game's names, the shown picture, the chain's media types each with its effective source: the slot's own setting, an `Any` replaced
+by the project's default source as the scrape does) and an `AlternativeSourceReader` for the thread it runs on. The icon uses `StoreAlternativeReader` (the
+stores, main thread); a scrape uses `RunAlternativeReader` (`ScrapeCacheAccess` under its mutex, and LaunchBox's immutable index) from
+`ScrapeAlternativesPass`, the last step of `ScrapeEngine::Run` and `RunReevaluate`, on the run's own thread **after every slot is done** (so the answer a later
+slot of the game fetched counts, as it does for the icon). It puts `alternativesKnown` / `hasAlternatives` into each result that makes a node
+(`Downloaded`, `FromCache`, `Seeded`, not a local file or a Pixelcade match); `ScrapeResultApplier` gives the created node that value and does no lookup,
+reads no store and adds no command for it. A node the applier does not touch (locked, a local image, a Pixelcade match), one from before this rule and one
+from a legacy import keep what they have until the slot is scraped again; a second scrape that finds nothing to do changes nothing and makes no undo step.
+The property's tooltip says so ("as of the last scrape of this slot"). Cost of the check: see "Measured cost" below.
 
 `MediaSelection`: one undo step (a `GDTransaction`) writes the record into the slot's node (created for a missing slot, typed with the
 record's own type, config ref set), `Locked` true, and the ScraperSystem / ScraperGame nodes if missing. A record filed under another game is
@@ -183,10 +194,10 @@ reserved).
   applied when it has stopped; a failure (cache in use ...) is logged, shown in a message dialog and the status line, and the dialog stays open.
 - **Closing** (button, Escape, title bar) cancels a running search and closes when the task has been delivered, so the cache is free when the dialog is
   gone; the project is not changed. When the project closes under it, it closes too.
-- **`HasAlternatives` of the node is not written.** `AlternativesFetch::Summarize` says whether the slot has more than one picture now and that is what a caller
-  could set the flag from, but a fetch changes nothing in the project by design, and writing a flag would be an undo step nobody asked for (or would be a
-  change outside undo). The mark of a cell does not depend on the flag: `AlternativeCounts` counts the pictures in the cache, which a fetch has filled, so
-  the mark is right after it (a test checks it). The flag stays what a scrape sets.
+- **`HasAlternatives` of the node is not written.** A fetch changes nothing in the project by design, and writing a flag would be an undo step nobody asked for
+  (or would be a change outside undo). The mark of a cell does not depend on the flag: `AlternativeCounts` counts the pictures in the cache, which a fetch has
+  filled, so the mark is right after it (a test checks it). The flag stays what a scrape sets (`AlternativesFetch::Summarize`'s `hasAlternatives` is only
+  the dialog's own summary of the cache).
 
 ### Bulk Classify
 

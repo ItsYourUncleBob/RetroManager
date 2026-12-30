@@ -141,7 +141,7 @@ TEST_CASE("CacheName: the snapshot uses the cache's names; a CacheName that is a
     }
     MediaCacheStore cache(fixture.cacheRoot);
     REQUIRE(cache.Load().has_value());
-    REQUIRE(ScrapeResultApplier::Apply(fixture.project.Document(), fixture.project.Stack(), run, cache).has_value());
+    REQUIRE(ScrapeResultApplier::Apply(fixture.project.Document(), fixture.project.Stack(), run).has_value());
     names.Add("snes", "Brand New", 9);
     auto again = ScrapeSnapshotBuilder::Build(fixture.project.Document(), {}, fixture.table, ScrapeSnapshotBuilder::Purpose::Scrape, &names);
     REQUIRE(again.has_value());
@@ -180,7 +180,7 @@ TEST_CASE("CacheName: two project games that share one cache name are applied as
         CHECK(slot.cacheName == "Mystic Quest");
     MediaCacheStore cache(fixture.cacheRoot);
     REQUIRE(cache.Load().has_value());
-    const auto applied = ScrapeResultApplier::Apply(fixture.project.Document(), fixture.project.Stack(), run, cache);
+    const auto applied = ScrapeResultApplier::Apply(fixture.project.Document(), fixture.project.Stack(), run);
     REQUIRE(applied.has_value());
     CHECK(applied->gamesCreated == 2);
     CHECK(applied->gameMediaCreated == 2);

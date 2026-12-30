@@ -367,6 +367,7 @@ ResolvedSlots ScrapedSlotResolver::ResolveGame(const RetroGame& game, bool full)
     SystemInfo& info = InfoOf(*system);
     resolved.systemId = SystemIdOf(*system);
     resolved.cacheRoot = m_cacheRoot;
+    resolved.defaultSource = m_defaultSource;
     const ScraperGame* scrapedGame = nullptr;
     if (const auto found = info.games.find(game.Id()); found != info.games.end())
         scrapedGame = found->second;

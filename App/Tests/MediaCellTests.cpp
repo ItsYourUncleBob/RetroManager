@@ -34,7 +34,7 @@ struct CellPipeline
         const ScrapeRunResult run = fixture.Run(snapshot, 2);
         MediaCacheStore cache(fixture.cacheRoot);
         REQUIRE(cache.Load().has_value());
-        auto applied = ScrapeResultApplier::Apply(fixture.project.Document(), fixture.project.Stack(), run, cache, "Scrape");
+        auto applied = ScrapeResultApplier::Apply(fixture.project.Document(), fixture.project.Stack(), run, "Scrape");
         REQUIRE(applied.has_value());
     }
 

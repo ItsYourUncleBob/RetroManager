@@ -4,9 +4,7 @@
 #include <format>
 #include <map>
 #include <memory>
-#include <set>
 
-#include "Scraper/Media/AlternativeCandidates.h"
 #include "Data/Games/GamesData.h"
 #include "Data/Games/RetroGame.h"
 #include "Data/Games/RetroSystem.h"
@@ -49,8 +47,7 @@ T* FindChild(GDItem& parent)
 class Session
 {
 public:
-    Session(GDDocument& document, GDTransaction& transaction, const MediaCacheStore& cache, ScrapeApplyReport& report)
-        : m_document(document), m_transaction(transaction), m_cache(cache), m_report(report)
+    Session(GDDocument& document, GDTransaction& transaction, ScrapeApplyReport& report) : m_document(document), m_transaction(transaction), m_report(report)
     {
     }
 
@@ -66,16 +63,14 @@ private:
     ScraperSystem* ScraperSystemOf(GDItem& scrapedData, RetroSystem& system);
     ScraperGame* ScraperGameOf(ScraperSystem& system, const ScrapeSlotResult& result);
     void SetText(GDObject& object, const char* property, const std::string& value);
-    void SetBool(GDObject& object, const char* property, bool value);
     bool Add(GDItem& parent, std::unique_ptr<GDItem> child);
     bool Remove(GDItem& item, bool cleared = false);
-    void ApplyGameResult(ScraperGame& game, const ScrapeSlotResult& result, std::set<ScraperGameMedia*>& touched);
+    void ApplyGameResult(ScraperGame& game, const ScrapeSlotResult& result);
     void ApplySystemResult(ScraperSystem& system, const ScrapeSlotResult& result);
     static void CopyMediaFields(ScraperMedia& media, const MediaRecord& record);
 
     GDDocument& m_document;
     GDTransaction& m_transaction;
-    const MediaCacheStore& m_cache;
     ScrapeApplyReport& m_report;
 };
 
@@ -147,17 +142,6 @@ void Session::SetText(GDObject& object, const char* property, const std::string&
     m_transaction.Execute(std::move(*set));
 }
 
-void Session::SetBool(GDObject& object, const char* property, bool value)
-{
-    auto set = GDSetPropertyCommand::Create(object, property, Value::From(value));
-    if (!set)
-    {
-        Note(std::format("{} could not be set: {}", property, set.error().ToString()));
-        return;
-    }
-    m_transaction.Execute(std::move(*set));
-}
-
 void Session::CopyMediaFields(ScraperMedia& media, const MediaRecord& record)
 {
     media.SetSourceUrl(record.sourceUrl.text);
@@ -168,7 +152,7 @@ void Session::CopyMediaFields(ScraperMedia& media, const MediaRecord& record)
     media.SetSource(record.Source());
 }
 
-void Session::ApplyGameResult(ScraperGame& game, const ScrapeSlotResult& result, std::set<ScraperGameMedia*>& touched)
+void Session::ApplyGameResult(ScraperGame& game, const ScrapeSlotResult& result)
 {
     // The node of the slot, if there is one.
     ScraperGameMedia* own = nullptr;
@@ -185,8 +169,7 @@ void Session::ApplyGameResult(ScraperGame& game, const ScrapeSlotResult& result,
     {
         if (own->Id() != result.staleNodeId)
         {
-            // It has a file (or the run did not know of it): left as it is.
-            touched.insert(own);
+            // It has a file (or the run did not know of it): left as it is, its HasAlternatives too (as of the last scrape of the slot).
             return;
         }
         // Its file was gone: it goes, and the new one (if any) takes its place.
@@ -209,13 +192,15 @@ void Session::ApplyGameResult(ScraperGame& game, const ScrapeSlotResult& result,
     created->SetMediaType(result.record.MediaType());
     created->SetConfigRefRef(ObjectRef{result.slotId, nullptr});
     CopyMediaFields(*created, result.record);
-    ScraperGameMedia* raw = created.get();
+    // What the run worked out with the rule of the Media tab's icon (ScrapeAlternativesPass); no lookup is made here. A result without it leaves the default.
+    if (result.alternativesKnown && result.hasAlternatives)
+    {
+        created->SetHasAlternatives(true);
+        ++m_report.gameMediaWithAlternatives;
+    }
     GDCreateCompleters::Complete(*created, m_document, game);
     if (Add(game, std::move(created)))
-    {
         ++m_report.gameMediaCreated;
-        touched.insert(raw);
-    }
 }
 
 void Session::ApplySystemResult(ScraperSystem& system, const ScrapeSlotResult& result)
@@ -277,7 +262,6 @@ void Session::Run(GDItem& scrapedData, GDItem& systems, const ScrapeRunResult& r
         if (system == nullptr)
             continue;
 
-        std::set<ScraperGameMedia*> touched;
         std::map<UniqueId, ScraperGame*> games;
         const auto gameFor = [&](const ScrapeSlotResult& result, bool create) -> ScraperGame* {
             if (const auto found = games.find(result.gameId); found != games.end())
@@ -310,7 +294,7 @@ void Session::Run(GDItem& scrapedData, GDItem& systems, const ScrapeRunResult& r
             ScraperGame* game = gameFor(*result, changesSomething);
             if (game == nullptr)
                 continue;
-            ApplyGameResult(*game, *result, touched);
+            ApplyGameResult(*game, *result);
         }
 
         // The name the game's cache records are stored under is fixed at its first scrape.
@@ -344,48 +328,13 @@ void Session::Run(GDItem& scrapedData, GDItem& systems, const ScrapeRunResult& r
                 ++m_report.gameIdsLearned;
             }
         }
-
-        // HasAlternatives: a picture other than the shown one in the cache.
-        for (ScraperGameMedia* media : touched)
-        {
-            if (media->Locked() || media->Source() == MediaSource::Local || media->Source() == MediaSource::Pixelcade)
-                continue;
-            const auto* owner = dynamic_cast<const ScraperGame*>(media->Owner());
-            const auto* retroGame = dynamic_cast<const RetroGame*>(owner != nullptr ? m_document.Find(owner->GameRef().id) : nullptr);
-            if (owner == nullptr || retroGame == nullptr)
-                continue;
-            const std::string name = owner->CacheName().empty() ? retroGame->Name() : owner->CacheName();
-            std::int32_t platform = 0;
-            bool platformKnown = false;
-            for (const ScrapeSlotResult* result : results)
-                if (result->hasRecord && result->gameId == owner->GameRef().id)
-                {
-                    platform = result->record.platform;
-                    platformKnown = true;
-                    break;
-                }
-            if (!platformKnown)
-                continue;
-            // The same rule as the icon of the Media tab (AlternativeCandidates), over what this step can see: the pictures in the cache other than the one the
-            // node shows. The icon also counts what ScreenScraper's answer and LaunchBox's index offer that is not downloaded, so it can be on while this is off.
-            AlternativeCandidates candidates(media->SourceUrl(), media->Crc());
-            for (const MediaRecord* record : m_cache.RecordsForGameAndType(platform, name, static_cast<std::int32_t>(media->MediaType())))
-                if (!record->isPeekedOnly && !record->storageLocation.text.empty() && record->storageLocation.text != media->StorageLocation())
-                    candidates.Add(record->sourceUrl.text, record->crc.text);
-            const bool wanted = candidates.Any();
-            if (media->HasAlternatives() != wanted)
-            {
-                SetBool(*media, "HasAlternatives", wanted);
-                ++m_report.hasAlternativesChanged;
-            }
-        }
     }
 }
 
 } // namespace
 
 std::expected<ScrapeApplyReport, Error> ScrapeResultApplier::Apply(GDDocument& document, GDCommandStack& stack, const ScrapeRunResult& run,
-                                                                    const MediaCacheStore& cache, std::string undoText)
+                                                                    std::string undoText)
 {
     ScrapeApplyReport report;
     GDItem* root = document.Root();
@@ -401,10 +350,10 @@ std::expected<ScrapeApplyReport, Error> ScrapeResultApplier::Apply(GDDocument& d
     try
     {
         GDTransaction transaction(stack, std::move(undoText));
-        Session session(document, transaction, cache, report);
+        Session session(document, transaction, report);
         session.Run(*scrapedData, *systems, run);
         const std::size_t changes = report.systemsCreated + report.gamesCreated + report.gameMediaCreated + report.systemMediaCreated + report.staleRemoved + report.cleared +
-                                    report.cacheNamesFixed + report.gameIdsLearned + report.hasAlternativesChanged;
+                                    report.cacheNamesFixed + report.gameIdsLearned;
         report.changed = changes > 0;
         if (report.changed)
             transaction.Commit();

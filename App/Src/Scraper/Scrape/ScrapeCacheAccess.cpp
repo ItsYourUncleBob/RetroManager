@@ -197,6 +197,31 @@ std::optional<ScreenScraperCacheGame> ScrapeCacheAccess::FindShardEntry(std::str
     return *entry;
 }
 
+std::vector<MediaRecord> ScrapeCacheAccess::RecordsForGameAndType(std::int32_t platform, std::string_view gameName, std::int32_t mediaType)
+{
+    const std::scoped_lock lock(m_mutex);
+    std::vector<MediaRecord> records;
+    for (const MediaRecord* record : m_media.RecordsForGameAndType(platform, gameName, mediaType))
+        records.push_back(*record);
+    return records;
+}
+
+std::vector<std::string> ScrapeCacheAccess::ShardMediaCrcs(std::string_view systemId, std::string_view gameName, std::string_view typeString)
+{
+    const std::scoped_lock lock(m_mutex);
+    std::vector<std::string> crcs;
+    auto shard = m_screenScraper.Shard(systemId);
+    if (!shard)
+        return crcs;
+    const ScreenScraperCacheGame* entry = (*shard)->Find(gameName);
+    if (entry == nullptr || !entry->found)
+        return crcs;
+    for (const ScreenScraperCacheMedia& media : entry->medias)
+        if (media.parent.text == "jeu" && media.type.text == typeString)
+            crcs.push_back(media.crc.text);
+    return crcs;
+}
+
 std::string ScrapeCacheAccess::ReserveLocation(std::string_view systemId, std::string_view folderName, std::string_view typeName, std::string_view extension)
 {
     const std::scoped_lock lock(m_mutex);

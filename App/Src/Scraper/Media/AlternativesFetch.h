@@ -68,7 +68,7 @@ public:
     // The result as ONE undo step ("Re-evaluate Best Matches") through the existing applier; slots that stay as they are cost no command. Nothing
     // is pushed when nothing changes.
     [[nodiscard]] static std::expected<ScrapeApplyReport, GenericData::Error> Apply(GenericData::GDDocument& document, GenericData::GDCommandStack& stack,
-                                                                                   const ScrapeRunResult& run, const MediaCacheStore& cache);
+                                                                                   const ScrapeRunResult& run);
 };
 
 } // namespace RetroManager

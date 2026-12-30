@@ -85,7 +85,7 @@ MediaCacheStore LoadCache(const fs::path& root)
 void ApplyRun(TestScrapeFixture& fixture, const ScrapeRunResult& run, const std::string& text = "Scrape")
 {
     const MediaCacheStore cache = LoadCache(fixture.cacheRoot);
-    auto applied = ScrapeResultApplier::Apply(fixture.project.Document(), fixture.project.Stack(), run, cache, text);
+    auto applied = ScrapeResultApplier::Apply(fixture.project.Document(), fixture.project.Stack(), run, text);
     REQUIRE_MESSAGE(applied.has_value(), std::string(applied ? "" : applied.error().Message()));
 }
 
@@ -157,7 +157,7 @@ TEST_CASE("Re-evaluate leaves a pick that stays the best untouched: no command i
     CHECK(run.slots[0].outcome == ScrapeOutcome::Unchanged);
     CHECK(run.counts.unchanged == 1);
     CHECK(pipeline.fixture.http.Total() == requests);
-    auto applied = ReevaluateBestMatches::Apply(pipeline.fixture.project.Document(), pipeline.fixture.project.Stack(), run, LoadCache(pipeline.fixture.cacheRoot));
+    auto applied = ReevaluateBestMatches::Apply(pipeline.fixture.project.Document(), pipeline.fixture.project.Stack(), run);
     REQUIRE(applied.has_value());
     CHECK_FALSE(applied->changed);
     CHECK(pipeline.fixture.project.Stack().Count() == stack);
@@ -176,7 +176,7 @@ TEST_CASE("Re-evaluate replaces a node when another candidate now ranks first, i
     const ScrapeRunResult run = pipeline.Reevaluate();
     REQUIRE(run.slots.size() == 1);
     CHECK(run.slots[0].outcome != ScrapeOutcome::Unchanged);
-    auto applied = ReevaluateBestMatches::Apply(pipeline.fixture.project.Document(), pipeline.fixture.project.Stack(), run, LoadCache(pipeline.fixture.cacheRoot));
+    auto applied = ReevaluateBestMatches::Apply(pipeline.fixture.project.Document(), pipeline.fixture.project.Stack(), run);
     REQUIRE(applied.has_value());
     CHECK(applied->changed);
     CHECK(pipeline.fixture.project.Stack().Count() == stack + 1);
@@ -255,7 +255,7 @@ TEST_CASE("Re-evaluate retries the primary type of a slot that a fallback filled
     REQUIRE(second->slots.size() == 1);
     CHECK(second->slots[0].outcome != ScrapeOutcome::Unchanged);
     CHECK(second->slots[0].outcome != ScrapeOutcome::Failed);
-    auto applied = ReevaluateBestMatches::Apply(fixture.project.Document(), fixture.project.Stack(), *second, LoadCache(fixture.cacheRoot));
+    auto applied = ReevaluateBestMatches::Apply(fixture.project.Document(), fixture.project.Stack(), *second);
     REQUIRE(applied.has_value());
     CHECK(applied->changed);
     ScraperGameMedia* replaced = NodeOf(fixture, *mystic, *slot);
