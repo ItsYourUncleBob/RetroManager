@@ -195,6 +195,12 @@ of the conversion and before the save; the save itself (a few seconds for a larg
 3. Choose the folder for the new project (it must not hold a project, and must not be the folder of an old file) and its name.
 4. Import. The new project opens; read the report in the Output panel.
 
+## Measured
+
+`RETRO_PERF=1 RetroManagerTests -tc="Legacy import*"` (Release) writes made-up files of 30 systems with 50,010 games and as many scraper games with three
+media records each (55 MB and 57 MB) and imports them: 7.7 s in all, 3.9 s to read and convert and 3.9 s to save and rename. Scraper games are
+matched through a hash map by ROM path (the made-up scraper games come in the reverse order of the games), so the work is linear.
+
 ## Limits
 
 - Everything is read into memory first (a 45 MB file of 17,000 games takes about 200 MB while it converts).
