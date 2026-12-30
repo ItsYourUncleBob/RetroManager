@@ -1,0 +1,542 @@
+{
+  "$type": "RetroScraperProject",
+  "GDEName": "Example Scraper",
+  "UniqueId": "0x000000000000103d",
+  "ChildOrderVal": "0",
+  "CreatedBy": "tester",
+  "IsChildListDirty": "false",
+  "ImageCacheRoot": "D:/Example/cache",
+  "ReferenceGameLocationRoot": "D:/Example/reference",
+  "OutputGameLocationRoot": "D:/Example/output/roms",
+  "FutureScraperOption": "x",
+  "Children": [
+    {
+      "$type": "RetroScraperConfig",
+      "GDEName": "Scraper Config",
+      "UniqueId": "0x0000000000001020",
+      "ChildOrderVal": "0",
+      "CreatedBy": "tester",
+      "IsChildListDirty": "false",
+      "RegionPriority": [
+        "kNorthAmerica",
+        "kEurope",
+        "kWorld"
+      ],
+      "DefaultSource": "kAny",
+      "ScreenScraperCacheRefreshDays": 14,
+      "Children": [
+        {
+          "$type": "RetroScraperSystemConfig",
+          "GDEName": "Console Systems",
+          "UniqueId": "0x000000000000101f",
+          "ChildOrderVal": "0",
+          "CreatedBy": "tester",
+          "IsChildListDirty": "false",
+          "Category": "kConsole",
+          "SpecificSystems": [
+            "kSnes",
+            "kMegadrive",
+            "kNotAPlatform"
+          ],
+          "Children": [
+            {
+              "$type": "RetroScraperGameConfig",
+              "GDEName": "Games",
+              "UniqueId": "0x000000000000101c",
+              "ChildOrderVal": "0",
+              "CreatedBy": "tester",
+              "IsChildListDirty": "false",
+              "Children": [
+                {
+                  "$type": "RetroScraperGameMediaConfig",
+                  "GDEName": "Box Front",
+                  "UniqueId": "0x0000000000001017",
+                  "ChildOrderVal": "0",
+                  "CreatedBy": "tester",
+                  "IsChildListDirty": "false",
+                  "MediaType": "kBoxFront",
+                  "OutputTag": "boxart",
+                  "Priority": "kHigh",
+                  "Source": "kAny",
+                  "RegionOverride": "kAny",
+                  "PreferredDimensions": {
+                    "x": 300,
+                    "y": 400
+                  },
+                  "DimensionTolerance": 1.5,
+                  "DimensionMatchMode": "kDensity",
+                  "Children": [
+                    {
+                      "$type": "GameMediaFallback",
+                      "GDEName": "Box Fallback",
+                      "UniqueId": "0x0000000000001016",
+                      "ChildOrderVal": "0",
+                      "CreatedBy": "tester",
+                      "IsChildListDirty": "false",
+                      "MediaType": "kBoxFront",
+                      "Source": "kLaunchBoxFirst",
+                      "RegionOverride": "kNorthAmerica",
+                      "PreferredDimensions": {
+                        "x": 0,
+                        "y": 0
+                      },
+                      "DimensionTolerance": 1.5,
+                      "DimensionMatchMode": "kPreferSmallest"
+                    }
+                  ]
+                },
+                {
+                  "$type": "RetroScraperGameMediaConfig",
+                  "GDEName": "Marquee",
+                  "UniqueId": "0x0000000000001018",
+                  "ChildOrderVal": "0",
+                  "CreatedBy": "tester",
+                  "IsChildListDirty": "false",
+                  "MediaType": "kMarquee",
+                  "OutputTag": "marquee",
+                  "Priority": "kNormal",
+                  "Source": "kAny",
+                  "RegionOverride": "kAny",
+                  "PreferredDimensions": {
+                    "x": 800,
+                    "y": 0
+                  },
+                  "DimensionTolerance": 1.5,
+                  "DimensionMatchMode": "kDensity"
+                },
+                {
+                  "$type": "ShaderProcessedGameImageConfig",
+                  "GDEName": "Shader Slot",
+                  "UniqueId": "0x000000000000101a",
+                  "ChildOrderVal": "0",
+                  "CreatedBy": "tester",
+                  "IsChildListDirty": "false",
+                  "MediaType": "kBoxFront",
+                  "Children": [
+                    {
+                      "$type": "ShaderEffectImageOp",
+                      "GDEName": "Blur",
+                      "UniqueId": "0x0000000000001019",
+                      "ChildOrderVal": "0",
+                      "CreatedBy": "tester",
+                      "IsChildListDirty": "false"
+                    }
+                  ]
+                },
+                {
+                  "$type": "RetroScraperGameMixConfig",
+                  "GDEName": "Marquee Mix",
+                  "UniqueId": "0x000000000000101b",
+                  "ChildOrderVal": "0",
+                  "CreatedBy": "tester",
+                  "IsChildListDirty": "false",
+                  "OutputTag": "marquee-mix",
+                  "Mix": "4138"
+                }
+              ]
+            },
+            {
+              "$type": "RetroScraperSystemMediaConfig",
+              "GDEName": "System Logo",
+              "UniqueId": "0x000000000000101e",
+              "ChildOrderVal": "0",
+              "CreatedBy": "tester",
+              "IsChildListDirty": "false",
+              "MediaType": "kSystemLogo",
+              "Source": "kAny",
+              "RegionOverride": "kAny",
+              "PreferredDimensions": {
+                "x": 0,
+                "y": 0
+              },
+              "DimensionTolerance": 1.5,
+              "DimensionMatchMode": "kDensity",
+              "Children": [
+                {
+                  "$type": "StaticFileFallback",
+                  "GDEName": "Static Logo",
+                  "UniqueId": "0x000000000000101d",
+                  "ChildOrderVal": "0",
+                  "CreatedBy": "tester",
+                  "IsChildListDirty": "false",
+                  "MediaType": "kSystemLogo",
+                  "MediaFile": "D:/Example/logos/system.png",
+                  "Source": "kAny",
+                  "RegionOverride": "kAny",
+                  "PreferredDimensions": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "DimensionTolerance": 1.5,
+                  "DimensionMatchMode": "kDensity"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "$type": "MixData",
+      "GDEName": "Mixes",
+      "UniqueId": "0x000000000000102e",
+      "ChildOrderVal": "0",
+      "CreatedBy": "tester",
+      "IsChildListDirty": "false",
+      "Children": [
+        {
+          "$type": "MixImage",
+          "GDEName": "Marquee Mix",
+          "UniqueId": "0x000000000000102a",
+          "ChildOrderVal": "0",
+          "CreatedBy": "tester",
+          "IsChildListDirty": "false",
+          "CanvasPixelSize": {
+            "x": 1280,
+            "y": 360
+          },
+          "Children": [
+            {
+              "$type": "MixLayer",
+              "GDEName": "Box",
+              "UniqueId": "0x0000000000001026",
+              "ChildOrderVal": "0",
+              "CreatedBy": "tester",
+              "IsChildListDirty": "false",
+              "MediaConfig": "4119",
+              "TextureFilter": "kLinear",
+              "Components": [
+                {
+                  "$type": "GDETransformComponent",
+                  "GDEName": "Transform",
+                  "UniqueId": "0x0000000000001021",
+                  "ChildOrderVal": "0",
+                  "CreatedBy": "tester",
+                  "IsChildListDirty": "false",
+                  "Pos": {
+                    "x": 10,
+                    "y": 20
+                  },
+                  "Anchor": {
+                    "x": 0.5,
+                    "y": 0.5
+                  },
+                  "Origin": {
+                    "x": 0.5,
+                    "y": 0.5
+                  },
+                  "Rotation": 15.0,
+                  "Scale": {
+                    "x": 1.5,
+                    "y": 1.5
+                  },
+                  "SizeMode": "kFit",
+                  "FitSize": {
+                    "x": 200,
+                    "y": 100
+                  }
+                },
+                {
+                  "$type": "GDEDisplayComponent",
+                  "GDEName": "Display",
+                  "UniqueId": "0x0000000000001022",
+                  "ChildOrderVal": "0",
+                  "CreatedBy": "tester",
+                  "IsChildListDirty": "false",
+                  "Visible": "true",
+                  "Opacity": 0.75,
+                  "ZIndex": 2.0
+                }
+              ],
+              "Children": [
+                {
+                  "$type": "GDEImageClip",
+                  "GDEName": "Clip",
+                  "UniqueId": "0x0000000000001023",
+                  "ChildOrderVal": "0",
+                  "CreatedBy": "tester",
+                  "IsChildListDirty": "false",
+                  "Anchor": "kCenter",
+                  "Size": {
+                    "x": 64,
+                    "y": 32
+                  }
+                },
+                {
+                  "$type": "GDEImageResize",
+                  "GDEName": "Resize",
+                  "UniqueId": "0x0000000000001024",
+                  "ChildOrderVal": "0",
+                  "CreatedBy": "tester",
+                  "IsChildListDirty": "false",
+                  "Method": "kBilinear",
+                  "TargetWidth": 128,
+                  "TargetHeight": 64,
+                  "ScaleWidth": 0.5,
+                  "ScaleHeight": 0.5
+                },
+                {
+                  "$type": "GDEImageTransform",
+                  "GDEName": "Move",
+                  "UniqueId": "0x0000000000001025",
+                  "ChildOrderVal": "0",
+                  "CreatedBy": "tester",
+                  "IsChildListDirty": "false",
+                  "Translation": {
+                    "x": 3,
+                    "y": 4
+                  },
+                  "Rotation": 1.0
+                }
+              ]
+            },
+            {
+              "$type": "MixLayer",
+              "GDEName": "Gone Target",
+              "UniqueId": "0x0000000000001027",
+              "ChildOrderVal": "0",
+              "CreatedBy": "tester",
+              "IsChildListDirty": "false",
+              "MediaConfig": "99999",
+              "TextureFilter": "kNearest",
+              "Components": []
+            },
+            {
+              "$type": "MixImageFallback",
+              "GDEName": "Fallback Canvas",
+              "UniqueId": "0x0000000000001029",
+              "ChildOrderVal": "0",
+              "CreatedBy": "tester",
+              "IsChildListDirty": "false",
+              "CanvasPixelSize": {
+                "x": 640,
+                "y": 480
+              },
+              "Children": [
+                {
+                  "$type": "MixLayer",
+                  "GDEName": "Fallback Layer",
+                  "UniqueId": "0x0000000000001028",
+                  "ChildOrderVal": "0",
+                  "CreatedBy": "tester",
+                  "IsChildListDirty": "false",
+                  "MediaConfig": "4120",
+                  "TextureFilter": "kLinear",
+                  "Components": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "$type": "RetroScraperStaticImageConfig",
+          "GDEName": "Frame",
+          "UniqueId": "0x000000000000102d",
+          "ChildOrderVal": "0",
+          "CreatedBy": "tester",
+          "IsChildListDirty": "false",
+          "ImagePath": "D:/Example/frames/frame.png"
+        },
+        {
+          "$type": "MixMediaSources",
+          "GDEName": "Mix Sources",
+          "UniqueId": "0x000000000000102c",
+          "ChildOrderVal": "0",
+          "CreatedBy": "tester",
+          "IsChildListDirty": "false",
+          "Children": [
+            {
+              "$type": "MixGameMediaSource",
+              "GDEName": "Wheel Source",
+              "UniqueId": "0x000000000000102b",
+              "ChildOrderVal": "0",
+              "CreatedBy": "tester",
+              "IsChildListDirty": "false",
+              "MediaType": "kWheel",
+              "Source": "kAny",
+              "RegionOverride": "kAny",
+              "PreferredDimensions": {
+                "x": 0,
+                "y": 0
+              },
+              "DimensionTolerance": 1.5,
+              "DimensionMatchMode": "kDensity"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "$type": "ScrapedData",
+      "GDEName": "Scraped",
+      "UniqueId": "0x000000000000103c",
+      "ChildOrderVal": "0",
+      "CreatedBy": "tester",
+      "IsChildListDirty": "false",
+      "Children": [
+        {
+          "$type": "RetroScraperSystem",
+          "GDEName": "snes",
+          "UniqueId": "0x0000000000001038",
+          "ChildOrderVal": "0",
+          "CreatedBy": "tester",
+          "IsChildListDirty": "false",
+          "System": "kSnes",
+          "Children": [
+            {
+              "$type": "RetroScraperGame",
+              "GDEName": "Alpha Quest",
+              "UniqueId": "0x0000000000001031",
+              "ChildOrderVal": "0",
+              "CreatedBy": "tester",
+              "IsChildListDirty": "false",
+              "RomPath": "./Alpha Quest.sfc",
+              "GameName": "Alpha Quest",
+              "Crc32": "AABBCCDD",
+              "Md5": "0123456789abcdef0123456789abcdef",
+              "ScreenScraperGameId": "1111",
+              "ProcessedImageTags": {
+                "boxart": "tag"
+              },
+              "Children": [
+                {
+                  "$type": "RetroScraperGameMedia",
+                  "GDEName": "BoxFront",
+                  "UniqueId": "0x000000000000102f",
+                  "ChildOrderVal": "0",
+                  "CreatedBy": "tester",
+                  "IsChildListDirty": "false",
+                  "MediaType": "kBoxFront",
+                  "SourceUrl": "https://example.invalid/a.png",
+                  "Crc": "1234abcd",
+                  "Region": "us",
+                  "StorageLocation": "Alpha Quest/boxfront.png",
+                  "FileSize": "0x0000000000001000",
+                  "Source": "kScreenScraper",
+                  "ConfigRef": "4119",
+                  "Locked": "true",
+                  "HasAlternatives": "true"
+                },
+                {
+                  "$type": "RetroScraperGameMedia",
+                  "GDEName": "Marquee",
+                  "UniqueId": "0x0000000000001030",
+                  "ChildOrderVal": "0",
+                  "CreatedBy": "tester",
+                  "IsChildListDirty": "false",
+                  "MediaType": "kMarquee",
+                  "Source": "kLocal",
+                  "StorageLocation": "D:/Example/local/alpha-marquee.png",
+                  "FileSize": "0x0000000000000200",
+                  "ConfigRef": "424242"
+                }
+              ]
+            },
+            {
+              "$type": "RetroScraperGame",
+              "GDEName": "Beta Racer",
+              "UniqueId": "0x0000000000001033",
+              "ChildOrderVal": "0",
+              "CreatedBy": "tester",
+              "IsChildListDirty": "false",
+              "RomPath": ".\\Beta Racer.sfc",
+              "GameName": "Beta Racer",
+              "Crc32": "11223344",
+              "ScreenScraperGameId": "2222",
+              "Children": [
+                {
+                  "$type": "RetroScraperGameMedia",
+                  "GDEName": "BoxFront",
+                  "UniqueId": "0x0000000000001032",
+                  "ChildOrderVal": "0",
+                  "CreatedBy": "tester",
+                  "IsChildListDirty": "false",
+                  "MediaType": "kBoxFront",
+                  "Source": "kLaunchBoxFirst",
+                  "StorageLocation": "Beta Racer/boxfront.png",
+                  "FileSize": "0x0000000000000800"
+                }
+              ]
+            },
+            {
+              "$type": "RetroScraperGame",
+              "GDEName": "Gamma Blaster",
+              "UniqueId": "0x0000000000001034",
+              "ChildOrderVal": "0",
+              "CreatedBy": "tester",
+              "IsChildListDirty": "false",
+              "RomPath": "./gamma blaster.sfc",
+              "GameName": "Gamma Blaster",
+              "Children": []
+            },
+            {
+              "$type": "RetroScraperGame",
+              "GDEName": "Missing",
+              "UniqueId": "0x0000000000001036",
+              "ChildOrderVal": "0",
+              "CreatedBy": "tester",
+              "IsChildListDirty": "false",
+              "RomPath": "./No Such Game.sfc",
+              "GameName": "Missing",
+              "Children": [
+                {
+                  "$type": "RetroScraperGameMedia",
+                  "GDEName": "BoxFront",
+                  "UniqueId": "0x0000000000001035",
+                  "ChildOrderVal": "0",
+                  "CreatedBy": "tester",
+                  "IsChildListDirty": "false",
+                  "MediaType": "kBoxFront",
+                  "StorageLocation": "Missing/boxfront.png"
+                }
+              ]
+            },
+            {
+              "$type": "RetroScraperSystemMedia",
+              "GDEName": "SystemLogo",
+              "UniqueId": "0x0000000000001037",
+              "ChildOrderVal": "0",
+              "CreatedBy": "tester",
+              "IsChildListDirty": "false",
+              "MediaType": "kSystemLogo",
+              "Source": "kScreenScraper",
+              "StorageLocation": "snes/logo.png",
+              "FileSize": "0x0000000000000100"
+            }
+          ]
+        },
+        {
+          "$type": "RetroScraperSystem",
+          "GDEName": "gba",
+          "UniqueId": "0x000000000000103a",
+          "ChildOrderVal": "0",
+          "CreatedBy": "tester",
+          "IsChildListDirty": "false",
+          "System": "kGba",
+          "Children": [
+            {
+              "$type": "RetroScraperGame",
+              "GDEName": "Nope",
+              "UniqueId": "0x0000000000001039",
+              "ChildOrderVal": "0",
+              "CreatedBy": "tester",
+              "IsChildListDirty": "false",
+              "RomPath": "./nope.gba",
+              "GameName": "Nope"
+            }
+          ]
+        },
+        {
+          "$type": "RetroScraperSystem",
+          "GDEName": "weird",
+          "UniqueId": "0x000000000000103b",
+          "ChildOrderVal": "0",
+          "CreatedBy": "tester",
+          "IsChildListDirty": "false",
+          "System": "kNotAPlatform",
+          "Children": []
+        }
+      ]
+    }
+  ]
+}

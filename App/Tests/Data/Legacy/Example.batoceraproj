@@ -1,0 +1,282 @@
+{
+  "$type": "BatoceraProject",
+  "GDEName": "Example Collection",
+  "UniqueId": "0x0000000000001015",
+  "ChildOrderVal": "0",
+  "CreatedBy": "tester",
+  "IsChildListDirty": "false",
+  "ProjectName": "Example Collection",
+  "PixelcadeMarqueesSourcePath": "D:/Example/pixelcade",
+  "TargetRomsPath": "D:/Example/target/roms",
+  "FutureProjectOption": "x",
+  "Children": [
+    {
+      "$type": "BatoceraConfig",
+      "GDEName": "Config",
+      "UniqueId": "0x0000000000001006",
+      "ChildOrderVal": "0",
+      "CreatedBy": "tester",
+      "IsChildListDirty": "false",
+      "Children": [
+        {
+          "$type": "BatoceraImageRef",
+          "GDEName": "Example Image",
+          "UniqueId": "0x0000000000001003",
+          "ChildOrderVal": "0",
+          "CreatedBy": "tester",
+          "IsChildListDirty": "false",
+          "UseInImport": "true",
+          "UseForShare": "false",
+          "UseForRoms": "false",
+          "UseForMetaData": "false",
+          "UseForBoot": "true",
+          "Filename": "D:/Example/example.img",
+          "MetaDataMode": "kInclude"
+        },
+        {
+          "$type": "BatoceraShareRef",
+          "GDEName": "Example Share",
+          "UniqueId": "0x0000000000001002",
+          "ChildOrderVal": "0",
+          "CreatedBy": "tester",
+          "IsChildListDirty": "false",
+          "UseInImport": "true",
+          "UseForShare": "true",
+          "UseForRoms": "true",
+          "UseForMetaData": "true",
+          "UseForBoot": "false",
+          "ShareFolder": "D:/Example/share",
+          "MediaSearchPattern": "media/{system}/{rom}",
+          "MetaDataMode": "kExclude",
+          "Children": [
+            {
+              "$type": "MetaDataMapEntry",
+              "GDEName": "Entry 1",
+              "UniqueId": "0x0000000000001001",
+              "ChildOrderVal": "0",
+              "CreatedBy": "tester",
+              "IsChildListDirty": "false",
+              "SrcTag": "desc",
+              "DstTag": "description"
+            }
+          ]
+        },
+        {
+          "$type": "BatoceraPlatform",
+          "GDEName": "Plat 1",
+          "UniqueId": "0x0000000000001004",
+          "ChildOrderVal": "0",
+          "CreatedBy": "tester",
+          "IsChildListDirty": "false",
+          "Platform": "kSnes"
+        },
+        {
+          "$type": "BatoceraPlatform",
+          "GDEName": "Plat 2",
+          "UniqueId": "0x0000000000001005",
+          "ChildOrderVal": "0",
+          "CreatedBy": "tester",
+          "IsChildListDirty": "false",
+          "Platform": "kNes"
+        }
+      ]
+    },
+    {
+      "$type": "BatoceraSystem",
+      "GDEName": "snes",
+      "UniqueId": "0x000000000000100c",
+      "ChildOrderVal": "0",
+      "CreatedBy": "tester",
+      "IsChildListDirty": "false",
+      "IsIncluded": "true",
+      "MaxGamesToKeep": 10,
+      "Children": [
+        {
+          "$type": "BatoceraGame",
+          "GDEName": "Alpha Quest",
+          "UniqueId": "0x0000000000001007",
+          "ChildOrderVal": "0",
+          "CreatedBy": "tester",
+          "IsChildListDirty": "false",
+          "Name": "Alpha Quest",
+          "RomPath": "./Alpha Quest.sfc",
+          "IsIncluded": "true",
+          "Description": "A made-up adventure.",
+          "Rating": 0.8,
+          "ReleaseDate": "19950312",
+          "Developer": "Example Dev",
+          "Publisher": "Example Pub",
+          "Genre": "Adventure",
+          "GenreId": 2,
+          "Players": "1-2",
+          "Language": "en",
+          "Region": "us",
+          "PlayMode": "Single",
+          "Family": "Quest",
+          "SortName": "Alpha Quest",
+          "Tags": "a,b",
+          "ScreenScraperId": 1111,
+          "GameId": 7,
+          "Crc32": "AABBCCDD",
+          "Md5": "0123456789abcdef0123456789abcdef",
+          "CheevosHash": "hash1",
+          "CheevosId": 5,
+          "IsFavorite": "true",
+          "IsHidden": "false",
+          "IsKidGame": "true",
+          "PlayCount": 3,
+          "LastPlayed": "20240102T030405",
+          "GameTime": 120,
+          "MultiDisk": "no",
+          "MakeFavorite": "true",
+          "MakeKidGame": "false",
+          "OurRanking": 4,
+          "ImagePath": "media/Alpha Quest-image.png",
+          "ThumbnailPath": "./media/Alpha Quest-thumb.png",
+          "MarqueePath": "D:/Example/marquees/alpha.png",
+          "VideoPath": "../video/alpha.mp4",
+          "ManualPath": "manuals/alpha.pdf",
+          "SourceImageForRom": "4098",
+          "SourceImageForImagePath": "4098",
+          "CustomMediaPaths": {
+            "extra": "media/alpha-extra.png"
+          }
+        },
+        {
+          "$type": "BatoceraGame",
+          "GDEName": "Beta Racer",
+          "UniqueId": "0x0000000000001008",
+          "ChildOrderVal": "0",
+          "CreatedBy": "tester",
+          "IsChildListDirty": "false",
+          "Name": "Beta Racer",
+          "RomPath": "./Beta Racer.sfc",
+          "IsIncluded": "false",
+          "Description": "A made-up racing game.",
+          "ReleaseDate": "1996-07-01"
+        },
+        {
+          "$type": "BatoceraGame",
+          "GDEName": "Beta Racer (copy)",
+          "UniqueId": "0x0000000000001009",
+          "ChildOrderVal": "0",
+          "CreatedBy": "tester",
+          "IsChildListDirty": "false",
+          "Name": "Beta Racer (copy)",
+          "RomPath": "./Beta Racer.sfc",
+          "IsIncluded": "true",
+          "Description": "Same ROM path as Beta Racer."
+        },
+        {
+          "$type": "BatoceraGame",
+          "GDEName": "Gamma Blaster",
+          "UniqueId": "0x000000000000100a",
+          "ChildOrderVal": "0",
+          "CreatedBy": "tester",
+          "IsChildListDirty": "false",
+          "RomPath": "Gamma Blaster.sfc",
+          "UnknownGameProperty": "x",
+          "IsIncluded": "true"
+        },
+        {
+          "$type": "BatoceraGame",
+          "GDEName": "Delta Puzzle",
+          "UniqueId": "0x000000000000100b",
+          "ChildOrderVal": "0",
+          "CreatedBy": "tester",
+          "IsChildListDirty": "false"
+        }
+      ]
+    },
+    {
+      "$type": "BatoceraSystem",
+      "GDEName": "megadrive",
+      "UniqueId": "0x000000000000100f",
+      "ChildOrderVal": "0",
+      "CreatedBy": "tester",
+      "IsChildListDirty": "false",
+      "IsIncluded": "true",
+      "MaxGamesToKeep": 0,
+      "Children": [
+        {
+          "$type": "BatoceraGame",
+          "GDEName": "Epsilon Run",
+          "UniqueId": "0x000000000000100d",
+          "ChildOrderVal": "0",
+          "CreatedBy": "tester",
+          "IsChildListDirty": "false",
+          "Name": "Epsilon Run",
+          "RomPath": "./Epsilon Run.md",
+          "IsIncluded": "true",
+          "ReleaseDate": "not a date"
+        },
+        {
+          "$type": "BatoceraGame",
+          "GDEName": "Zeta Fighter",
+          "UniqueId": "0x000000000000100e",
+          "ChildOrderVal": "0",
+          "CreatedBy": "tester",
+          "IsChildListDirty": "false",
+          "Name": "Zeta Fighter",
+          "RomPath": "./Zeta Fighter.md",
+          "IsIncluded": "true"
+        }
+      ]
+    },
+    {
+      "$type": "BatoceraSystem",
+      "GDEName": "nes",
+      "UniqueId": "0x0000000000001011",
+      "ChildOrderVal": "0",
+      "CreatedBy": "tester",
+      "IsChildListDirty": "false",
+      "IsIncluded": "false",
+      "Children": [
+        {
+          "$type": "BatoceraGame",
+          "GDEName": "Eta Jump",
+          "UniqueId": "0x0000000000001010",
+          "ChildOrderVal": "0",
+          "CreatedBy": "tester",
+          "IsChildListDirty": "false",
+          "Name": "Eta Jump",
+          "RomPath": "./Eta Jump.nes",
+          "IsIncluded": "true"
+        }
+      ]
+    },
+    {
+      "$type": "BatoceraSystem",
+      "GDEName": "xyzsystem",
+      "UniqueId": "0x0000000000001014",
+      "ChildOrderVal": "0",
+      "CreatedBy": "tester",
+      "IsChildListDirty": "false",
+      "IsIncluded": "true",
+      "Children": [
+        {
+          "$type": "BatoceraGame",
+          "GDEName": "Lost Game",
+          "UniqueId": "0x0000000000001012",
+          "ChildOrderVal": "0",
+          "CreatedBy": "tester",
+          "IsChildListDirty": "false",
+          "Name": "Lost Game",
+          "RomPath": "./Lost.bin",
+          "IsIncluded": "true"
+        },
+        {
+          "$type": "BatoceraGame",
+          "GDEName": "Lost Game 2",
+          "UniqueId": "0x0000000000001013",
+          "ChildOrderVal": "0",
+          "CreatedBy": "tester",
+          "IsChildListDirty": "false",
+          "Name": "Lost Game 2",
+          "RomPath": "./Lost2.bin",
+          "IsIncluded": "true"
+        }
+      ]
+    }
+  ]
+}
