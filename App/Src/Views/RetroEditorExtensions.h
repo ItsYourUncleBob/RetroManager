@@ -21,6 +21,7 @@ class RetroImageBrowserHost;
 class RetroLegacyImportCommands;
 class RetroBulkCommands;
 class RetroGamesTablePanel;
+class RetroHelpCommands;
 class RetroMediaPanel;
 class RetroMissingMediaDecorator;
 class RetroMixCommands;
@@ -72,6 +73,8 @@ public:
     RetroLegacyImportCommands& LegacyImport() { return *m_legacy; }
     // Write Gamelist To Source (Collection menu, the context menu of a folder source).
     RetroSourceGameListCommands& SourceGameLists() { return *m_sourceLists; }
+    // RetroManager Help and the About information (Help menu).
+    RetroHelpCommands& Help() { return *m_help; }
     RetroExportCommands& Export() { return *m_export; }
     // The scraping commands (Scrape Project, Fill ScreenScraper Cache, the account dialog ...).
     RetroScrapeCommands& Scrape() { return *m_scrape; }
@@ -115,6 +118,7 @@ private:
     std::unique_ptr<RetroBulkCommands> m_bulk;
     std::unique_ptr<RetroLegacyImportCommands> m_legacy;
     std::unique_ptr<RetroSourceGameListCommands> m_sourceLists;
+    std::unique_ptr<RetroHelpCommands> m_help;
     std::unique_ptr<RetroExportCommands> m_export;
     std::unique_ptr<RetroScrapeCommands> m_scrape;
     std::unique_ptr<RetroMixCommands> m_mix;
