@@ -221,6 +221,27 @@ system table are reported and skipped. The scrape cache folder is carried over a
 the full mapping. The first run on a real project is the real check: the format was written down from the old tools' code, not from a
 trial.
 
+## Writing a game list back to a source
+
+**Collection > Write Gamelist To Source** writes a `gamelist.xml` for each system of the selected folder source (every folder source when none is
+selected; it is also in the context menu of a folder source) into the source's roms folder, from the project's games of that source, with the
+tags of the export's game list and paths relative to the system folder. It asks first and says how many systems and games and which folders. A
+`gamelist.xml` that is there is replaced; it is copied to `gamelist.xml.bak` first, but only when no `gamelist.xml.bak` exists, so the first
+original is never lost. A disk-image source is never written and a folder that does not exist is reported and not created. The project is not
+changed. See `Docs/Design/Destinations.md` for what the destination kinds mean.
+
+## Help and licences
+
+**Help > RetroManager Help** shows the help pages (`App/Assets/Help`, Markdown) in a window with links and Back. **Help > About** shows the version, the
+licence line and a **Licence Notices** button that opens `THIRD-PARTY-NOTICES.md`.
+
+## Packaging
+
+`Tools\Package.ps1` builds Win64-Release, runs the tests (unless `-SkipTests`) and assembles `Build\Package\RetroManager-<version>\` (with `-Zip`
+also a zip): the program, the assets and help pages, `LICENSE`, `THIRD-PARTY-NOTICES.md`, `README.md` and the licence texts of the third-party
+components in `Licenses\`. It prints the files with their sizes. **If the git-ignored developer credentials header exists, the Release program has
+the developer's ScreenScraper credentials compiled in**; the script prints a warning and you decide who gets the package.
+
 ## Layout
 
 | Path | Content |
@@ -237,8 +258,8 @@ trial.
 | `App/Assets` | Icons and data files the application needs |
 | `App/Tests` | Tests, test data, the performance measurement program |
 | `Docs` | Design documents, plans, task documents |
-| `Tools` | Build and check scripts |
+| `Tools` | Build, check and package scripts |
 
 ## Licence
 
-MIT, see `LICENSE`. No games, ROMs, BIOS files or game media are part of this repository.
+MIT, see `LICENSE`; the third-party components and their licences are in `THIRD-PARTY-NOTICES.md`. No games, ROMs, BIOS files or game media are part of this repository.

@@ -99,6 +99,18 @@ file(GLOB_RECURSE RetroUiSources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Views/*.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Views/*.cpp")
 add_library(RetroManagerUi STATIC ${RetroUiSources})
+
+# The version Help > About shows: `git describe --always --dirty` of this repository at configure time ("unknown" without git).
+find_package(Git QUIET)
+set(RetroGitDescribe "unknown")
+if(GIT_FOUND)
+    execute_process(COMMAND ${GIT_EXECUTABLE} -C "${CMAKE_CURRENT_SOURCE_DIR}" describe --always --dirty
+        OUTPUT_VARIABLE RetroGitDescribeOut OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET RESULT_VARIABLE RetroGitDescribeResult)
+    if(RetroGitDescribeResult EQUAL 0 AND NOT RetroGitDescribeOut STREQUAL "")
+        set(RetroGitDescribe "${RetroGitDescribeOut}")
+    endif()
+endif()
+set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/App/Src/Views/RetroHelpCommands.cpp" PROPERTIES COMPILE_DEFINITIONS "RETRO_GIT_DESCRIBE=\"${RetroGitDescribe}\"")
 target_link_libraries(RetroManagerUi PUBLIC RetroManagerCore GDEditor PRIVATE GDWarnings)
 
 # RetroManager: the program (App/Src/RetroManager). The data classes register themselves from static initialisers, so the whole archive
@@ -110,6 +122,9 @@ add_executable(RetroManager ${RetroProgramSources})
 target_link_libraries(RetroManager PRIVATE RetroManagerUi GDEditor "$<LINK_LIBRARY:WHOLE_ARCHIVE,RetroManagerCore>" GDCore GDWarnings)
 target_compile_definitions(RetroManager PRIVATE GD_ASSETS_ROOT="${GD_ASSETS_ROOT_DIR}"
     RETRO_ASSETS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/App/Assets")
+# The licence notices go beside the program (Help > About opens them from there or from the source tree).
+add_custom_command(TARGET RetroManager POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/THIRD-PARTY-NOTICES.md" "$<TARGET_FILE_DIR:RetroManager>")
 if(WIN32)
     # A GUI-subsystem program with the standard main() entry; the launcher attaches the parent console.
     set_target_properties(RetroManager PROPERTIES WIN32_EXECUTABLE TRUE)
