@@ -18,8 +18,8 @@ int main(int argc, char** argv)
     launch.editor.rootClassName = "RetroProject";
     // No organisation: the user settings go under the application name alone.
     launch.buildTimeAssetsRoot = GD_ASSETS_ROOT;
-    // The application's own assets (class icons, the window icon, the system table): the source-tree folder, else "App/Assets"
-    // beside or above the executable.
+    // The application's own assets (class icons, the window icon, the system table): "App/Assets" beside or above the
+    // executable (a package carries its own copy), else the source-tree folder compiled in.
     launch.buildTimeApplicationAssetsRoot = RETRO_ASSETS_DIR;
     launch.applicationAssetsFolderName = RetroManager::RetroStartup::AssetsFolderName;
     launch.editor.application.windowIconFile = RetroManager::RetroStartup::WindowIconFile;

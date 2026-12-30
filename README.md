@@ -229,7 +229,7 @@ licence line and a **Licence Notices** button that opens `THIRD-PARTY-NOTICES.md
 ## Packaging
 
 `Tools\Package.ps1` builds Win64-Release, runs the tests (unless `-SkipTests`) and assembles `Build\Package\RetroManager-<version>\` (with `-Zip`
-also a zip): the program, the assets and help pages, `LICENSE`, `THIRD-PARTY-NOTICES.md`, `README.md` and the licence texts of the third-party
+also a zip): the program, the assets and help pages (the program reads the `Assets` and `App\Assets` folders beside it first, and the source tree it was built from only when they are missing), `LICENSE`, `THIRD-PARTY-NOTICES.md`, `README.md` and the licence texts of the third-party
 components in `Licenses\`. It prints the files with their sizes. **If the git-ignored developer credentials header exists, the Release program has
 the developer's ScreenScraper credentials compiled in**; the script prints a warning and you decide who gets the package.
 

@@ -117,6 +117,14 @@ foreach ($component in $licences.Keys) {
     }
 }
 
+# --- the assets the program reads beside its exe (it prefers these over any source tree) ---------------------------------------------
+foreach ($needed in @('Assets\Fonts', 'App\Assets\Data\Systems.json', 'App\Assets\Help')) {
+    if (-not (Test-Path -LiteralPath (Join-Path $target $needed))) {
+        Remove-Item -Recurse -Force $target
+        throw "The package lacks '$needed', which the program looks for beside RetroManager.exe."
+    }
+}
+
 # --- a last check: nothing that must not travel ------------------------------------------------------------------------------------
 $all = @(Get-ChildItem -Path $target -Recurse -File -Force)
 $bad = @($all | Where-Object {

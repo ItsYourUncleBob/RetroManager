@@ -203,3 +203,7 @@ User decisions on the open questions of the second round:
   which would have stopped the program's own renames; it was made a rule of the user interface only, like `ReadOnly` (library task
   `2026-12-30-name-lock-ui-only.md`). The lock is not inherited, so `ScraperMedia` (abstract) carries none. Tests: `RetroNameLockTests.cpp` (the pinned set and
   a code rename), `Ui/RetroNameLockTests.cpp` (the tree refuses all four kinds, a game still renames).
+- **Asset folders beside the executable are preferred** (user decision 2026-12-30): the program looks for `Assets` and `App/Assets` from its own folder upwards
+  first and uses the compiled-in source-tree path only as the fallback, so a package never reads the developer's source tree. Done in the library's
+  `GDEAssetsLocator` (task `2026-12-30-asset-locator-prefers-exe.md`); `Main.cpp` and `RetroStartup` go through it, so `RETRO_ASSETS_DIR` is the fallback too.
+  `Tools/Package.ps1` now fails when the package lacks `Assets\Fonts`, `App\Assets\Data\Systems.json` or `App\Assets\Help`. Test: `Ui/RetroAssetLocatorTests.cpp`.
