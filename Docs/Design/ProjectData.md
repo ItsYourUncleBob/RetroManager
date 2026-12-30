@@ -109,12 +109,16 @@ in a project bypasses every notification of the library (no repaint, no dirty fl
   `Source`; game media add `MediaType`, `ConfigRef`, `Locked`, `HasAlternatives`.
 - **Read-only properties.** `GD_ATTR_READONLY` is a rule of the user interface only (library: `GenericDataFramework.md`): the property panel's
   rows, the table cells and the selection binder refuse a write by the user; code (setters, `SetProperty`, commands, scrape, import, save and load) is
-  not held back. The tagged properties: of a scraped media node `SourceUrl`, `Crc`, `Region`, `FileSize`, `Source` (declared in `ScraperMedia`, so
+  not held back. The tagged properties: of a scraped media node `SourceUrl`, `Crc`, `Region`, `FileSize`, `Source`, `StorageLocation` (declared in `ScraperMedia`, so
   both derived classes), `MediaType` (both), `ConfigRef` and `HasAlternatives` (game media); `ScraperGame.Game` and `.CacheName`; `ScraperSystem.System`;
   of a game the hashes, the identification fields, the device state, `MetadataOrigins` and the `SourceFor...` references; `Destination.LastExport`.
-  `Locked`, `StorageLocation`, `ScreenScraperGameId` and the game's text metadata stay editable. `RetroReadOnlyTests.cpp` pins the complete set per
+  `Locked`, `ScreenScraperGameId` and the game's text metadata stay editable. `RetroReadOnlyTests.cpp` pins the complete set per
   class, so a tag added or removed fails the test until its table is changed on purpose. `HasAlternatives` is the rule of the Media tab icon as of the
   last scrape of the slot (`ScraperViews.md`).
+- **Name-locked classes.** The user cannot rename the scraped nodes the program owns (`ScraperSystem`, `ScraperGame`, `ScraperGameMedia`,
+  `ScraperSystemMedia`): the program names them and finds them by that name. They carry the library's `GD_NAME_READ_ONLY`, which is not inherited, so
+  each concrete class has it; like `ReadOnly` it is a rule of the user interface only (the tree, the Name row and the table refuse a rename; scrape,
+  import and commands still rename). `RetroNameLockTests.cpp` pins the set.
 - Class derivation follows what may be a child of what, because the library accepts a child whose class derives
   from an allowed class: the media configuration, its fallbacks and the mix media sources are siblings under
   abstract bases (`ScraperMediaConfig` > `MediaFallback` > `GameMediaSourceConfig` / `SystemMediaSourceConfig`).

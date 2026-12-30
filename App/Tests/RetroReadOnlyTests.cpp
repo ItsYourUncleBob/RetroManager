@@ -78,16 +78,16 @@ const std::map<std::string, std::set<std::string>>& ReadOnlyTable()
         {"ScraperData", {}},
         {"ScraperGame", {"Game", "CacheName"}},
         {"ScraperGameConfig", {}},
-        {"ScraperGameMedia", {"SourceUrl", "Crc", "Region", "FileSize", "Source", "MediaType", "ConfigRef", "HasAlternatives"}},
+        {"ScraperGameMedia", {"SourceUrl", "Crc", "Region", "FileSize", "Source", "StorageLocation", "MediaType", "ConfigRef", "HasAlternatives"}},
         {"ScraperGameMediaConfig", {}},
         {"ScraperGameMediaFallback", {}},
         {"ScraperGameMixConfig", {}},
-        {"ScraperMedia", {"SourceUrl", "Crc", "Region", "FileSize", "Source"}},
+        {"ScraperMedia", {"SourceUrl", "Crc", "Region", "FileSize", "Source", "StorageLocation"}},
         {"ScraperMediaConfig", {}},
         {"ScraperStaticImageConfig", {}},
         {"ScraperSystem", {"System"}},
         {"ScraperSystemConfig", {}},
-        {"ScraperSystemMedia", {"SourceUrl", "Crc", "Region", "FileSize", "Source", "MediaType"}},
+        {"ScraperSystemMedia", {"SourceUrl", "Crc", "Region", "FileSize", "Source", "StorageLocation", "MediaType"}},
         {"ScraperSystemMediaConfig", {}},
         {"ScraperSystemMediaFallback", {}},
         {"StaticFileFallback", {}},
@@ -150,7 +150,8 @@ TEST_CASE("The text fields of a game and the other properties the user may edit 
     CHECK_FALSE(description->ReadOnly());
     // Left to the user to decide.
     CHECK_FALSE(GDDescription::Instance().FindClass("ScraperGameMedia")->FindProperty("Locked")->ReadOnly());
-    CHECK_FALSE(GDDescription::Instance().FindClass("ScraperMedia")->FindProperty("StorageLocation")->ReadOnly());
+    // StorageLocation of scraped media is read-only (the user decided in the third round); the application writes it.
+    CHECK(GDDescription::Instance().FindClass("ScraperMedia")->FindProperty("StorageLocation")->ReadOnly());
     CHECK_FALSE(GDDescription::Instance().FindClass("ScraperGame")->FindProperty("ScreenScraperGameId")->ReadOnly());
     CHECK_FALSE(GDDescription::Instance().FindClass("RetroSystem")->FindProperty("System")->ReadOnly());
 }
@@ -159,7 +160,7 @@ TEST_CASE("A tag on the base class applies to both derived classes, and referenc
 {
     const GDDescription& description = GDDescription::Instance();
     for (const char* derived : {"ScraperGameMedia", "ScraperSystemMedia"})
-        for (const char* name : {"SourceUrl", "Crc", "Region", "FileSize", "Source", "MediaType"})
+        for (const char* name : {"SourceUrl", "Crc", "Region", "FileSize", "Source", "StorageLocation", "MediaType"})
         {
             const DDProperty* property = description.FindClass(derived)->FindProperty(name);
             REQUIRE_MESSAGE(property != nullptr, derived << "." << name);

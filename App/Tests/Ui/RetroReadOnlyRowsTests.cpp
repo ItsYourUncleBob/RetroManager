@@ -63,7 +63,7 @@ TEST_SUITE("RetroReadOnly rows")
         u.Select(*box);
         GDESelectionBinder& binder = u.m.f.ui.panel->Binder();
         const std::size_t steps = u.m.UndoCount();
-        for (const char* name : {"HasAlternatives", "MediaType", "SourceUrl", "Crc", "Region", "FileSize", "Source", "ConfigRef"})
+        for (const char* name : {"HasAlternatives", "MediaType", "SourceUrl", "Crc", "Region", "FileSize", "Source", "StorageLocation", "ConfigRef"})
         {
             INFO("property " << name);
             GDERowWidget& row = u.m.f.ui.RowOf(name);
@@ -73,7 +73,6 @@ TEST_SUITE("RetroReadOnly rows")
         }
         // Properties the user may still edit are editable.
         CHECK_FALSE(u.m.f.ui.RowOf("Locked").IsReadOnly());
-        CHECK_FALSE(u.m.f.ui.RowOf("StorageLocation").IsReadOnly());
 
         // The bool row of HasAlternatives, and a refused change through the binder.
         CHECK(dynamic_cast<GDEBoolRow*>(u.m.f.ui.panel->FindRow("HasAlternatives")) != nullptr);

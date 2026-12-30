@@ -24,6 +24,7 @@ class ScraperMedia : public GDItem
     GD_ATTR_GROUP(Region, "Media")
     GD_ATTR_TOOLTIP(Region, "Region code as returned by the source (for example us or North America)")
     GD_PROPERTY(std::string, StorageLocation, "")
+    GD_ATTR_READONLY(StorageLocation)
     GD_ATTR_GROUP(StorageLocation, "Media")
     GD_ATTR_TOOLTIP(StorageLocation, "Path of the file relative to the system's folder in the scrape cache (for example gameName/BoxFront.png), or an absolute path to a local file used in place")
     GD_PROPERTY(std::uint64_t, FileSize, 0)

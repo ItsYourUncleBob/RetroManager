@@ -190,3 +190,16 @@ The user found `HasAlternatives` editable in the property panel and asked for an
 - **Left as it is:** nodes of slots a scrape does not touch (locked, local image, Pixelcade) and nodes from before this rule keep their old value until the slot is scraped again.
 - **Measured:** `AlternativesCostTests.cpp` (Debug build): about 98 microseconds per cell over 5,000 games x 6 slots (30,000 cells, 2.9 s) with a cache of two pictures and
   three ScreenScraper medias per slot; Release is several times faster.
+
+
+### Third round (2026-12-30)
+
+User decisions on the open questions of the second round:
+
+- **Borderline properties stay editable**, except the scraped media's `StorageLocation`, which is now `GD_ATTR_READONLY` (declared in `ScraperMedia`; the
+  pinned set in `RetroReadOnlyTests.cpp` and the row test in `Ui/RetroReadOnlyRowsTests.cpp` follow). Everything else in the audit is unchanged.
+- **Scraped nodes cannot be renamed by the user** (scraped system, scraped game, their media): done with the library's `GD_NAME_READ_ONLY` on
+  `ScraperSystem`, `ScraperGame`, `ScraperGameMedia` and `ScraperSystemMedia`. The library's lock was first enforced by the model (`GDObject::CanRename`),
+  which would have stopped the program's own renames; it was made a rule of the user interface only, like `ReadOnly` (library task
+  `2026-12-30-name-lock-ui-only.md`). The lock is not inherited, so `ScraperMedia` (abstract) carries none. Tests: `RetroNameLockTests.cpp` (the pinned set and
+  a code rename), `Ui/RetroNameLockTests.cpp` (the tree refuses all four kinds, a game still renames).

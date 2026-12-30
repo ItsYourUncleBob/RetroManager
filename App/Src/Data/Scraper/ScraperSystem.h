@@ -11,6 +11,7 @@ namespace RetroManager
 class ScraperSystem : public GDItem
 {
     GD_CLASS(ScraperSystem, GDItem)
+    GD_NAME_READ_ONLY
     GD_CLASS_ICON("system")
     GD_OWN_FILE("Scraped/{Name}.scrapersystem.json")
     GD_ALLOWED_CHILDREN(ScraperGame, ScraperSystemMedia)
