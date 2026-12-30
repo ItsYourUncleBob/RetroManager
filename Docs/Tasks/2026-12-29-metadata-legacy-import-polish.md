@@ -61,7 +61,7 @@ real projects and reports what does not come across.
 
 ### Part D: polish
 
-"Write Gamelist To Source" (plan 5.6), the RetroBat check and `Docs/Design/Destinations.md`, help pages in the Markdown viewer, README
+The RetroBat check and `Docs/Design/Destinations.md`, help pages in the Markdown viewer, README
 with screenshots made from made-up data, licence notices for the third-party code, a release build script.
 
 ## Status
@@ -149,3 +149,11 @@ Design and mapping: `Docs/Design/LegacyImport.md`.
 - **Help.** Menu paths in the pages are written `**Menu > Entry**`; `Ui/RetroHelpTests` walks the real menus and refuses a path that is not an entry. The pages are found from the application asset folder (`App/Assets/Help`), also in a package.
 - **Notices.** Open points (Material Symbols copyright line, SDL3's own bundled third-party files, HarfBuzz `ms-use`) are listed in the notices.
 - **Package.** The packaged program searches upwards from its folder for `Assets` and `App/Assets` as it does in the tree; the Release program has the build-time source path compiled in (used first when it exists, so on the development machine a package run uses the source tree's assets).
+
+### Write Gamelist To Source: dropped (D31, 2026-12-29)
+
+- The command was built as part D1 (`81c3c20`) and removed again (`eeac991`) at the user's request: a source is a read-only input whose
+  `gamelist.xml` stays minimal, because one 1g1r-style collection is to feed many projects and destinations. The decision is D31 of the plan.
+- **Deferred, not part of this stage:** writing identification results (a game found by hash at ScreenScraper) back into a source's game
+  list, and how the 1g1r collection should be marked up for RetroManager. That is a separate design task; it starts when the user makes the
+  collection available, and its task document is created then.

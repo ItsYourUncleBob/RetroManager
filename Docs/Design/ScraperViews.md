@@ -256,3 +256,15 @@ pictures at once, the fetch's records arriving, the gating of the scrape command
 reloaded `MediaCache.dat`, pin kept after undo), every gesture, closing during the fetch (project unchanged, cache given back), a choice during the fetch, the
 cached-only dialog while a job runs, a failed choice, an orphan and a system slot.
 Not seen on a real screen.
+
+### Videos and manuals (stage 10)
+
+`Docs/Design/VideosAndManuals.md` has the whole design; what changes in these views:
+
+- A slot whose media type is `Video`, `VideoNormalized` or `Manual` (`MediaKinds`) is a file, not a picture. Its cell in the Media panel shows
+  a kind icon with the file's extension and size ("MP4, 12.3 MB"), or "No Video" / "No Manual"; no thumbnail is loaded and nothing decodes
+  the file.
+- The cell's menu has **Open in Default Program** and **Show in Folder** (only on these cells), through the library's `GDFileOpener`, which
+  tests replace with a fake. There is no playback in the application.
+- Use Local Image is disabled on these cells, and Add Local Media and Bulk Classify leave such media types and slots out. In the
+  Alternatives dialog an entry of such a record is drawn with the same kind icon, extension and size instead of a picture.

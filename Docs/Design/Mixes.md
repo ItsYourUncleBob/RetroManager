@@ -267,3 +267,9 @@ Command "Add Marquee Mix" in `Collection > Mix` and on the context menu of the M
 Not seen on a real screen (headless tests only). No "Show Generated File". The cells' state is worked out when the Media tab is built, not by watching the disk. The
 generation commands need a project with a scrape cache folder (they share the scrape guard). Accept All Shown can leave an empty ScraperSystem/ScraperGame node for a row
 that is then refused.
+
+## Videos and manuals (stage 10)
+
+A slot whose media type is a video or a manual (`MediaKinds::IsFile`) cannot be a mix source: `MixPlanBuilder` treats a layer that names
+such a slot as an unusable source, so the mix cannot be built and says why, in the Mix tab and at the export. See
+`Docs/Design/VideosAndManuals.md`.

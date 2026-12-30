@@ -75,6 +75,7 @@ is made to keep them in step with their origins.
 | D28 | LaunchBox is a second source of text metadata (description, release date, developer, publisher, genre, players, community rating) beside ScreenScraper, read from the `Metadata.xml` already in the scrape cache. Which source is used follows the same choices as for images (`ImageSource`: Any, ScreenScraperFirst, LaunchBoxFirst, ScreenScraperOnly, LaunchBoxOnly): a project default, which a system configuration can override. With a "first" choice the second source fills only the fields the first left empty. Built in stage 10; stage 6 keeps the LaunchBox index open to these fields. | decided by the user (2026-12-27) |
 | D29 | Mix pictures are files only at a destination. They are composed live, in memory, wherever the application shows them (the Mix tab, the Media tab), and composed by the export straight to the destination; the destination's manifest records the tag of the mix (layout and source pictures) the file was made from, so an export composes only the pictures whose tag changed. There is no `Generated` folder beside the project, no index of generated pictures and no Regenerate command (stage 8 had built them; removed in stage 9). | decided by the user (2026-12-28) |
 | D30 | There is one Export Data command. It compares everything against the destination and its manifest, updates only what differs and removes what no longer belongs, with the plan dialog for review. Export New Data (the same, but trusting the manifest without looking at the destination) is removed; no 'rewrite everything' option for now. Export Metadata Only and Export Gamelists stay. | decided by the user (2026-12-28) |
+| D31 | Sources are read-only inputs with minimal game lists: one 1g1r-style collection is to feed many projects and destinations, each configured its own way. A source's `gamelist.xml` holds only what suits all of them (the identity of a game and generally appropriate descriptive text), never favourites, kid-game flags, play state or media. RetroManager never changes a source's `gamelist.xml`; the "Write Gamelist To Source" command of section 5.6 was built in stage 10 and removed again. Writing identification results (a game found by hash at ScreenScraper) back into a source's game list is wanted but deferred to a separate design task, which starts when the user makes the 1g1r collection available | decided (user, 2026-12-29) |
 | D14 | A project is a folder. Each system's games and each system's scraped data are stored in their own files | decided here (section 5.5) |
 | D15 | Names: library keeps the `GD` / `GDE` / `DD` prefixes; RetroManager classes use the names in section 5 without a prefix, in the folder layout of section 3.2 | decided here |
 
@@ -311,9 +312,9 @@ The user's new sources are folders of ROMs with no `gamelist.xml`; destinations 
   what top-list matching (which already strips region and revision tags) and the scrape cache name use.
 - ScreenScraper identifies the game from the hashes. The ScreenScraper game id is stored on the game, after
   which lookups use the id.
-- Writing a `gamelist.xml` into a source folder is **not** done by default (the index file serves the purpose
-  without pretending to be front-end data). "Write Gamelist To Source" is offered as an explicit command once
-  metadata scraping exists, for use of the folder by other tools.
+- A `gamelist.xml` is **never** written into a source folder (D31): the index file serves the purpose without
+  pretending to be front-end data. How a shared 1g1r source should be marked up for RetroManager, including
+  writing identification results back to it, is a separate design task that has not started.
 
 ### 5.7 Marquees
 
@@ -613,7 +614,7 @@ Exit: the full workflow of the request, from new project to an updated device, i
    source is asked, and in which order, is a setting with the same values as for images (D28): a project default
    (`ScraperConfig`), overridable per system; with a "first" choice the second source fills only fields the first
    left empty; `Any` means ScreenScraper first. `RetroGame` records the source of each field. Scrape Metadata
-   commands; "Write Gamelist To Source" (5.6).
+   commands. ("Write Gamelist To Source" was dropped, D31.)
 2. Videos and manuals as scraped media: new media types (ScreenScraper `video`, `video-normalized`, `manuel`),
    downloaded to file, published to `videos/` and `manuals/` as today's sources are. The old tool never scraped
    either. New type ids are appended after the existing 45. (The plan was to check first that the old RetroScraper
