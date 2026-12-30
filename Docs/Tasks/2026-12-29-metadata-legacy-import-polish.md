@@ -74,7 +74,12 @@ with screenshots made from made-up data, licence notices for the third-party cod
 - [ ] A5 Documents, optional real-data check, the user's trial of part A
 - [x] B Videos and manuals (library: `Download` size limit and progress listener, `GDFileOpener`; app: `GameImageMediaType` 45-47, `MediaKinds`, streamed `ScrapeDownloader::FetchFile`, `ScraperConfig.MaxVideoOrManualMegabytes`, Media tab Open in Default Program / Show in Folder, mix and bulk-classify guards, export through the output tag; `Docs/Design/VideosAndManuals.md`. Not run: the real-service trial `RETRO_REAL_SCRAPE_FILES=1` (the `mediaManuelJeu.php` endpoint and the `video` type strings are unverified against the live service); the cache format version is unchanged)
 - [x] C Import Legacy Project (core `App/Src/Import/Legacy/`, command and dialog in `Views/`, `Docs/Design/LegacyImport.md`; made-up files in `App/Tests/Data/Legacy/`. Not run on the user's real projects: the format was read from the old tools' code, the first real run is the check)
-- [ ] D Polish
+- [ ] D Polish (code and tests done and committed locally; the README screenshots are not made, they need a window; the user's trial of Write Gamelist To Source and of the help pages is still to do)
+  - [x] D1 Write Gamelist To Source (`App/Src/GameLists/SourceGameList*`, `Views/RetroSourceGameListCommands`, `Views/Jobs/SourceGameListJob`; tests `SourceGameListTests`, `Ui/RetroSourceGameListTests`)
+  - [x] D2 `Docs/Design/Destinations.md` (the kind is read nowhere in the code; RetroBat statements marked, checklist for a real RetroBat folder; no code change)
+  - [x] D3 Help pages `App/Assets/Help/*.md`, `RetroHelpCommands` (Help > RetroManager Help), library `GDEMarkdownDialog`; tests `Ui/RetroHelpTests`
+  - [x] D4 `THIRD-PARTY-NOTICES.md` in both repositories, Help > About with version, MIT line and a notices button (library `GDEAboutExtras`)
+  - [x] D5 `Tools\Package.ps1` (run once with `-SkipTests`)
 - [ ] Exit: a project built from plain ROM folders exports with full text, pictures, videos and manuals; an old project imports
 
 ## Notes / Open questions
@@ -137,3 +142,11 @@ Design and mapping: `Docs/Design/LegacyImport.md`.
 - **Matching.** Scraper games match games by ROM path inside the system (exact after backslash and leading `./` normalisation; a difference of letter case only is a second, counted rule). The first of two games with one ROM path is the match.
 - **Atomic.** The project is written to a hidden `.<folder>.importing` folder and renamed; cancel or failure removes it.
 - **Not decided by old code, check on a real run:** the real project's `BatoceraGame` property set (read from the class, not from a file), the form of ids in real files (hex and decimal are both read), whether the real `RomPath` of a scraper game equals the game's (the report counts the ones that do not match), and that every enum name in a real file is read (an unreadable one is counted).
+
+### Part D: decisions and open points
+
+- **Write Gamelist To Source.** Games of the source are those whose `SourceForRom` is the source; only included games of included systems are written (excluded ones are counted in the report). A medium is written only when its `SourceFor...` is this source and its file is in the folder; custom media tags are not written (a game has no source recorded for them). A game whose ROM file is not in the folder is left out and counted. The command is disabled while only a disk-image source is selected (`DisabledReason`); with a folder source selected it is that source, with nothing selected every folder source.
+- **Destinations.** `DestinationKind` is stored and copied into the export snapshot and read nowhere else: all five kinds write the same layout. RetroBat was not checked on an install; the checklist is in `Docs/Design/Destinations.md`.
+- **Help.** Menu paths in the pages are written `**Menu > Entry**`; `Ui/RetroHelpTests` walks the real menus and refuses a path that is not an entry. The pages are found from the application asset folder (`App/Assets/Help`), also in a package.
+- **Notices.** Open points (Material Symbols copyright line, SDL3's own bundled third-party files, HarfBuzz `ms-use`) are listed in the notices.
+- **Package.** The packaged program searches upwards from its folder for `Assets` and `App/Assets` as it does in the tree; the Release program has the build-time source path compiled in (used first when it exists, so on the development machine a package run uses the source tree's assets).
