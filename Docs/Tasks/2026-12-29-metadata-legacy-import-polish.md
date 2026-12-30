@@ -74,8 +74,8 @@ with screenshots made from made-up data, licence notices for the third-party cod
 - [ ] A5 Documents, optional real-data check, the user's trial of part A
 - [x] B Videos and manuals (library: `Download` size limit and progress listener, `GDFileOpener`; app: `GameImageMediaType` 45-47, `MediaKinds`, streamed `ScrapeDownloader::FetchFile`, `ScraperConfig.MaxVideoOrManualMegabytes`, Media tab Open in Default Program / Show in Folder, mix and bulk-classify guards, export through the output tag; `Docs/Design/VideosAndManuals.md`. Not run: the real-service trial `RETRO_REAL_SCRAPE_FILES=1` (the `mediaManuelJeu.php` endpoint and the `video` type strings are unverified against the live service); the cache format version is unchanged)
 - [x] C Import Legacy Project (core `App/Src/Import/Legacy/`, command and dialog in `Views/`, `Docs/Design/LegacyImport.md`; made-up files in `App/Tests/Data/Legacy/`. Not run on the user's real projects: the format was read from the old tools' code, the first real run is the check)
-- [ ] D Polish (code and tests done and committed locally; the README screenshots are not made, they need a window; the user's trial of Write Gamelist To Source and of the help pages is still to do)
-  - [x] D1 Write Gamelist To Source (`App/Src/GameLists/SourceGameList*`, `Views/RetroSourceGameListCommands`, `Views/Jobs/SourceGameListJob`; tests `SourceGameListTests`, `Ui/RetroSourceGameListTests`)
+- [ ] D Polish (code and tests done and committed locally; the README screenshots are not made, they need a window; the user's trial of the help pages is still to do)
+  - [x] D1 Write Gamelist To Source: dropped at the user's request, see the plan's D31 (the code was removed again)
   - [x] D2 `Docs/Design/Destinations.md` (the kind is read nowhere in the code; RetroBat statements marked, checklist for a real RetroBat folder; no code change)
   - [x] D3 Help pages `App/Assets/Help/*.md`, `RetroHelpCommands` (Help > RetroManager Help), library `GDEMarkdownDialog`; tests `Ui/RetroHelpTests`
   - [x] D4 `THIRD-PARTY-NOTICES.md` in both repositories, Help > About with version, MIT line and a notices button (library `GDEAboutExtras`)
@@ -145,7 +145,6 @@ Design and mapping: `Docs/Design/LegacyImport.md`.
 
 ### Part D: decisions and open points
 
-- **Write Gamelist To Source.** Games of the source are those whose `SourceForRom` is the source; only included games of included systems are written (excluded ones are counted in the report). A medium is written only when its `SourceFor...` is this source and its file is in the folder; custom media tags are not written (a game has no source recorded for them). A game whose ROM file is not in the folder is left out and counted. The command is disabled while only a disk-image source is selected (`DisabledReason`); with a folder source selected it is that source, with nothing selected every folder source.
 - **Destinations.** `DestinationKind` is stored and copied into the export snapshot and read nowhere else: all five kinds write the same layout. RetroBat was not checked on an install; the checklist is in `Docs/Design/Destinations.md`.
 - **Help.** Menu paths in the pages are written `**Menu > Entry**`; `Ui/RetroHelpTests` walks the real menus and refuses a path that is not an entry. The pages are found from the application asset folder (`App/Assets/Help`), also in a package.
 - **Notices.** Open points (Material Symbols copyright line, SDL3's own bundled third-party files, HarfBuzz `ms-use`) are listed in the notices.

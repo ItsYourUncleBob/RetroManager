@@ -36,7 +36,6 @@
 #include "Views/RetroScrapeCommands.h"
 #include "Views/RetroUserEditCompanions.h"
 #include "Views/RetroServiceCommands.h"
-#include "Views/RetroSourceGameListCommands.h"
 
 namespace RetroManager
 {
@@ -67,7 +66,6 @@ RetroEditorExtensions::RetroEditorExtensions(GDEEditorApplication& editor) : m_e
     editor.Stack().SetEditCompanions(m_userEdits.get());
     m_services = std::make_unique<RetroServiceCommands>(editor);
     m_legacy = std::make_unique<RetroLegacyImportCommands>(editor);
-    m_sourceLists = std::make_unique<RetroSourceGameListCommands>(editor, *m_services);
     m_help = std::make_unique<RetroHelpCommands>(editor);
     m_bulk = std::make_unique<RetroBulkCommands>(editor, *m_services);
     m_export = std::make_unique<RetroExportCommands>(editor, *m_services);
@@ -227,7 +225,6 @@ void RetroEditorExtensions::BuildMenu(std::string_view menuName, GDEMenuModel& m
     model.AddCommand(std::string(AddSystemsCommandId));
     model.AddCommand(std::string(HideExcludedCommandId));
     m_services->BuildMenu(model);
-    m_sourceLists->BuildMenu(model);
     m_bulk->BuildMenu(model);
     m_export->BuildMenu(model);
     m_scrape->BuildMenu(model);

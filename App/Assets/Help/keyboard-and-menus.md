@@ -7,7 +7,7 @@
 | File | **File > New**, **File > Open**, **File > Save**, **File > Save As**, **File > Import Legacy Project**, **File > Exit** |
 | Edit | **Edit > Undo**, **Edit > Redo**, **Edit > Cut**, **Edit > Copy**, **Edit > Paste**, **Edit > Delete**, **Edit > Rename**, **Edit > Select All**, **Edit > Find** |
 | View | the panels, **View > Next Panel**, **View > Previous Panel**, **View > Reset Layout** |
-| Collection | the commands on the games: **Collection > Add Systems**, **Collection > Import Data**, **Collection > Write Gamelist To Source**, and the submenus Curation, Scrape, Mix and Export |
+| Collection | the commands on the games: **Collection > Add Systems**, **Collection > Import Data**, and the submenus Curation, Scrape, Mix and Export |
 | Tools | **Tools > Options**: the *Retro Manager* page and the other settings |
 | Help | **Help > RetroManager Help**, **Help > About** |
 

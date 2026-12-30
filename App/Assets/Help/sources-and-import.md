@@ -25,11 +25,6 @@ All are in the **Collection** menu; the system ones are also in the context menu
   files that **Games Config** names in **DatPaths** or **LibretroDatabasePath**.
 - **Collection > Filter By List File**: keep the games a list of top games names, in its order.
 
-## Writing a game list back to a source
-
-**Collection > Write Gamelist To Source** writes a `gamelist.xml` for each system of the selected folder source (every folder source when none
-is selected) into that source's roms folder, from the games of the project. It asks first. A `gamelist.xml` that is there is replaced; it is copied
-to `gamelist.xml.bak` first, unless a `gamelist.xml.bak` exists already, so the very first original is never lost. A disk image is never written, and
-a folder that does not exist is reported, not created. The project is not changed.
+RetroManager only reads a source: it never changes a source's `gamelist.xml` or its media. The one thing it keeps in a source folder is its own hash index, `.retromanager/RomIndex.json`; when the folder cannot be written (a read-only share, a disk image), the index is kept in the project folder instead.
 
 Next: [Curation](curation.md).

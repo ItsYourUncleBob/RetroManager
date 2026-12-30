@@ -29,7 +29,6 @@ class RetroMixEditorPanel;
 class RetroExportCommands;
 class RetroScrapeCommands;
 class RetroServiceCommands;
-class RetroSourceGameListCommands;
 class RetroUserEditCompanions;
 
 // What RetroManager adds to the library's editor once it exists: the command "Retro.AddSystems" ("Add Systems..."), the checkable command
@@ -71,8 +70,6 @@ public:
     RetroBulkCommands& Bulk() { return *m_bulk; }
     // Import Legacy Project (File menu).
     RetroLegacyImportCommands& LegacyImport() { return *m_legacy; }
-    // Write Gamelist To Source (Collection menu, the context menu of a folder source).
-    RetroSourceGameListCommands& SourceGameLists() { return *m_sourceLists; }
     // RetroManager Help and the About information (Help menu).
     RetroHelpCommands& Help() { return *m_help; }
     RetroExportCommands& Export() { return *m_export; }
@@ -117,7 +114,6 @@ private:
     std::unique_ptr<RetroServiceCommands> m_services;
     std::unique_ptr<RetroBulkCommands> m_bulk;
     std::unique_ptr<RetroLegacyImportCommands> m_legacy;
-    std::unique_ptr<RetroSourceGameListCommands> m_sourceLists;
     std::unique_ptr<RetroHelpCommands> m_help;
     std::unique_ptr<RetroExportCommands> m_export;
     std::unique_ptr<RetroScrapeCommands> m_scrape;

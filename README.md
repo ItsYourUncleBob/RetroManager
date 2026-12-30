@@ -221,15 +221,6 @@ system table are reported and skipped. The scrape cache folder is carried over a
 the full mapping. The first run on a real project is the real check: the format was written down from the old tools' code, not from a
 trial.
 
-## Writing a game list back to a source
-
-**Collection > Write Gamelist To Source** writes a `gamelist.xml` for each system of the selected folder source (every folder source when none is
-selected; it is also in the context menu of a folder source) into the source's roms folder, from the project's games of that source, with the
-tags of the export's game list and paths relative to the system folder. It asks first and says how many systems and games and which folders. A
-`gamelist.xml` that is there is replaced; it is copied to `gamelist.xml.bak` first, but only when no `gamelist.xml.bak` exists, so the first
-original is never lost. A disk-image source is never written and a folder that does not exist is reported and not created. The project is not
-changed. See `Docs/Design/Destinations.md` for what the destination kinds mean.
-
 ## Help and licences
 
 **Help > RetroManager Help** shows the help pages (`App/Assets/Help`, Markdown) in a window with links and Back. **Help > About** shows the version, the
