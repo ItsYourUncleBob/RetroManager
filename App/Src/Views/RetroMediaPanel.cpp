@@ -718,6 +718,10 @@ void RetroMediaPanel::BuildMenuFor(int item, GDEMenuModel& model)
         // A mix cell has no alternatives, no local image and no lock: it is the picture of a mix, made from the other cells.
         model.AddCustom("&Edit Mix", TagEditMix, false, CanEditMix(item));
         model.AddSeparator();
+        // The picture of a mix is composed in memory and has no file: the two entries are there, disabled (the menu has no place for a reason).
+        model.AddCustom("&Open in Default Program", TagOpen, false, false);
+        model.AddCustom("Show in &Folder", TagShowInFolder, false, false);
+        model.AddSeparator();
         model.AddCustom("&Scrape Game", TagScrapeGame, false, CanScrapeGame());
         return;
     }
@@ -726,13 +730,10 @@ void RetroMediaPanel::BuildMenuFor(int item, GDEMenuModel& model)
     model.AddCustom("Use &Local Image...", TagUseLocal, false, CanUseLocalImage(item));
     model.AddCustom("Use Local Image and Make &Preferred...", TagUseLocalPreferred, false, CanUseLocalImage(item));
     model.AddCustom("&Add Local Media...", TagAddLocalMedia, false, CanAddLocalMedia());
-    // Only the cell of a video or a manual has these two (a picture is looked at in the application).
-    if (const MediaCell* fileCell = m_model.CellAt(item); fileCell != nullptr && fileCell->fileKind != MediaKind::Picture)
-    {
-        model.AddSeparator();
-        model.AddCustom("&Open in Default Program", TagOpen, false, CanOpenFile(item));
-        model.AddCustom("Show in &Folder", TagShowInFolder, false, CanOpenFile(item));
-    }
+    // Every cell that shows a file has these two (enabled when the file exists): for a picture this is how it is looked at in full size.
+    model.AddSeparator();
+    model.AddCustom("&Open in Default Program", TagOpen, false, CanOpenFile(item));
+    model.AddCustom("Show in &Folder", TagShowInFolder, false, CanOpenFile(item));
     model.AddSeparator();
     model.AddCustom("L&ock", TagLock, false, CanLock(item));
     model.AddCustom("&Unlock", TagUnlock, false, CanUnlock(item));

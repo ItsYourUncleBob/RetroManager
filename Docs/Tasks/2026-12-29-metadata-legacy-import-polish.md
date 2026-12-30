@@ -157,3 +157,19 @@ Design and mapping: `Docs/Design/LegacyImport.md`.
 - **Deferred, not part of this stage:** writing identification results (a game found by hash at ScreenScraper) back into a source's game
   list, and how the 1g1r collection should be marked up for RetroManager. That is a separate design task; it starts when the user makes the
   collection available, and its task document is created then.
+
+## Trial fixes (2026-12-30)
+
+Reported by the user while trying the program:
+
+1. "Open in Default Program" and "Show in Folder" were greyed out for scraped videos and manuals, and absent for pictures. **Cause:**
+   `RetroMediaPanel::SetFileOpener` was only called by tests (which install a fake), so `m_opener` was null in the real program. **Changed:**
+   `RetroEditorExtensions` makes the opener (`GDWindowsFileOpener`, replaceable by `SetFileOpenerFactory`) and gives it to the Media panel; both
+   commands are on every cell (enabled when the file exists, disabled for a mix cell and an empty slot); the UI tests' `main()` installs a fake
+   factory so no test can start a program, and a test checks the real start-up path (`RetroStartup::OnEditorCreated`, now also compiled into
+   `RetroManagerUiTests`) installs a `GDWindowsFileOpener` without calling it.
+2. The alternatives icon showed on video and manual cells with nothing else to choose, and the node's `HasAlternatives` read false. **Cause:**
+   `AlternativeCounts::ForGameSlot` said true for any ScreenScraper medium of the type, including the one shown. **Changed:** one rule,
+   `AlternativeCandidates` (a picture other than the shown one, counted once), used by the icon, Bulk Classify and `ScrapeResultApplier`; the node's flag
+   is no longer a reason for the icon. Docs: `ScraperViews.md`, `VideosAndManuals.md`, `Scraping.md`, the help page.
+

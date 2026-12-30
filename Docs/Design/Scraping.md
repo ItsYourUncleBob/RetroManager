@@ -189,7 +189,7 @@ satisfied): a system node has no lock and no configuration reference to compare,
 `ScrapeResultApplier::Apply(document, stack, run, cache, undoText)` creates `ScraperSystem` and `ScraperGame` nodes as needed, sets
 `CacheName` once, creates the slot's `ScraperGameMedia` (named after the media type, `ConfigRef` = the slot, the fields of the cache
 record) or replaces the one whose file was gone, never touches a `Locked` node, creates `ScraperSystemMedia`, sets the learned
-`ScreenScraperGameId` when empty, sets `HasAlternatives` when the cache holds more than one version, and removes stale nodes. If nothing
+`ScreenScraperGameId` when empty, sets `HasAlternatives` when the cache holds a picture other than the one the node shows (`AlternativeCandidates`; the Media tab icon also counts what ScreenScraper and LaunchBox offer that is not downloaded), and removes stale nodes. If nothing
 changes, no undo step is made.
 
 ## Report

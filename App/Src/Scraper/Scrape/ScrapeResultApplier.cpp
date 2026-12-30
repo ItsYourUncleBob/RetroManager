@@ -6,6 +6,7 @@
 #include <memory>
 #include <set>
 
+#include "Scraper/Media/AlternativeCandidates.h"
 #include "Data/Games/GamesData.h"
 #include "Data/Games/RetroGame.h"
 #include "Data/Games/RetroSystem.h"
@@ -344,7 +345,7 @@ void Session::Run(GDItem& scrapedData, GDItem& systems, const ScrapeRunResult& r
             }
         }
 
-        // HasAlternatives: more than one version of the image in the cache.
+        // HasAlternatives: a picture other than the shown one in the cache.
         for (ScraperGameMedia* media : touched)
         {
             if (media->Locked() || media->Source() == MediaSource::Local || media->Source() == MediaSource::Pixelcade)
@@ -365,7 +366,13 @@ void Session::Run(GDItem& scrapedData, GDItem& systems, const ScrapeRunResult& r
                 }
             if (!platformKnown)
                 continue;
-            const bool wanted = m_cache.CountForGameAndType(platform, name, static_cast<std::int32_t>(media->MediaType())) > 1;
+            // The same rule as the icon of the Media tab (AlternativeCandidates), over what this step can see: the pictures in the cache other than the one the
+            // node shows. The icon also counts what ScreenScraper's answer and LaunchBox's index offer that is not downloaded, so it can be on while this is off.
+            AlternativeCandidates candidates(media->SourceUrl(), media->Crc());
+            for (const MediaRecord* record : m_cache.RecordsForGameAndType(platform, name, static_cast<std::int32_t>(media->MediaType())))
+                if (!record->isPeekedOnly && !record->storageLocation.text.empty() && record->storageLocation.text != media->StorageLocation())
+                    candidates.Add(record->sourceUrl.text, record->crc.text);
+            const bool wanted = candidates.Any();
             if (media->HasAlternatives() != wanted)
             {
                 SetBool(*media, "HasAlternatives", wanted);

@@ -11,6 +11,7 @@
 namespace GenericData
 {
 class GDEEditorApplication;
+class GDFileOpener;
 } // namespace GenericData
 
 namespace RetroManager
@@ -59,6 +60,16 @@ public:
     static RetroEditorExtensions& Install(GenericData::GDEEditorApplication& editor);
     // Releases the extensions (tests, before the editor goes away).
     static void Uninstall();
+
+    // What makes the opener that hands a file to the operating system ("Open in Default Program", "Show in Folder"). The default makes the
+    // platform's GDWindowsFileOpener, so the real program has one without anyone asking. The UI tests' main() sets a factory that makes a
+    // GDFakeFileOpener, so that no test can start a program by accident; the test of the real path sets the default back
+    // (null means the default) to check what Install installs, and never calls the opener. Applies to the next Install.
+    using FileOpenerFactory = std::unique_ptr<GenericData::GDFileOpener> (*)();
+    static void SetFileOpenerFactory(FileOpenerFactory factory);
+    static std::unique_ptr<GenericData::GDFileOpener> MakePlatformFileOpener();
+    // The opener the extensions own and gave to the Media panel (any other view that opens files takes it from here).
+    GenericData::GDFileOpener& FileOpener() { return *m_fileOpener; }
 
     ~RetroEditorExtensions() override;
     RetroEditorExtensions(const RetroEditorExtensions&) = delete;
@@ -120,11 +131,13 @@ private:
     std::unique_ptr<RetroMixCommands> m_mix;
     std::unique_ptr<RetroMissingMediaDecorator> m_badges;
     std::unique_ptr<RetroUserEditCompanions> m_userEdits;
+    std::unique_ptr<GenericData::GDFileOpener> m_fileOpener;
     RetroGamesTablePanel* m_gamesPanel = nullptr; // owned by the dock layout
     RetroMediaPanel* m_mediaPanel = nullptr;      // owned by the dock layout
     RetroMixEditorPanel* m_mixPanel = nullptr;    // owned by the dock layout
     std::unique_ptr<RetroImageBrowserHost> m_browser;
     static inline std::unique_ptr<RetroEditorExtensions> s_instance;
+    static inline FileOpenerFactory s_openerFactory = nullptr;
 };
 
 } // namespace RetroManager

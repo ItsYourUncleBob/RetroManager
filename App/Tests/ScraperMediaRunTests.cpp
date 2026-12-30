@@ -630,3 +630,50 @@ TEST_CASE("The alternative counts tell without a network whether a slot may have
     AlternativeCounts none(pipeline.fixture.table, nullptr, nullptr, nullptr);
     CHECK_FALSE(none.ForGameSlot(*pipeline.mystic, resolved, resolved.slots[0]).any);
 }
+
+TEST_CASE("The alternatives rule: a picture other than the shown one, from any source, and never the node's stored flag")
+{
+    DimensionPipeline pipeline("CountsRule");
+    const MediaCacheStore cache = LoadCache(pipeline.fixture.cacheRoot);
+    ScrapedSlotResolver resolver(pipeline.fixture.project.Document());
+    const ResolvedSlots resolved = resolver.ResolveGame(*pipeline.mystic, true);
+    REQUIRE(resolved.slots.size() == 1);
+    ResolvedSlot slot = resolved.slots[0];
+    const RetroSystemInfo* info = pipeline.fixture.table.Find(resolved.systemId);
+    REQUIRE(info != nullptr);
+    // The records the dialog could list (a file, not peeked only), and those of them that are not the shown picture's own.
+    std::size_t pictures = 0;
+    std::size_t others = 0;
+    for (const GameImageMediaType type : slot.gameTypes)
+        for (const MediaRecord* record : cache.RecordsForGameAndType(info->cacheId, resolved.cacheName, static_cast<std::int32_t>(type)))
+            if (!record->isPeekedOnly && !record->storageLocation.text.empty())
+            {
+                ++pictures;
+                if (record->storageLocation.text != slot.storageLocation)
+                    ++others;
+            }
+
+    // The cache alone: the picture the slot shows is the current one, so the cache offers an alternative only when it holds another.
+    AlternativeCounts cacheOnly(pipeline.fixture.table, &cache, nullptr, nullptr);
+    CHECK(cacheOnly.ForGameSlot(*pipeline.mystic, resolved, slot).any == (others > 0));
+    CHECK(cacheOnly.ForGameSlot(*pipeline.mystic, resolved, slot).cache == (others > 0));
+
+    // A stored flag that says true (a stale one, or a legacy import's) does not light the icon by itself; one that says false does not hide it.
+    ResolvedSlot flagged = slot;
+    flagged.hasAlternativesFlag = true;
+    const AlternativeAvailability stale = cacheOnly.ForGameSlot(*pipeline.mystic, resolved, flagged);
+    CHECK(stale.nodeFlag);
+    CHECK(stale.any == (others > 0));
+    ResolvedSlot unflagged = slot;
+    unflagged.hasAlternativesFlag = false;
+    AlternativeCounts withBox(pipeline.fixture.table, &cache, nullptr, pipeline.fixture.launchBox.get());
+    CHECK(withBox.ForGameSlot(*pipeline.mystic, resolved, unflagged).any);
+
+    // A slot that shows nothing of its own offers everything the sources have: one cached picture is already an alternative.
+    ResolvedSlot empty = slot;
+    empty.via = ResolvedSlot::Via::None;
+    empty.resolved = false;
+    empty.gameNode = nullptr;
+    CHECK(cacheOnly.ForGameSlot(*pipeline.mystic, resolved, empty).any == (pictures > 0));
+}
+

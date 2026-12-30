@@ -25,7 +25,7 @@ class ScraperGameMedia : public ScraperMedia
     GD_ATTR_TOOLTIP(Locked, "Set automatically when this image was directly chosen by the user (Select / Select and Make Preferred / Use Local Image). A locked record is never touched by scraping or Re-evaluate Best Matches.")
     GD_PROPERTY(bool, HasAlternatives, false)
     GD_ATTR_GROUP(HasAlternatives, "Media")
-    GD_ATTR_TOOLTIP(HasAlternatives, "True when the cache holds more than one version of this media type for this game, so the alternatives dialog is relevant")
+    GD_ATTR_TOOLTIP(HasAlternatives, "True when the media cache holds a picture of this media type for this game other than the one shown, as of the last scrape. The Media tab's alternatives icon also counts what ScreenScraper and LaunchBox offer that is not downloaded, and does not read this value")
 
 public:
     ScraperGameMedia();

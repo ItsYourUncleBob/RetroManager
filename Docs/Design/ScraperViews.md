@@ -49,8 +49,15 @@ chain, without peeked-only records and records whose file is missing; when the c
 storage location (any game or type) is put first; one picture once (same URL or CRC; the current one wins); marks current and preferred.
 System slots likewise by system type.
 
-`AlternativeCounts`: the node's `HasAlternatives`; more than one cache record for a chain type; the ScreenScraper shard knowing a media of a
-chain type; the LaunchBox index having more than one image of a type. No network, no writes.
+`AlternativeCounts` (the icon of a cell, the Bulk Classify filter): **the slot has alternatives when at least one picture other than the one it shows
+can be offered** (`AlternativeCandidates`). The candidates are the cache's records of the chain types (not peeked-only, not the shown picture's own record),
+the ScreenScraper shard's media of those types and LaunchBox's candidates, each source only for a type whose source setting asks it
+(`ScrapeSourceOrder::ForDimensionSearch`), a picture counted once (same URL or CRC, as `AlternativesCollector::SamePicture`). The shown picture is the
+node's when its file exists (a local image, a fallback's picture or nothing shown excludes nothing). So: one ScreenScraper video or manual, the one
+shown, has no icon; the shown one plus any other has; a slot filled from LaunchBox while ScreenScraper has one picture has; an empty slot with one
+candidate has (the dialog would list it); a slot showing a local image has when a source offers anything. The node's `HasAlternatives` is **not** a
+reason: it is written by a scrape (`ScrapeResultApplier`, the same class over the cache only) and can be stale (an older rule, a legacy import,
+a cache that changed since), so the grid never reads it; it is refreshed by the next scrape of the slot. No network, no writes, one result per cell.
 
 `MediaSelection`: one undo step (a `GDTransaction`) writes the record into the slot's node (created for a missing slot, typed with the
 record's own type, config ref set), `Locked` true, and the ScraperSystem / ScraperGame nodes if missing. A record filed under another game is
@@ -133,6 +140,7 @@ Context menu (right click, the Menu key) and Return or double click for the firs
 |---|---|
 | View Alternatives... (Return, double click) | a project is open and no Alternatives dialog is open; not for a system image no slot owns |
 | Use Local Image... / Use Local Image and Make Preferred... | as above, and nothing runs (`RetroScrapeCommands::IsBusy`) |
+| Open in Default Program / Show in Folder | the cell shows a file that exists (a picture, video or manual: a scraped, local, Pixelcade or system-image cell); an empty slot and a mix cell (composed in memory, no file) show both disabled; the menu has no place for a reason |
 | Lock / Unlock | the cell has a game node of its own, in the other state, and nothing runs |
 | Scrape Game | a game is shown and the stage 6 command may run (`RetroScrapeCommands::ScrapeGameOf`, the command's own job) |
 
@@ -264,7 +272,11 @@ Not seen on a real screen.
 - A slot whose media type is `Video`, `VideoNormalized` or `Manual` (`MediaKinds`) is a file, not a picture. Its cell in the Media panel shows
   a kind icon with the file's extension and size ("MP4, 12.3 MB"), or "No Video" / "No Manual"; no thumbnail is loaded and nothing decodes
   the file.
-- The cell's menu has **Open in Default Program** and **Show in Folder** (only on these cells), through the library's `GDFileOpener`, which
-  tests replace with a fake. There is no playback in the application.
+- The cell's menu has **Open in Default Program** and **Show in Folder** (on every cell that shows a file, see Actions), through the library's
+  `GDFileOpener`: `RetroEditorExtensions` owns the platform opener and gives it to the Media panel; tests install a fake through
+  `RetroEditorExtensions::SetFileOpenerFactory` (the UI tests' `main()` does, and a test checks that the start-up path without the factory installs a
+  `GDWindowsFileOpener`, never calling it). Errors of the opener are shown like the panel's other errors (log, status bar, message dialog).
+  The Alternatives dialog, the image browser and the Mix tab do not have the two commands (their cells are candidates and sources, not the slot's file);
+  not added. There is no playback in the application.
 - Use Local Image is disabled on these cells, and Add Local Media and Bulk Classify leave such media types and slots out. In the
   Alternatives dialog an entry of such a record is drawn with the same kind icon, extension and size instead of a picture.

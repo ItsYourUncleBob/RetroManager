@@ -11,6 +11,8 @@
 #include "Docking/GDEDockLayout.h"
 #include "Documents/GDEDocumentManager.h"
 #include "GDDocument.h"
+#include "GDFileOpener.h"
+#include "GDWindowsFileOpener.h"
 #include "GDItem.h"
 #include "Log.h"
 #include "Menus/GDEMenuModel.h"
@@ -62,6 +64,7 @@ RetroEditorExtensions::RetroEditorExtensions(GDEEditorApplication& editor) : m_e
     hide->Bind(this, &RetroEditorExtensions::ToggleHideExcluded, nullptr, &RetroEditorExtensions::HidesExcluded);
     RetroOptions::AddPage(editor);
     // A text value of a game the user types in the property panel or the games table becomes the user's (origin User) in the same undo step.
+    m_fileOpener = s_openerFactory != nullptr ? s_openerFactory() : MakePlatformFileOpener();
     m_userEdits = std::make_unique<RetroUserEditCompanions>();
     editor.Stack().SetEditCompanions(m_userEdits.get());
     m_services = std::make_unique<RetroServiceCommands>(editor);
@@ -87,6 +90,7 @@ RetroEditorExtensions::RetroEditorExtensions(GDEEditorApplication& editor) : m_e
         editor.RemovePanel(RetroMediaPanel::PanelId);
     auto mediaPanel = std::make_unique<RetroMediaPanel>(editor, *m_scrape);
     m_mediaPanel = mediaPanel.get();
+    m_mediaPanel->SetFileOpener(m_fileOpener.get());
     editor.AddDynamicPanel(std::string(RetroMediaPanel::PanelId), std::string(RetroMediaPanel::PanelKind), "Media", std::move(mediaPanel), "mix_image", false,
                            std::string(RetroGamesTablePanel::PanelId), GDEDockDropWhere::IntoTabs, 0.0f, false);
     // The mix editor: a tab next to the Media tab, also fixed.
@@ -124,6 +128,16 @@ RetroEditorExtensions::RetroEditorExtensions(GDEEditorApplication& editor) : m_e
 }
 
 RetroEditorExtensions::~RetroEditorExtensions() = default;
+
+void RetroEditorExtensions::SetFileOpenerFactory(FileOpenerFactory factory)
+{
+    s_openerFactory = factory;
+}
+
+std::unique_ptr<GDFileOpener> RetroEditorExtensions::MakePlatformFileOpener()
+{
+    return std::make_unique<GDWindowsFileOpener>();
+}
 
 RetroEditorExtensions& RetroEditorExtensions::Install(GDEEditorApplication& editor)
 {

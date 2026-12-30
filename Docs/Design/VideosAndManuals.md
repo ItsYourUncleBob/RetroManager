@@ -64,9 +64,12 @@ The report's download line says "bytes of pictures" and a further line appears w
 
 A cell of a video or manual slot shows the kind icon (`retro_video`, `retro_manual`, original drawings listed in
 `App/Assets/README.md`), the extension under it and, in the detail line, `MP4, 12.3 MB`. A missing one says `No Video` or `No Manual`.
-No thumbnail is requested and nothing is decoded. The context menu has **Open in Default Program** and **Show in Folder**; they hand the
-file to a `GDFileOpener` (a library interface; the program installs the Windows one, tests a fake). Without an opener both are
-disabled. **Use Local Image** is disabled for these cells; the alternatives browser shows the same icons; Bulk Classify does not list
+No thumbnail is requested and nothing is decoded. The context menu has **Open in Default Program** and **Show in Folder** (on every cell that shows a file, pictures included, see
+`ScraperViews.md`); they hand the file to a `GDFileOpener` (a library interface). `RetroEditorExtensions` makes the opener when it is installed (the
+platform's `GDWindowsFileOpener`, through `RetroEditorExtensions::MakePlatformFileOpener`) and gives it to the Media panel, so `RetroStartup::OnEditorCreated`
+(what `main()` hands to the launcher) is the one place; tests set a factory that makes a `GDFakeFileOpener` (`UiTestMain.cpp`). Without an opener both are
+disabled. A video or manual slot shows the alternatives icon only when there is a candidate other than the one it shows (`AlternativeCandidates`): one
+ScreenScraper video or manual, the one shown, has no alternatives. **Use Local Image** is disabled for these cells; the alternatives browser shows the same icons; Bulk Classify does not list
 these slots; Add Local Media does not offer them.
 
 ## Mixes

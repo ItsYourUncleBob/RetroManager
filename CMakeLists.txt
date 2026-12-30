@@ -165,6 +165,8 @@ file(GLOB_RECURSE RetroUiTestSources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Tests/Ui/*.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/App/Tests/Ui/*.cpp")
 add_executable(RetroManagerUiTests ${RetroUiTestSources}
+    # The program's own start-up code (what main() hands to the launcher), so that a test goes through the same path.
+    App/Src/RetroManager/RetroStartup.cpp
     App/Tests/Support/TestBytes.cpp
     App/Tests/Support/TestDatFiles.cpp
     App/Tests/Support/TestDiskImage.cpp

@@ -222,9 +222,11 @@ TEST_SUITE("RetroBulkClassifyDialog")
         CHECK(dialog.PageIndex() == 0);
         CHECK(dialog.Entries().size() == 30); // the Logo slot has no image anywhere
         dialog.SetFilter(BulkClassifyFilter::HasAlternatives);
-        CHECK(dialog.Entries().empty());
-        CHECK(dialog.PageLabel()->Text() == "No games");
-        CHECK(dialog.Model().ItemCount() == 0);
+        // Nothing is shown for Logo anywhere, but the made-up LaunchBox data offers Mystic Quest one: the Alternatives dialog would list it, so it counts.
+        REQUIRE(dialog.Entries().size() == 1);
+        CHECK(b.f.ui.document->Find(dialog.Entries()[0])->Name() == "Mystic Quest");
+        CHECK(dialog.PageLabel()->Text() == "Page 1 of 1, 1 game");
+        CHECK(dialog.Model().ItemCount() == 1);
     }
 
     TEST_CASE("A change keeps the page and updates the cell in place, and each change is one undo step on exactly one game")

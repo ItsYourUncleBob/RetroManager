@@ -68,13 +68,14 @@ TEST_SUITE("RetroAddLocalMediaDialog")
         const GDEMenuItem* entry = MenuItem(model, RetroMediaPanel::TagAddLocalMedia);
         REQUIRE(entry != nullptr);
         CHECK(entry->enabled);
-        // It is placed after the two Use Local Image entries.
+        // It is placed after the two Use Local Image entries, before the two file entries every cell has.
         std::vector<int> order;
         for (const GDEMenuItem& item : model.Items())
             if (item.kind == GDEMenuItem::Kind::Custom)
                 order.push_back(item.tag);
         CHECK(order == std::vector<int>{RetroMediaPanel::TagViewAlternatives, RetroMediaPanel::TagUseLocal, RetroMediaPanel::TagUseLocalPreferred,
-                                        RetroMediaPanel::TagAddLocalMedia, RetroMediaPanel::TagLock, RetroMediaPanel::TagUnlock, RetroMediaPanel::TagScrapeGame});
+                                        RetroMediaPanel::TagAddLocalMedia, RetroMediaPanel::TagOpen, RetroMediaPanel::TagShowInFolder, RetroMediaPanel::TagLock,
+                                        RetroMediaPanel::TagUnlock, RetroMediaPanel::TagScrapeGame});
 
         panel.AddLocalMediaButton()->Clicked.Emit();
         RetroAddLocalMediaDialog* dialog = panel.AddLocalMediaDialog();

@@ -198,7 +198,7 @@ TEST_SUITE("RetroMixCells")
         CHECK(f.Panel().MixId() == f.marquee);
     }
 
-    TEST_CASE("The context menu of a mix cell has Edit Mix and none of the image entries")
+    TEST_CASE("The context menu of a mix cell has Edit Mix, the two file entries disabled and none of the image entries")
     {
         UiMixFixture f("UiMixMenu");
         f.Select(f.mystic);
@@ -211,8 +211,11 @@ TEST_SUITE("RetroMixCells")
                 labels.push_back(entry.label);
                 if (entry.tag == RetroMediaPanel::TagEditMix)
                     CHECK(entry.enabled);
+                // A mix is composed in memory: it has no file to open, so the two entries are there and disabled.
+                if (entry.tag == RetroMediaPanel::TagOpen || entry.tag == RetroMediaPanel::TagShowInFolder)
+                    CHECK_FALSE(entry.enabled);
             }
-        CHECK(labels == std::vector<std::string>{"&Edit Mix", "&Scrape Game"});
+        CHECK(labels == std::vector<std::string>{"&Edit Mix", "&Open in Default Program", "Show in &Folder", "&Scrape Game"});
         // A slot cell keeps its menu.
         GDEMenuModel slot;
         f.Media().BuildMenuFor(0, slot);
