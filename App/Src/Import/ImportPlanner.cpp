@@ -6,7 +6,8 @@
 #include <unordered_map>
 #include <unordered_set>
 
-#include "Bios/MameDependencies.h"
+#include "Bios/ArcadeLists.h"
+#include "Bios/MameDependencyReader.h"
 #include "GameLists/GameListValues.h"
 #include "Import/GameFileClassifier.h"
 #include "Import/ImportMediaResolver.h"
@@ -333,7 +334,7 @@ int SystemPlanner::Create(const ImportEntry& item, std::size_t source, std::size
 std::unordered_set<std::string> SystemPlanner::NeededSets(const ImportListRead& list) const
 {
     std::unordered_set<std::string> needed;
-    if (!m_system.info.usesMameDeps || !m_data.mame)
+    if (!m_system.info.usesMameDeps || !m_data.arcade.Has(m_system.tableId))
         return needed;
     for (const ImportEntry& item : list.entries)
     {
@@ -342,7 +343,7 @@ std::unordered_set<std::string> SystemPlanner::NeededSets(const ImportListRead& 
         const std::string set = SetNameOf(item.entry.romPath);
         if (set.empty())
             continue;
-        for (std::string& name : m_data.mame->Closure(set, true))
+        for (std::string& name : m_data.arcade.Closure(m_system.tableId, set, true))
             needed.insert(std::move(name));
     }
     return needed;
@@ -362,12 +363,12 @@ GameFileDecision SystemPlanner::Classify(const ImportEntry& item, std::size_t so
     facts.daphneCompanion = item.daphneCompanion;
     facts.ownerListed = item.ownerListed;
     facts.nonGameFileType = facts.listed && GameFileClassifier::IsNonGameFileType(item.entry.romPath, m_system.info.extensions);
-    if (m_system.info.usesMameDeps && m_data.mame)
+    if (m_system.info.usesMameDeps && m_data.arcade.Has(m_system.tableId))
     {
         const std::string set = SetNameOf(item.entry.romPath);
         if (!set.empty())
         {
-            const MameMachine* machine = m_data.mame->Find(set);
+            const MameMachine* machine = m_data.arcade.Find(m_system.tableId, set);
             facts.nonGameSet = machine != nullptr && (machine->isBios || machine->isDevice || !machine->isRunnable);
             facts.neededByListedSet = neededSets.contains(set);
         }
@@ -860,11 +861,24 @@ ImportPlan ImportPlanner::Plan(const ImportSnapshot& snapshot, const ImportReadD
     if (ImportReader::ImportsArcadeSets(snapshot, data))
     {
         if (snapshot.mameListXml.empty())
-            plan.notes.push_back("MameListXmlPath is not set in the Games Config, so BIOS, device and parent sets of arcade systems are not recognised by it");
-        else if (data.mame)
         {
-            for (const std::string& note : data.mame->notes)
+            if (snapshot.fbneoList.empty())
+                plan.notes.push_back("MameListXmlPath is not set in the Games Config, so BIOS, device and parent sets of arcade systems are not recognised by it");
+            else if (ImportReader::ImportsArcadeSets(snapshot, data, ImportReader::ArcadeSystems::MameOnly))
+                plan.notes.push_back("MameListXmlPath is not set in the Games Config, so BIOS, device and parent sets of the mame system are not recognised by it");
+        }
+        else if (data.arcade.mame)
+        {
+            for (const std::string& note : data.arcade.mame->notes)
                 plan.notes.push_back("MAME list: " + note);
+        }
+        if (data.arcade.fbneo)
+        {
+            for (const std::string& note : data.arcade.fbneo->notes)
+            {
+                if (note != MameDependencyReader::NoDevicesNote)
+                    plan.notes.push_back("FBNeo list: " + note);
+            }
         }
     }
     return plan;

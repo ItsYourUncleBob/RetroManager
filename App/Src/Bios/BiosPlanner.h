@@ -26,8 +26,10 @@ namespace RetroManager
 // (the UseForBios ones first, then the ROM sources) as the old tool did: <target>/<set>.zip or .7z of the source's bios folder, then
 // bios/<set>.zip or .7z, then a recursive index of the system's folder in the source (zip and 7z by name, folders by name; the media folders
 // are not entered). They are written to bios/mame (system mame) or bios/fbneo (the others). The CHD folder of a BIOS set that has one is copied
-// whole. A set no source has is one MissingBios problem (system, the first game that needs it, how many need it). Without MameListXmlPath, or
-// when the file cannot be read, arcade games are exported without dependency sets and one BiosSetup problem says so.
+// whole. A set no source has is one MissingBios problem (system, the first game that needs it, how many need it). For fbneo and neogeo a set is
+// looked up in FBNeo's list (FbneoListPath) first and then in MAME's (ArcadeLists); a system with neither has no dependency sets. A list that is
+// not set where it is needed, or cannot be read, is one BiosSetup problem. With FbneoListPath set, the sets of a system's games that no list
+// knows are one Note per system.
 class BiosPlanner
 {
 public:

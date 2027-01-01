@@ -42,13 +42,23 @@ public:
     [[nodiscard]] static std::vector<ImportRelinkAnswer> FindRelinks(const ImportSnapshot& snapshot, const ImportSourceSet& sources, std::size_t systemIndex,
                                                                      const std::vector<ImportRelinkQuery>& queries, const std::atomic<bool>* cancel);
 
-    // Reads the MAME list into data.mame, once per import, when the command creates games, the snapshot names one, and a source that
-    // supplies games has a system with usesMameDeps. A list that cannot be used is one problem in data.problems. Runs on a worker, after
-    // the lists are read.
-    static void ReadMame(const ImportSnapshot& snapshot, ImportReadData& data, const std::atomic<bool>* cancel);
+    // Reads the MAME list and FBNeo's into data.arcade, once per import, when the command creates games, the snapshot names them, and a source
+    // that supplies games has a system they speak for (FBNeo's: fbneo and neogeo). A list that cannot be used is one problem in data.problems.
+    // Runs on a worker, after the lists are read.
+    static void ReadArcadeLists(const ImportSnapshot& snapshot, ImportReadData& data, const std::atomic<bool>* cancel);
 
-    // True when the command creates games and a source that supplies them has a system with usesMameDeps.
-    [[nodiscard]] static bool ImportsArcadeSets(const ImportSnapshot& snapshot, const ImportReadData& data);
+    // Which arcade systems an import is asked about.
+    enum class ArcadeSystems
+    {
+        // Every system with usesMameDeps.
+        Any,
+        // Those FBNeo's list speaks for.
+        Fbneo,
+        // The others (mame).
+        MameOnly
+    };
+    // True when the command creates games and a source that supplies them has such a system.
+    [[nodiscard]] static bool ImportsArcadeSets(const ImportSnapshot& snapshot, const ImportReadData& data, ArcadeSystems which = ArcadeSystems::Any);
 
     // Reads the whole snapshot one list after the other on the calling thread (the synchronous core and tests).
     [[nodiscard]] static ImportReadData ReadAll(const ImportSnapshot& snapshot, const ImportSourceSet& sources, const std::atomic<bool>* cancel);
@@ -56,6 +66,9 @@ public:
 private:
     // Records a problem of one system of one source.
     static void AddProblem(ImportListRead& read, const ImportSourceInfo& info, const ImportSystemSnapshot& system, std::string message);
+    // One arcade list (`label` names it in the problem); null when it cannot be read.
+    static std::shared_ptr<const MameDependencies> ReadArcadeList(const std::filesystem::path& file, std::string_view label, ImportReadData& data,
+                                                                  const std::atomic<bool>* cancel);
 };
 
 } // namespace RetroManager

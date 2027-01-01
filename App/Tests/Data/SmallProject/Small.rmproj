@@ -28,6 +28,7 @@
             "Comments": "",
             "LibretroDatabasePath": "D:/Example/libretro-database",
             "MameListXmlPath": "D:/Example/mame.xml",
+            "FbneoListPath": "D:/Example/fbneo.dat",
             "DatPaths": [ "D:/Example/dats", "D:/Example/dats/example.dat" ],
             "$children": [
               {

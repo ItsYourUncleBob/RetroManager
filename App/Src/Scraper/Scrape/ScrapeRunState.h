@@ -70,12 +70,17 @@ public:
     void AddPixelcadeReview(const PixelcadeReviewEntry& entry);
     // The id learned for a game; the first one wins (a game is learned once per run).
     void LearnGameId(const ScrapeLearnedGameId& learned);
+    // A game ScreenScraper marks as not a game; kept once per game.
+    void AddNotGame(const std::string& systemId, const GenericData::UniqueId& gameId, const std::string& gameName);
     void SlotStarted(const std::string& systemId, const std::string& gameName, const std::string& slotName);
 
     // The finished run: the results so far, the learned ids, the counts and the notes.
     [[nodiscard]] ScrapeRunResult Finish(bool cancelled, double seconds);
 
 private:
+    // By system, then game name.
+    static bool Before(const ScrapeNotGame& a, const ScrapeNotGame& b);
+
     const std::atomic<bool>& m_cancel;
     ScrapeProgressSink* m_sink;
     std::atomic<bool> m_screenScraperOff{false};
@@ -90,6 +95,8 @@ private:
     std::set<std::string> m_pixelcadeReviewKeys;
     std::vector<ScrapeLearnedGameId> m_learned;
     std::set<std::string> m_learnedKeys;
+    std::vector<ScrapeNotGame> m_notGames;
+    std::set<std::string> m_notGameKeys;
     std::vector<std::string> m_notes;
     std::set<std::string> m_noteSet;
     std::uint64_t m_received = 0;

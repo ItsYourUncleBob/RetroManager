@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "Bios/MameDependencies.h"
+#include "Bios/ArcadeLists.h"
 #include "Import/ImportListRead.h"
 #include "Import/ImportProblem.h"
 #include "UniqueId.h"
@@ -19,8 +19,9 @@ struct ImportReadData
     std::vector<std::vector<ImportListRead>> lists;
     // Problems that are not about one list (a source that could not be opened).
     std::vector<ImportProblem> problems;
-    // The MAME list of the Games Config; null when no arcade system needs it, it is not set or it cannot be read (ImportReader::ReadMame).
-    std::shared_ptr<const MameDependencies> mame;
+    // The arcade lists of the Games Config; a list is null when no arcade system needs it, it is not set or it cannot be read
+    // (ImportReader::ReadArcadeLists).
+    ArcadeLists arcade;
 };
 
 // A game that no source lists and whose ROM may be there under another extension.

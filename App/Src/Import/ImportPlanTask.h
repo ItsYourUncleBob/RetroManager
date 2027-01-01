@@ -10,7 +10,7 @@
 namespace RetroManager
 {
 
-// Plans on a worker: reads the MAME list when it is needed (ImportReader::ReadMame, into the data this task alone uses then), and plans
+// Plans on a worker: reads the arcade lists when they are needed (ImportReader::ReadArcadeLists, into the data this task alone uses then), and plans
 // (ImportService::PlanWithRelinks, which may look for moved ROMs in the sources).
 class ImportPlanTask : public GenericData::GDWorkerTask
 {

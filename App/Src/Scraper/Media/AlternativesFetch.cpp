@@ -22,7 +22,7 @@ std::string SystemIdOf(const RetroSystem& system)
 } // namespace
 
 std::expected<ScrapeSnapshot, Error> AlternativesFetch::MakeSnapshot(const GDDocument& document, const RetroSystemTable& table, const RetroGame& game,
-                                                                    const UniqueId& slotId, const std::filesystem::path& romFolder)
+                                                                    const UniqueId& slotId)
 {
     ScrapedSlotResolver resolver(document);
     const ResolvedSlots resolved = resolver.ResolveGame(game, false);
@@ -33,7 +33,7 @@ std::expected<ScrapeSnapshot, Error> AlternativesFetch::MakeSnapshot(const GDDoc
     request.scope = ScrapeScope::Games;
     request.gameIds.push_back(game.Id());
     request.slotId = slotId;
-    request.romFolder = romFolder;
+
     return ScrapeSnapshotBuilder::Build(document, request, table, ScrapeSnapshotBuilder::Purpose::Alternatives);
 }
 

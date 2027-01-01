@@ -48,6 +48,17 @@ std::uint64_t Unsigned(const JsonValue* value)
     return number;
 }
 
+// A flag given as a string or a boolean; no value when it is absent or is neither true nor false.
+std::optional<bool> Flag(const JsonValue* value)
+{
+    const std::string text = Text(value);
+    if (text == "1" || GenericData::StringUtil::EqualsIgnoreCase(text, "true"))
+        return true;
+    if (text == "0" || GenericData::StringUtil::EqualsIgnoreCase(text, "false"))
+        return false;
+    return std::nullopt;
+}
+
 // The "response" object of a parsed answer, or null.
 const JsonValue* Response(const JsonValue& root)
 {
@@ -167,6 +178,7 @@ std::expected<ScreenScraperGameInfo, ScreenScraperError> ScreenScraperParser::Pa
     info.gameId = Text(game->Find("id"));
     info.systemId = Text(Member(game->Find("systeme"), "id"));
     info.name = LocalizedName(game->Find("noms"));
+    info.notGame = Flag(game->Find("notgame"));
     ParseMedias(game->Find("medias"), info.medias);
     return info;
 }

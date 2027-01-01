@@ -29,6 +29,7 @@
 #include "Data/Scraper/ScraperSystemMedia.h"
 #include "Data/Scraper/ScraperSystemMediaConfig.h"
 #include "Data/Scraper/StaticFileFallback.h"
+#include "Import/ImportSnapshotBuilder.h"
 #include "Path.h"
 #include "Scraper/Cache/ScrapeCachePaths.h"
 #include "Scraper/Pixelcade/PixelcadeIndex.h"
@@ -72,6 +73,8 @@ struct Reader
     std::vector<const ScraperSystemConfig*> configs;
     std::unordered_map<UniqueId, const ScraperSystem*> scrapedSystems;
     std::unordered_map<UniqueId, const ScraperGame*> scrapedGames;
+    // The folder sources of the project by id (an image source's ROMs are not read for their size).
+    std::unordered_map<UniqueId, std::filesystem::path> folderSources;
     ScrapeSnapshot* snapshot = nullptr;
 
     ImageSource EffectiveSource(ImageSource source) const
@@ -217,6 +220,10 @@ std::expected<ScrapeSnapshot, Error> ScrapeSnapshotBuilder::Build(const GenericD
             if (const auto* scrapedGame = dynamic_cast<const ScraperGame*>(gameChild.get()))
                 reader.scrapedGames[scrapedGame->GameRef().id] = scrapedGame;
     }
+
+    for (const ImportSourceInfo& source : ImportSnapshotBuilder::SourcesOf(document))
+        if (!source.isImage && !source.location.empty())
+            reader.folderSources.emplace(source.id, source.location);
 
     const bool systemImagesOnly = request.scope == ScrapeScope::SystemImages;
     const std::unordered_set<UniqueId> wantedGames(request.gameIds.begin(), request.gameIds.end());
@@ -364,15 +371,10 @@ std::expected<ScrapeSnapshot, Error> ScrapeSnapshotBuilder::Build(const GenericD
                 gameWork.screenScraperGameId = std::to_string(game->ScreenScraperId());
             else if (scrapedGame != nullptr)
                 gameWork.screenScraperGameId = scrapedGame->ScreenScraperGameId();
-            if (!request.romFolder.empty() && !gameWork.romFileName.empty())
+            if (const auto source = reader.folderSources.find(game->SourceForRomRef().id); source != reader.folderSources.end())
             {
-                std::string relative = game->RomPath();
-                if (relative.starts_with("./"))
-                    relative.erase(0, 2);
-                std::error_code ec;
-                const auto size = std::filesystem::file_size(request.romFolder / tableId / GenericData::Path::FromUtf8(relative), ec);
-                if (!ec)
-                    gameWork.romSize = size;
+                gameWork.romSourceFolder = source->second;
+                gameWork.romSystemFolder = system->Name();
             }
 
             if (purpose == Purpose::CacheFill)

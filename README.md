@@ -122,7 +122,9 @@ files it does not know stay; a file in the way is reported, not replaced. `gamel
 beside it), and with `KeepDeviceState` the device's play counts, favourites and kid-game flags win. BIOS files: mark a
 Batocera source `UseForBios`; the list of console BIOS files is read from its `bios/readme.txt`. For arcade games set
 `MameListXmlPath` of the Games Config to the output of `mame -listxml` of the device's MAME, or they are exported
-without their parent, BIOS and device sets (a warning says so). Nothing of that data is part of this repository.
+without their parent, BIOS and device sets (a warning says so). For `fbneo` and `neogeo` set `FbneoListPath` to FBNeo's
+own arcade list, the XML DAT that comes with FBNeo: it is asked first and knows sets that MAME does not, such as some
+hacks. Nothing of that data is part of this repository.
 
 **Exporting media.** With `ExportMedia` on, the export publishes the scraped pictures of every slot that has an
 `OutputTag` and the pictures of every mix configuration with an `OutputTag`, to `roms/<system>/media/<tag>/<game's ROM

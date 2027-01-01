@@ -37,7 +37,47 @@ bool IsWork(const ScrapeSlotResult& result)
            result.outcome == ScrapeOutcome::SystemImage || (result.outcome == ScrapeOutcome::Skipped && result.failure != "cancelled");
 }
 
+// The section that names the games; nothing when there are none.
+std::string NotGameSection(const std::vector<ScrapeNotGame>& notGames)
+{
+    if (notGames.empty())
+        return {};
+    std::string out = "=== MARKED AS NOT A GAME ===\n\n";
+    out += "(ScreenScraper marks these as not a game. Nothing was changed or switched off because of it.)\n\n";
+    for (const ScrapeNotGame& game : notGames)
+        out += std::format("  {} [{}]\n", game.gameName, game.systemId);
+    out += "\n";
+    return out;
+}
+
 } // namespace
+
+std::string ScrapeReport::FillText(const ScreenScraperCacheFillResult& fill, std::string_view projectName, std::string_view generated)
+{
+    const ScreenScraperCacheFillCounts& c = fill.counts;
+    std::string out = "RetroManager ScreenScraper Cache Report\n";
+    out += std::format("Generated: {}\n", generated);
+    out += std::format("Project: {}\n\n", projectName);
+    out += "=== SUMMARY ===\n";
+    out += std::format("Games in scope: {}\n", c.gamesInScope);
+    out += std::format("Already known: {}\n", c.alreadyKnown);
+    out += std::format("Asked about: {} ({} found, {} not found, {} failed){}\n", c.done, c.found, c.notFound, c.failed,
+                       fill.cancelled ? " (the run was cancelled)" : "");
+    if (!fill.notGames.empty())
+        out += std::format("Marked as not a game: {}\n", fill.notGames.size());
+    if (fill.stoppedEarly)
+        out += std::format("Stopped: {}\n", fill.stopReason);
+    out += ScrapeProgressText::ScreenScraperSummary(fill.screenScraper) + "\n\n";
+    if (!fill.notes.empty())
+    {
+        out += "=== NOTES ===\n";
+        for (const std::string& note : fill.notes)
+            out += "  " + note + "\n";
+        out += "\n";
+    }
+    out += NotGameSection(fill.notGames);
+    return out;
+}
 
 std::string ScrapeReport::Text(const ScrapeRunResult& run, std::string_view projectName, std::string_view generated)
 {
@@ -71,6 +111,8 @@ std::string ScrapeReport::Text(const ScrapeRunResult& run, std::string_view proj
     out += std::format("Not found on any configured source: {}\n", c.notFound);
     out += std::format("Failed: {}\n", c.failed);
     out += std::format("Skipped: {}\n", c.skipped);
+    if (!run.notGames.empty())
+        out += std::format("Marked as not a game: {}\n", run.notGames.size());
     out += std::format("HTTP requests: {} (ScreenScraper game queries: {}, system lists: {}, image peeks: {})\n", c.httpRequests,
                        c.screenScraperGameInfoRequests, c.screenScraperSystemListRequests, c.peeks);
     out += std::format("New cache records: {}, files written: {}, stale records removed: {}\n", c.newRecords, c.filesWritten, c.staleRecordsRemoved);
@@ -85,6 +127,8 @@ std::string ScrapeReport::Text(const ScrapeRunResult& run, std::string_view proj
             out += "  " + note + "\n";
         out += "\n";
     }
+
+    out += NotGameSection(run.notGames);
 
     std::map<std::string, TypeTally> tally;
     for (const ScrapeSlotResult& result : run.slots)

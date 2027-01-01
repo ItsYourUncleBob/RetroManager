@@ -225,21 +225,18 @@ TEST_CASE("Snapshot: the facts about a game the sources need")
     game->SetSha1("0123456789abcdef0123456789abcdef01234567");
     game->SetScreenScraperId(4242);
     fixture.AddSlot("Box", GameImageMediaType::BoxFront, ImageSource::LaunchBoxFirst);
-    fs::create_directories(fixture.project.Root() / "roms" / "snes" / "Roms");
-    {
-        std::ofstream rom(fixture.project.Root() / "roms" / "snes" / "Roms" / "Fact Game.sfc", std::ios::binary);
-        rom << std::string(1234, 'x');
-    }
-    ScrapeScopeRequest request;
-    request.romFolder = fixture.project.Root() / "roms";
-    const ScrapeSnapshot snapshot = fixture.Snapshot(request);
+    RetroFolderSource* source = fixture.project.AddFolder("Roms", "files", true, false);
+    game->SetSourceForRomRef(GenericData::ObjectRef{source->Id(), nullptr});
+    const ScrapeSnapshot snapshot = fixture.Snapshot();
     const ScrapeGameWork& work = snapshot.systems[0].games[0];
     CHECK(work.name == "Fact Game");
     CHECK(work.cacheName == "Fact Game");
     CHECK(work.cacheNameIsNew);
     CHECK(work.romFileName == "Fact Game.sfc");
     CHECK(work.romPath == "./Roms/Fact Game.sfc");
-    CHECK(work.romSize == 1234);
+    // Where the ROM is: its size is read only when a request is made.
+    CHECK(work.romSourceFolder == fixture.project.Root() / "files");
+    CHECK(work.romSystemFolder == "snes");
     CHECK(work.crc32 == "0A0B0C0D");
     CHECK(work.md5 == "0123456789abcdef0123456789abcdef");
     CHECK(work.sha1 == "0123456789abcdef0123456789abcdef01234567");

@@ -28,6 +28,8 @@ struct ImportSystemSnapshot
     GenericData::UniqueId id;
     // The item name of the RetroSystem: the folder name in the sources.
     std::string folderName;
+    // The system-table id (the system's System, else the folder name).
+    std::string tableId;
     // The system-table entry (the id is the folder name); empty extensions when the table does not know the system.
     RetroSystemInfo info;
     bool isKnownSystem = false;
@@ -43,6 +45,8 @@ struct ImportSnapshot
     std::filesystem::path projectFolder;
     // MameListXmlPath of the Games Config, resolved against the project folder; empty when none is set.
     std::filesystem::path mameListXml;
+    // FbneoListPath of the Games Config, resolved likewise.
+    std::filesystem::path fbneoList;
     // The sources in priority order.
     std::vector<ImportSourceInfo> sources;
     std::vector<ImportSystemSnapshot> systems;

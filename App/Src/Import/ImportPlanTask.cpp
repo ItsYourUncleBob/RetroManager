@@ -18,7 +18,7 @@ void ImportPlanTask::Run()
     if (IsCancelled() || m_cancel->load())
         return;
     const auto start = std::chrono::steady_clock::now();
-    ImportReader::ReadMame(*m_snapshot, *m_data, m_cancel.get());
+    ImportReader::ReadArcadeLists(*m_snapshot, *m_data, m_cancel.get());
     m_plan = ImportService::PlanWithRelinks(*m_snapshot, *m_data, *m_sources, m_cancel.get());
     m_seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 }

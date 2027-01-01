@@ -1107,9 +1107,26 @@ void RetroScrapeCommands::FinishFill(RetroRunnerJob& job, bool cancelled)
         m_lastApply = *applied;
     else
         applyError = applied.error().ToString();
-    std::string text = ScrapeLogText::Fill(m_command, result, applied ? &m_lastApply : nullptr);
+    // The report file, only when there are games to name in it: else the last scrape's report stays.
+    m_lastReportFile.clear();
+    std::string reportFile;
+    std::string writeError;
+    if (!result.notGames.empty())
+    {
+        const auto written = ScrapeReport::Write(document->Path().parent_path(), ScrapeReport::FillText(result, document->Path().stem().generic_string(), GeneratedText()));
+        if (written)
+        {
+            m_lastReportFile = written->generic_string();
+            reportFile = written->filename().generic_string();
+        }
+        else
+            writeError = written.error().ToString();
+    }
+    std::string text = ScrapeLogText::Fill(m_command, result, applied ? &m_lastApply : nullptr, reportFile);
     if (!applyError.empty())
         text += "\n  failed: the game ids could not be applied to the project: " + applyError;
+    if (!writeError.empty())
+        text += "\n  failed: the report could not be written: " + writeError;
     Report(text, ScrapeLogText::FillStatusLine(m_command, result));
 }
 

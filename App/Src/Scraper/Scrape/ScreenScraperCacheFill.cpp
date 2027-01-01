@@ -103,6 +103,7 @@ ScrapeRunResult ScreenScraperCacheFillResult::ToRunResult() const
 {
     ScrapeRunResult run;
     run.learnedIds = learnedIds;
+    run.notGames = notGames;
     run.cancelled = cancelled;
     run.notes = notes;
     run.seconds = seconds;
@@ -155,7 +156,13 @@ std::expected<ScreenScraperCacheFillResult, Error> ScreenScraperCacheFill::Run(c
             if (wanted)
                 items.push_back({&system, &game});
             else
+            {
                 ++shared.counts.alreadyKnown;
+                // A game that is not asked about again is still reported: its stored answer says whether it is a game.
+                if (entry->found && !state.Cancelled() &&
+                    ScreenScraperGameCatalog::StoredNotGame(m_inputs.cacheRoot, system.systemId, entry->gameId.text).value_or(false))
+                    state.AddNotGame(system.systemId, game.gameId, game.name);
+            }
         }
     }
     shared.counts.toFetch = items.size();
@@ -193,6 +200,7 @@ std::expected<ScreenScraperCacheFillResult, Error> ScreenScraperCacheFill::Run(c
     }
     ScrapeRunResult finished = state.Finish(result.cancelled, 0.0);
     result.notes = finished.notes;
+    result.notGames = std::move(finished.notGames);
     result.screenScraper = finished.screenScraper;
     if (auto saved = cache.SaveAll(); !saved)
         result.notes.push_back("The ScreenScraper cache could not be saved completely: " + std::string(saved.error().Message()));

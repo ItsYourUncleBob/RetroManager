@@ -100,6 +100,14 @@ struct ScrapeLearnedGameId
     std::string screenScraperGameId;
 };
 
+// A game whose ScreenScraper answer says it is not a game. Reported only: nothing is changed because of it.
+struct ScrapeNotGame
+{
+    GenericData::UniqueId gameId;
+    std::string systemId;
+    std::string gameName;
+};
+
 // Counts of a run, by outcome and by request kind. Plain numbers (a copy is a snapshot).
 struct ScrapeCounts
 {
@@ -164,6 +172,8 @@ struct ScrapeRunResult
 {
     std::vector<ScrapeSlotResult> slots;
     std::vector<ScrapeLearnedGameId> learnedIds;
+    // The games of the run marked as not a game, by system and name.
+    std::vector<ScrapeNotGame> notGames;
     ScrapeCounts counts;
     ScrapeScreenScraperStatus screenScraper;
     bool cancelled = false;

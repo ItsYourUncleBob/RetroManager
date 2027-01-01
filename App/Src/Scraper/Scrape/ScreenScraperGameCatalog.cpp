@@ -5,6 +5,7 @@
 
 #include "Scraper/Cache/QtDateTime.h"
 #include "Scraper/ScreenScraper/ScreenScraperErrors.h"
+#include "Scraper/ScreenScraper/ScreenScraperParser.h"
 #include "Scraper/ScreenScraper/ScreenScraperRawStore.h"
 
 namespace RetroManager
@@ -19,7 +20,7 @@ CacheString Str(const std::string& text)
     return text.empty() ? CacheString() : CacheString(text);
 }
 
-std::shared_ptr<const ScreenScraperAnswer> FromShard(const ScreenScraperCacheGame& entry)
+std::shared_ptr<ScreenScraperAnswer> FromShard(const ScreenScraperCacheGame& entry)
 {
     auto answer = std::make_shared<ScreenScraperAnswer>();
     answer->found = entry.found;
@@ -85,7 +86,27 @@ bool ScreenScraperGameCatalog::Sleep(int ms) const
     return !m_state.Cancelled();
 }
 
+std::optional<bool> ScreenScraperGameCatalog::StoredNotGame(const std::filesystem::path& cacheRoot, const std::string& systemId, const std::string& gameId)
+{
+    if (gameId.empty())
+        return std::nullopt;
+    const auto stored = ScreenScraperRawStore::Load(cacheRoot, systemId, gameId);
+    if (!stored || !stored->has_value())
+        return std::nullopt;
+    const auto info = ScreenScraperParser::ParseGameInfo(**stored);
+    return info ? info->notGame : std::nullopt;
+}
+
 ScreenScraperGameCatalog::Answer ScreenScraperGameCatalog::Get(const ScrapeSystemWork& system, const ScrapeGameWork& game, bool ignoreShard)
+{
+    Answer answer = Remembered(system, game, ignoreShard);
+    // Every game that asked, not only the one whose query it was (games can share a cache name).
+    if (answer && (*answer)->notGame.value_or(false))
+        m_state.AddNotGame(system.systemId, game.gameId, game.name);
+    return answer;
+}
+
+ScreenScraperGameCatalog::Answer ScreenScraperGameCatalog::Remembered(const ScrapeSystemWork& system, const ScrapeGameWork& game, bool ignoreShard)
 {
     if (!m_state.ScreenScraperEnabled())
         return std::unexpected(OffFailure());
@@ -133,7 +154,12 @@ ScreenScraperGameCatalog::Answer ScreenScraperGameCatalog::Fetch(const ScrapeSys
     // The shard first: whatever its age (an answer is old but still true; refreshing is a separate, explicit action).
     if (!ignoreShard)
         if (const std::optional<ScreenScraperCacheGame> cached = m_cache.FindShardEntry(system.systemId, game.cacheName))
-            return FromShard(*cached);
+        {
+            const std::shared_ptr<ScreenScraperAnswer> answer = FromShard(*cached);
+            if (answer->found)
+                answer->notGame = StoredNotGame(m_cache.CacheRoot(), system.systemId, answer->gameId);
+            return std::shared_ptr<const ScreenScraperAnswer>(answer);
+        }
 
     ScreenScraperGameQuery query;
     if (!game.screenScraperGameId.empty())
@@ -145,8 +171,8 @@ ScreenScraperGameCatalog::Answer ScreenScraperGameCatalog::Fetch(const ScrapeSys
         query.crc32 = game.crc32;
         query.sha1 = game.sha1;
         query.romName = game.romFileName;
-        query.romSize = game.romSize;
     }
+    bool sizeRead = false;
 
     ScreenScraperFailure last;
     const int attempts = m_options.gameInfoAttempts < 1 ? 1 : m_options.gameInfoAttempts;
@@ -156,6 +182,13 @@ ScreenScraperGameCatalog::Answer ScreenScraperGameCatalog::Fetch(const ScrapeSys
             return std::unexpected(ScreenScraperFailure{ScreenScraperError::Cancelled, 0, "cancelled"});
         if (!m_state.ScreenScraperEnabled())
             return std::unexpected(OffFailure());
+
+        // The ROM's size, once, when a request is really about to be made, and before a permit is held. A lookup by game id sends nothing else.
+        if (!sizeRead && query.gameId.empty())
+        {
+            query.romSize = m_options.readRomSize(game.romSourceFolder, game.romSystemFolder, game.romPath);
+            sizeRead = true;
+        }
 
         std::expected<ScreenScraperGameInfo, ScreenScraperFailure> info = std::unexpected(ScreenScraperFailure{});
         {
@@ -179,6 +212,7 @@ ScreenScraperGameCatalog::Answer ScreenScraperGameCatalog::Fetch(const ScrapeSys
             answer->gameId = info->gameId;
             answer->systemId = info->systemId;
             answer->medias = info->medias;
+            answer->notGame = info->notGame;
 
             ScreenScraperCacheGame entry;
             entry.gameName = CacheString(game.cacheName);

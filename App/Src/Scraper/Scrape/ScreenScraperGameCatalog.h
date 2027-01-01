@@ -28,6 +28,8 @@ struct ScreenScraperAnswer
     // ScreenScraper's own system id of the answer (the one a media URL needs).
     std::string systemId;
     std::vector<ScreenScraperMediaEntry> medias;
+    // ScreenScraper says the file is not a game. For an answer from the shard it is read from the stored raw answer; no value when unknown.
+    std::optional<bool> notGame;
     bool fromShard = false;
 };
 
@@ -53,6 +55,10 @@ public:
     // True for the errors that switch ScreenScraper off.
     [[nodiscard]] static bool SwitchesOff(ScreenScraperError error);
 
+    // The "notgame" flag of the answer stored for a game id (ScreenScraperRawStore); no value when there is no readable answer or it does not say.
+    // The shard does not hold the flag (its file format is the old tool's).
+    [[nodiscard]] static std::optional<bool> StoredNotGame(const std::filesystem::path& cacheRoot, const std::string& systemId, const std::string& gameId);
+
 private:
     struct Entry
     {
@@ -60,6 +66,8 @@ private:
         Answer answer = std::unexpected(ScreenScraperFailure{});
     };
 
+    // Get without the noting of a game that is not a game.
+    Answer Remembered(const ScrapeSystemWork& system, const ScrapeGameWork& game, bool ignoreShard);
     Answer Fetch(const ScrapeSystemWork& system, const ScrapeGameWork& game, bool ignoreShard);
     // Waits `ms` in short steps; false when the run was cancelled meanwhile.
     bool Sleep(int ms) const;

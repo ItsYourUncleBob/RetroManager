@@ -23,6 +23,8 @@ struct ExportSnapshot
     std::vector<ImportSourceInfo> sources;
     // The MameListXmlPath of the Games Config, resolved against the project folder; empty when none is set.
     std::filesystem::path mameListXml;
+    // The FbneoListPath of the Games Config, resolved likewise.
+    std::filesystem::path fbneoList;
     // The included systems that have an included game, in the order of the project.
     std::vector<ExportSystemSnapshot> systems;
     // The games that are not exported, for naming the files of an earlier export (see ExportKnownGame).

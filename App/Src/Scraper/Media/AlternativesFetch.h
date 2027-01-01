@@ -45,8 +45,7 @@ public:
 
     // Main thread. One game slot (all the types of its chain) / one system slot. An Error when the slot does not apply.
     [[nodiscard]] static std::expected<ScrapeSnapshot, GenericData::Error> MakeSnapshot(const GenericData::GDDocument& document, const RetroSystemTable& table,
-                                                                                       const RetroGame& game, const GenericData::UniqueId& slotId,
-                                                                                       const std::filesystem::path& romFolder = {});
+                                                                                       const RetroGame& game, const GenericData::UniqueId& slotId);
     [[nodiscard]] static std::expected<ScrapeSnapshot, GenericData::Error> MakeSnapshotForSystem(const GenericData::GDDocument& document,
                                                                                                 const RetroSystemTable& table, const RetroSystem& system,
                                                                                                 const GenericData::UniqueId& slotId);

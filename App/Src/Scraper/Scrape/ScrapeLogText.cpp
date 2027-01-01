@@ -86,6 +86,8 @@ std::string ScrapeLogText::Headline(std::string_view command, const ScrapeRunRes
         text += std::format("; {} cleared", c.cleared);
     if (c.kept != 0)
         text += std::format("; {} kept", c.kept);
+    if (!run.notGames.empty())
+        text += std::format("; {} marked as not a game", run.notGames.size());
     text += std::format("; {:.1f} s", run.seconds);
     if (run.cancelled)
         text += "; cancelled";
@@ -176,6 +178,8 @@ std::string ScrapeLogText::FillStatusLine(std::string_view command, const Screen
         text += "; " + ScrapeProgressText::ScreenScraperSummary(fill.screenScraper);
     else if (c.dailyRemaining >= 0)
         text += std::format("; {} requests left today", c.dailyRemaining);
+    if (!fill.notGames.empty())
+        text += std::format("; {} marked as not a game", fill.notGames.size());
     if (fill.stoppedEarly)
         text += "; stopped: " + fill.stopReason;
     if (fill.cancelled)
@@ -183,13 +187,16 @@ std::string ScrapeLogText::FillStatusLine(std::string_view command, const Screen
     return text;
 }
 
-std::string ScrapeLogText::Fill(std::string_view command, const ScreenScraperCacheFillResult& fill, const ScrapeApplyReport* applied)
+std::string ScrapeLogText::Fill(std::string_view command, const ScreenScraperCacheFillResult& fill, const ScrapeApplyReport* applied,
+                                std::string_view reportFile)
 {
     std::string text = FillStatusLine(command, fill) + std::format("; {:.1f} s", fill.seconds);
     if (fill.counts.failed != 0)
         text += std::format("\n  failed: {} game(s) could not be asked about now; running the command again asks about them", fill.counts.failed);
     AppendNotes(text, fill.notes);
     AppendApplyNotes(text, applied);
+    if (!reportFile.empty())
+        text += std::format("\n  report: {}", reportFile);
     return text;
 }
 

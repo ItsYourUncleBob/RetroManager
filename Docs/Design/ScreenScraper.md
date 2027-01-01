@@ -32,6 +32,22 @@ passed on.
 
 Hashes come from the game list or from Compute Hashes; ROMs are never hashed for a lookup.
 
+**The size (`romtaille`)** is read by `RomSizeReader` on the worker, just before a real request is made: never on the main thread, not for
+an answer from the cache and not for a lookup by game id. The snapshot gives each game the folder of the source in its `SourceForRom`
+(folder sources only, either layout of `ShareFolder`), its system folder and its ROM path. The size follows the checksum convention
+(`RomHasher`): for a zip with one file in it the size of that file, from the zip's directory without unpacking; else the size of the file.
+A file that is missing or cannot be read, a ROM from a disk image or from no source: no size is sent and the lookup goes on.
+
+## "Not a game"
+
+The game object of an answer may say `notgame` (a string or a boolean; absent or anything else is unknown). The parser gives it as
+`ScreenScraperGameInfo::notGame`. The cache fill and the scrape commands count the games marked so and name them in `ScrapeReport.txt`, and
+their summary line says how many, only when there are any. Nothing is changed or switched off because of it.
+
+The shard does not hold the flag (its file format is the old tool's and does not change). For an answer from the cache it is read from the
+stored raw answer (the raw store, below), one small file per such game, when the answer is used; the fill also reads it for the games it does
+not ask again. An entry without a stored raw answer (an old tool's cache) is unknown and not reported.
+
 ## Answers and errors
 
 `ScreenScraperError`: Ok, Network, AuthFailed, NotFound, ThreadLimit, DailyQuotaExceeded, TooManyUnrecognized, ApiClosed,

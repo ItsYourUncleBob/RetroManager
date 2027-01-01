@@ -52,6 +52,9 @@ public:
             m_current = RawMachine();
             m_current.name = BiosHeadingMatch::Key(Attribute(attributes, count, "name"));
             m_current.machine.romof = BiosHeadingMatch::Key(Attribute(attributes, count, "romof"));
+            // Some DATs name the parent in cloneof alone. (The output of 'mame -listxml' always has romof with it.)
+            if (m_current.machine.romof.empty() && m_root == "datafile")
+                m_current.machine.romof = BiosHeadingMatch::Key(Attribute(attributes, count, "cloneof"));
             m_current.machine.isBios = Attribute(attributes, count, "isbios") == "yes";
             m_current.machine.isDevice = Attribute(attributes, count, "isdevice") == "yes";
             m_current.machine.isRunnable = Attribute(attributes, count, "runnable") != "no";
@@ -129,7 +132,7 @@ public:
             output.Add(raw.name, std::move(raw.machine));
         }
         if (m_root == "datafile" || m_deviceRefCount == 0)
-            output.notes.push_back("the file has no device references (a DAT, not the output of 'mame -listxml'): device sets are not found from it");
+            output.notes.emplace_back(MameDependencyReader::NoDevicesNote);
         if (!m_problem.empty())
             output.notes.push_back("the file ended early or is damaged: " + m_problem);
         return {};
@@ -199,10 +202,13 @@ std::mutex& CacheMutex()
     return mutex;
 }
 
-CacheEntry& Cache()
+// One list per setting: MAME's and FBNeo's. The older one is forgotten first.
+constexpr std::size_t MaxCached = 2;
+
+std::vector<CacheEntry>& Cache()
 {
-    static CacheEntry entry;
-    return entry;
+    static std::vector<CacheEntry> entries;
+    return entries;
 }
 
 } // namespace
@@ -230,23 +236,36 @@ std::expected<std::shared_ptr<const MameDependencies>, Error> MameDependencyRead
     const std::filesystem::file_time_type time = std::filesystem::last_write_time(file, ec);
     {
         const std::lock_guard<std::mutex> lock(CacheMutex());
-        const CacheEntry& entry = Cache();
-        if (entry.value != nullptr && entry.path == file && entry.size == size && entry.time == time)
-            return entry.value;
+        for (const CacheEntry& entry : Cache())
+        {
+            if (entry.path == file && entry.size == size && entry.time == time)
+                return entry.value;
+        }
     }
     std::expected<MameDependencies, Error> read = ReadFile(file, cancel);
     if (!read)
         return std::unexpected(read.error());
     auto value = std::make_shared<const MameDependencies>(std::move(*read));
     const std::lock_guard<std::mutex> lock(CacheMutex());
-    Cache() = CacheEntry{file, size, time, value};
+    std::vector<CacheEntry>& entries = Cache();
+    for (auto at = entries.begin(); at != entries.end(); ++at)
+    {
+        if (at->path == file)
+        {
+            entries.erase(at);
+            break;
+        }
+    }
+    if (entries.size() >= MaxCached)
+        entries.erase(entries.begin());
+    entries.push_back(CacheEntry{file, size, time, value});
     return value;
 }
 
 void MameDependencyReader::ClearCache()
 {
     const std::lock_guard<std::mutex> lock(CacheMutex());
-    Cache() = CacheEntry();
+    Cache().clear();
 }
 
 } // namespace RetroManager

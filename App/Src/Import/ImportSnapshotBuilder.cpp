@@ -83,6 +83,7 @@ ImportSystemSnapshot MakeSystem(const RetroSystem& system, const RetroSystemTabl
     snapshot.id = system.Id();
     snapshot.folderName = system.Name();
     const std::string tableId = system.System().empty() ? system.Name() : system.System();
+    snapshot.tableId = tableId;
     if (const RetroSystemInfo* known = table.Find(tableId))
     {
         snapshot.info = *known;
@@ -127,6 +128,7 @@ std::expected<ImportSnapshot, Error> ImportSnapshotBuilder::Build(const GenericD
     snapshot.projectFolder = document.Path().parent_path();
     snapshot.onlySelectedGames = request.kind == ImportCommandKind::UpdateMetadata && !request.games.empty();
     snapshot.mameListXml = Resolve(config->MameListXmlPath(), snapshot.projectFolder);
+    snapshot.fbneoList = Resolve(config->FbneoListPath(), snapshot.projectFolder);
 
     if (!request.sourcesOverride.empty())
         snapshot.sources = request.sourcesOverride;

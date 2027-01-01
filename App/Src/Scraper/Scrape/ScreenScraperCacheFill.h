@@ -73,6 +73,8 @@ struct ScreenScraperCacheFillResult
     ScreenScraperCacheFillCounts counts;
     // The ids the answers taught: for the applier (one undo step), like the scrape's.
     std::vector<ScrapeLearnedGameId> learnedIds;
+    // The games in scope marked as not a game, asked about now or already known, by system and name.
+    std::vector<ScrapeNotGame> notGames;
     bool cancelled = false;
     // Set when ScreenScraper became unusable (login, closed, quota, ...): the run stopped cleanly, what was learned is saved.
     bool stoppedEarly = false;

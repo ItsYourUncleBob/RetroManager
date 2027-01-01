@@ -82,7 +82,10 @@ struct ScrapeGameWork
     bool cacheNameIsNew = false;
     std::string romPath;
     std::string romFileName;
-    std::uint64_t romSize = 0;
+    // Where the ROM file is, for its size (RomSizeReader): the folder of the folder source the game's ROM came from (empty: none, so no size is sent)
+    // and the system's folder in it.
+    std::filesystem::path romSourceFolder;
+    std::string romSystemFolder;
     std::string crc32;
     std::string md5;
     std::string sha1;
@@ -136,8 +139,6 @@ struct ScrapeScopeRequest
     std::vector<GenericData::UniqueId> gameIds;
     // Alternatives only (Purpose::Alternatives): the id of the slot's configuration.
     GenericData::UniqueId slotId;
-    // Base folder of the ROMs (<romFolder>/<system>/<rom path>) to read file sizes from; empty: sizes are not known.
-    std::filesystem::path romFolder;
 };
 
 // Everything a run reads from the model, taken on the main thread before it starts (plan 7.2).

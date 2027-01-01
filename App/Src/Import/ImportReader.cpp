@@ -217,13 +217,15 @@ std::vector<ImportRelinkAnswer> ImportReader::FindRelinks(const ImportSnapshot& 
     return answers;
 }
 
-bool ImportReader::ImportsArcadeSets(const ImportSnapshot& snapshot, const ImportReadData& data)
+bool ImportReader::ImportsArcadeSets(const ImportSnapshot& snapshot, const ImportReadData& data, ArcadeSystems which)
 {
     if (snapshot.kind != ImportCommandKind::ImportData && snapshot.kind != ImportCommandKind::ImportNewGames)
         return false;
     for (std::size_t s = 0; s < snapshot.systems.size(); ++s)
     {
         if (!snapshot.systems[s].info.usesMameDeps)
+            continue;
+        if (which != ArcadeSystems::Any && ArcadeLists::UsesFbneo(snapshot.systems[s].tableId) != (which == ArcadeSystems::Fbneo))
             continue;
         for (std::size_t r = 0; r < snapshot.sources.size(); ++r)
         {
@@ -234,16 +236,24 @@ bool ImportReader::ImportsArcadeSets(const ImportSnapshot& snapshot, const Impor
     return false;
 }
 
-void ImportReader::ReadMame(const ImportSnapshot& snapshot, ImportReadData& data, const std::atomic<bool>* cancel)
+void ImportReader::ReadArcadeLists(const ImportSnapshot& snapshot, ImportReadData& data, const std::atomic<bool>* cancel)
 {
-    if (snapshot.mameListXml.empty() || (cancel != nullptr && cancel->load()) || !ImportsArcadeSets(snapshot, data))
-        return;
-    std::expected<std::shared_ptr<const MameDependencies>, GenericData::Error> read = MameDependencyReader::ReadCached(snapshot.mameListXml, cancel);
+    if (!snapshot.mameListXml.empty() && (cancel == nullptr || !cancel->load()) && ImportsArcadeSets(snapshot, data))
+        data.arcade.mame = ReadArcadeList(snapshot.mameListXml, "MAME", data, cancel);
+    if (!snapshot.fbneoList.empty() && (cancel == nullptr || !cancel->load()) && ImportsArcadeSets(snapshot, data, ArcadeSystems::Fbneo))
+        data.arcade.fbneo = ReadArcadeList(snapshot.fbneoList, "FBNeo", data, cancel);
+}
+
+std::shared_ptr<const MameDependencies> ImportReader::ReadArcadeList(const std::filesystem::path& file, std::string_view label, ImportReadData& data,
+                                                                     const std::atomic<bool>* cancel)
+{
+    std::expected<std::shared_ptr<const MameDependencies>, GenericData::Error> read = MameDependencyReader::ReadCached(file, cancel);
     if (read)
-        data.mame = std::move(*read);
-    else if (cancel == nullptr || !cancel->load())
-        data.problems.push_back(ImportProblem{{}, {}, std::format("the MAME list '{}' cannot be used ({}), so BIOS, device and parent sets are not recognised by it",
-                                                                  snapshot.mameListXml.generic_string(), read.error().ToString())});
+        return std::move(*read);
+    if (cancel == nullptr || !cancel->load())
+        data.problems.push_back(ImportProblem{{}, {}, std::format("the {} list '{}' cannot be used ({}), so BIOS, device and parent sets are not recognised by it", label,
+                                                                  file.generic_string(), read.error().ToString())});
+    return nullptr;
 }
 
 ImportReadData ImportReader::ReadAll(const ImportSnapshot& snapshot, const ImportSourceSet& sources, const std::atomic<bool>* cancel)
@@ -281,7 +291,7 @@ ImportReadData ImportReader::ReadAll(const ImportSnapshot& snapshot, const Impor
         }
     }
     data.problems = sources.Problems();
-    ReadMame(snapshot, data, cancel);
+    ReadArcadeLists(snapshot, data, cancel);
     return data;
 }
 

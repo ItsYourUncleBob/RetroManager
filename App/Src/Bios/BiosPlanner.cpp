@@ -8,6 +8,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "Bios/ArcadeLists.h"
 #include "Bios/BiosListReader.h"
 #include "Bios/MameDependencyReader.h"
 #include "Export/ExportPathRules.h"
@@ -22,6 +23,7 @@ namespace
 
 constexpr int MaxIndexDepth = 12;
 constexpr std::size_t MaxNamedFiles = 2;
+constexpr std::size_t MaxNamedSets = 3;
 
 bool IsSkippedFolder(const std::string& name)
 {
@@ -272,6 +274,95 @@ private:
         return BiosHeadingMatch::Key(name);
     }
 
+    // The list of a setting, or null with the reason in `failure`.
+    std::shared_ptr<const MameDependencies> ReadList(const std::filesystem::path& file, std::string& failure) const
+    {
+        const std::expected<std::shared_ptr<const MameDependencies>, GenericData::Error> read = MameDependencyReader::ReadCached(file, m_cancel);
+        if (read)
+            return *read;
+        failure = read.error().ToString();
+        return nullptr;
+    }
+
+    // Reads the lists the exported arcade systems need into m_lists and says what is missing: MAME's list speaks for every arcade system, FBNeo's
+    // (asked first) for fbneo and neogeo.
+    void ReadArcadeLists(const std::vector<const ExportSystemSnapshot*>& arcade)
+    {
+        bool anyFbneo = false;
+        bool anyMame = false;
+        for (const ExportSystemSnapshot* system : arcade)
+            (ArcadeLists::UsesFbneo(system->tableId) ? anyFbneo : anyMame) = true;
+        const bool haveMameSetting = !m_snapshot.mameListXml.empty();
+        const bool haveFbneoSetting = !m_snapshot.fbneoList.empty();
+        if (!haveMameSetting && !haveFbneoSetting)
+        {
+            Note(ExportProblemKind::BiosSetup, {}, {}, "MameListXmlPath is not set in the Games Config, so arcade games are exported without their parent, BIOS and device sets");
+            return;
+        }
+        std::string fbneoFailure;
+        std::string mameFailure;
+        if (anyFbneo && haveFbneoSetting)
+            m_lists.fbneo = ReadList(m_snapshot.fbneoList, fbneoFailure);
+        if (haveMameSetting && !Cancelled())
+            m_lists.mame = ReadList(m_snapshot.mameListXml, mameFailure);
+        if (Cancelled())
+            return;
+
+        if (!fbneoFailure.empty())
+            Note(ExportProblemKind::BiosSetup, {}, {}, std::format("the FBNeo list '{}' cannot be used ({}), so {}", m_snapshot.fbneoList.generic_string(), fbneoFailure,
+                                                              m_lists.mame ? "fbneo and neogeo sets are looked up in the MAME list only"
+                                                                           : "fbneo and neogeo games are exported without their parent and BIOS sets"));
+        if (!mameFailure.empty())
+        {
+            std::string_view effect = "arcade games are exported without their parent, BIOS and device sets";
+            if (m_lists.fbneo)
+                effect = anyMame ? "mame games are exported without their parent, BIOS and device sets" : "only FBNeo's list is used";
+            Note(ExportProblemKind::BiosSetup, {}, {}, std::format("the MAME list '{}' cannot be used ({}), so {}", m_snapshot.mameListXml.generic_string(), mameFailure, effect));
+        }
+        else if (!haveMameSetting && anyMame)
+            Note(ExportProblemKind::BiosSetup, {}, {}, "MameListXmlPath is not set in the Games Config, so mame games are exported without their parent, BIOS and device sets");
+
+        if (m_lists.mame)
+        {
+            for (const std::string& note : m_lists.mame->notes)
+                Note(ExportProblemKind::Note, {}, {}, "MAME list: " + note);
+        }
+        if (m_lists.fbneo)
+        {
+            for (const std::string& note : m_lists.fbneo->notes)
+            {
+                if (note != MameDependencyReader::NoDevicesNote)
+                    Note(ExportProblemKind::Note, {}, {}, "FBNeo list: " + note);
+            }
+        }
+    }
+
+    // One note per system for the sets of its games that no list knows (no parent can be found for them). Only with FBNeo's list set: a project
+    // without it hears nothing new.
+    void NoteUnknownSets(const ExportSystemSnapshot& system)
+    {
+        if (m_snapshot.fbneoList.empty())
+            return;
+        std::set<std::string> seen;
+        std::vector<std::string> unknown;
+        for (const ExportGameSnapshot& game : system.games)
+        {
+            const std::string& path = game.values.romPath;
+            if (!EndsWith(path, ".zip") && !EndsWith(path, ".7z"))
+                continue;
+            const std::string machine = MachineOf(path);
+            if (m_lists.Find(system.tableId, machine) == nullptr && seen.insert(machine).second)
+                unknown.push_back(machine);
+        }
+        if (unknown.empty())
+            return;
+        std::string first;
+        for (std::size_t i = 0; i < unknown.size() && i < MaxNamedSets; ++i)
+            first += (first.empty() ? "" : ", ") + unknown[i];
+        Note(ExportProblemKind::Note, system.folderName, {},
+             std::format("{} set(s) of included games are in no arcade list, so no parent or BIOS set is copied for them (first: {})", unknown.size(), first));
+    }
+
     void PlanArcade()
     {
         std::vector<const ExportSystemSnapshot*> arcade;
@@ -282,22 +373,9 @@ private:
         }
         if (arcade.empty())
             return;
-        if (m_snapshot.mameListXml.empty())
-        {
-            Note(ExportProblemKind::BiosSetup, {}, {}, "MameListXmlPath is not set in the Games Config, so arcade games are exported without their parent, BIOS and device sets");
+        ReadArcadeLists(arcade);
+        if (Cancelled())
             return;
-        }
-        const std::expected<std::shared_ptr<const MameDependencies>, GenericData::Error> read = MameDependencyReader::ReadCached(m_snapshot.mameListXml, m_cancel);
-        if (!read)
-        {
-            if (!Cancelled())
-                Note(ExportProblemKind::BiosSetup, {}, {}, std::format("the MAME list '{}' cannot be used ({}), so arcade games are exported without their parent, BIOS and device sets",
-                                                                  m_snapshot.mameListXml.generic_string(), read.error().ToString()));
-            return;
-        }
-        m_mame = *read;
-        for (const std::string& note : m_mame->notes)
-            Note(ExportProblemKind::Note, {}, {}, "MAME list: " + note);
 
         std::set<std::string> foundSets;
         // A set no source has: who needs it first and how many games need it.
@@ -312,6 +390,9 @@ private:
         std::set<std::string> allSets;
         for (const ExportSystemSnapshot* system : arcade)
         {
+            if (!m_lists.Has(system->tableId))
+                continue;
+            NoteUnknownSets(*system);
             const bool mame = system->tableId == "mame";
             const std::string target = mame ? "bios/mame" : "bios/fbneo";
             for (const ExportGameSnapshot& game : system->games)
@@ -321,11 +402,11 @@ private:
                 const std::string machine = MachineOf(game.values.romPath);
                 if (machine.empty())
                     continue;
-                for (const std::string& set : m_mame->Closure(machine, mame))
+                for (const std::string& set : m_lists.Closure(system->tableId, machine, mame))
                 {
                     const std::string key = target + "/" + set;
                     allSets.insert(key);
-                    if (Locate(system->folderName, set, target).haveFile)
+                    if (Locate(*system, set, target).haveFile)
                     {
                         foundSets.insert(key);
                         continue;
@@ -392,8 +473,9 @@ private:
     }
 
     // Looks for a dependency set in every source (once per target and set) and wants what it finds.
-    const SetLocation& Locate(const std::string& folderName, const std::string& set, const std::string& target)
+    const SetLocation& Locate(const ExportSystemSnapshot& system, const std::string& set, const std::string& target)
     {
+        const std::string& folderName = system.folderName;
         SetLocation& location = m_locations[folderName + "|" + target + "/" + set];
         if (location.searched)
             return location;
@@ -424,7 +506,7 @@ private:
         }
         if (location.haveFile)
             AddWanted(target + "/" + set + "." + location.extension, location.fileSource, location.filePath, location.fileEntry, folderName, set);
-        if (m_mame->BiosHasDisk(set))
+        if (m_lists.BiosHasDisk(system.tableId, set))
         {
             FindDirectory(location, folderName, set, target);
             if (location.haveDir)
@@ -505,7 +587,7 @@ private:
     const std::atomic<bool>* m_cancel;
     std::vector<std::size_t> m_biosSources;
     std::vector<std::size_t> m_arcadeSources;
-    std::shared_ptr<const MameDependencies> m_mame;
+    ArcadeLists m_lists;
     BiosPlan m_plan;
     std::set<std::string> m_added;
     std::set<std::string> m_notedChd;

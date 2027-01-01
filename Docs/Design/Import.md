@@ -106,7 +106,7 @@ file type) collect. It answers **game**, **part of a game**, **not a game** or *
 
 | # | Check | Listed entry | Scanned file |
 |---|---|---|---|
-| 1 | System with `usesMameDeps`, and the set (`.zip`, `.7z`) is a BIOS, a device or not runnable in the MAME list | not a game | not a game |
+| 1 | System with `usesMameDeps`, and the set (`.zip`, `.7z`) is a BIOS, a device or not runnable in the system's arcade list | not a game | not a game |
 | 2 | Named by an `.m3u`, `.cue` or `.gdi` | part, only when the playlist is listed too | part |
 | 3 | In a folder named after a set of an arcade system beside it (`<set>/x.chd` with `<set>.zip` or `.7z`), or `roms/<name>.zip` beside `<name>.daphne` | part, only when that set or `.daphne` is listed too | part |
 | 4 | A document, picture, video or save file type that the system does not use | not a game | (the scan takes only the system's types and playlists) |
@@ -118,8 +118,10 @@ file type) collect. It answers **game**, **part of a game**, **not a game** or *
 - Games and unsure ones are imported. **A game that is already in the project under that ROM path is matched, refreshed and not excluded
   whatever the checks say.** A rejected entry matches by ROM path only, never by id, hash or name.
 - Prune Missing Games, Update Metadata and Import Game IDs do not ask: Prune looks only at whether the file is there (parts included).
-- **MAME list** (`MameListXmlPath`): read once per import, only when a source that supplies games has a system with `usesMameDeps`. Not
-  set: checks 1 and 5 are skipped and one note says so. Unreadable: one problem, and the import goes on without it.
+- **Arcade lists** (`MameListXmlPath`, `FbneoListPath`; `ArcadeLists`): read once per import, MAME's only when a source that supplies games
+  has a system with `usesMameDeps`, FBNeo's only when that system is `fbneo` or `neogeo`. For those two a set, and each parent on the way,
+  is looked up in FBNeo's list first and then in MAME's; `mame` uses MAME's only. Neither set: checks 1 and 5 are skipped and one note says
+  so. Only FBNeo's set: the note is about the `mame` system alone. A list that cannot be read: one problem, and the import goes on without it.
 - **Summary**: per reason one line with the count and up to five names, over all systems, each file once; unsure games (those created)
   have their own line. Entries without a ROM path are counted as skipped entries.
 

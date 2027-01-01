@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+#include "Scraper/Scrape/RomSizeReader.h"
+
 namespace RetroManager
 {
 
@@ -20,6 +22,8 @@ struct ScrapeEngineOptions
     // ScreenScraper's game query: attempts and the wait before attempt n+1 (base times n); never cached when all fail.
     int gameInfoAttempts = 3;
     int gameInfoBackoffMs = 2000;
+    // Reads the size of a game's ROM for that query; a test puts a counting function here.
+    RomSizeReader::Function readRomSize = &RomSizeReader::Read;
     // A download is retried this many times at the same URL (a NOMEDIA answer is not retried), waiting backoff times the retry number.
     int downloadRetries = 2;
     int downloadBackoffMs = 500;

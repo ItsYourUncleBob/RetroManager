@@ -198,6 +198,12 @@ changes, no undo step is made.
 per game, the slots that were filled by work, that failed or were not found. Texts of failures are made safe where they are made (no
 credential, no un-redacted URL). `ScrapeReport::Write(projectFolder, text)` writes `ScrapeReport.txt` atomically.
 
+Games ScreenScraper marks as not a game (`ScreenScraper.md`, "Not a game") are counted and named in their own section, and the summary line
+says how many; with none, neither says anything. A scrape names the games whose ScreenScraper answer it used, fresh or cached: a slot filled
+from the media cache or from LaunchBox asks for no answer, so its game is not looked at. The cache fill names every game in its scope that is
+marked so, and writes `ScrapeReport.txt` (`ScrapeReport::FillText`) only when there is one, so that a fill with nothing to name leaves the
+last scrape's report in place. Scrape Metadata does not report it.
+
 ## Cache fill
 
 `ScreenScraperCacheFill(inputs, options).Run(snapshot, cancel, sink)` takes a snapshot built with `Purpose::CacheFill` (games only). For

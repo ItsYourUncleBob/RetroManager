@@ -37,6 +37,17 @@ const T* FindChild(const GDItem& parent)
     return nullptr;
 }
 
+// A list file of the Games Config, resolved against the project folder; empty when the setting is.
+std::filesystem::path ListPath(const std::string& setting, const std::filesystem::path& projectFolder)
+{
+    if (setting.empty())
+        return {};
+    std::filesystem::path list = GenericData::Path::FromUtf8(setting);
+    if (list.is_relative() && !projectFolder.empty())
+        list = projectFolder / list;
+    return list.lexically_normal();
+}
+
 ExportSystemSnapshot MakeSystem(const RetroSystem& system, const RetroSystemTable& table)
 {
     ExportSystemSnapshot snapshot;
@@ -100,12 +111,10 @@ std::expected<ExportSnapshot, Error> ExportSnapshotBuilder::Build(const GenericD
         path = snapshot.projectFolder / path;
     snapshot.destination.root = path.lexically_normal();
     snapshot.sources = ImportSnapshotBuilder::SourcesOf(document);
-    if (const GamesConfig* config = FindChild<GamesConfig>(*games); config != nullptr && !config->MameListXmlPath().empty())
+    if (const GamesConfig* config = FindChild<GamesConfig>(*games))
     {
-        std::filesystem::path list = GenericData::Path::FromUtf8(config->MameListXmlPath());
-        if (list.is_relative() && !snapshot.projectFolder.empty())
-            list = snapshot.projectFolder / list;
-        snapshot.mameListXml = list.lexically_normal();
+        snapshot.mameListXml = ListPath(config->MameListXmlPath(), snapshot.projectFolder);
+        snapshot.fbneoList = ListPath(config->FbneoListPath(), snapshot.projectFolder);
     }
 
     // Slot files are looked at once each (a cached check); the resolver is the Media tab's, so what a slot shows is what it publishes.

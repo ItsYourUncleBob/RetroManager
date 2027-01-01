@@ -29,7 +29,9 @@ public:
     // The whole text: the headline, "  failed:" lines, "  note:" lines, and what the project received (`applied` may be null: nothing was applied).
     [[nodiscard]] static std::string Scrape(std::string_view command, const ScrapeRunResult& run, const ScrapeApplyReport* applied, std::string_view reportFile);
 
-    [[nodiscard]] static std::string Fill(std::string_view command, const ScreenScraperCacheFillResult& fill, const ScrapeApplyReport* applied);
+    // `reportFile` names the report when the fill wrote one (it does only when there are games to name); empty: it did not.
+    [[nodiscard]] static std::string Fill(std::string_view command, const ScreenScraperCacheFillResult& fill, const ScrapeApplyReport* applied,
+                                          std::string_view reportFile = {});
 
     // What the status bar shows: the headline without the notes.
     [[nodiscard]] static std::string StatusLine(std::string_view command, const ScrapeRunResult& run);

@@ -27,6 +27,10 @@ class GamesConfig : public GDItem
     GD_ATTR_WIDGET(MameListXmlPath, "File")
     GD_ATTR_GROUP(MameListXmlPath, "Export")
     GD_ATTR_TOOLTIP(MameListXmlPath, "The output of 'mame -listxml' (a file of 250 MB or more) from the MAME version on the device. Export reads it to find the parent, BIOS and device sets of every arcade game it exports. Without it, arcade games are exported without those sets")
+    GD_PROPERTY(std::string, FbneoListPath, "")
+    GD_ATTR_WIDGET(FbneoListPath, "File")
+    GD_ATTR_GROUP(FbneoListPath, "Export")
+    GD_ATTR_TOOLTIP(FbneoListPath, "FBNeo's arcade list, the XML DAT that comes with FBNeo. The parent and BIOS sets of fbneo and neogeo games are looked up in it first, then in the MAME list (it knows hacks and other sets that MAME does not)")
 
 public:
     GamesConfig();

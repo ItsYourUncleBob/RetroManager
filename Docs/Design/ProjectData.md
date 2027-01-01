@@ -11,7 +11,7 @@ Every class is a C++ class written with the library's `GD_*` macros, in `App/Src
 ```
 RetroProject                         ProjectName, ScrapeCacheRoot
   Games (GamesData)                  fixed
-    Games Config (GamesConfig)       fixed; the sources, in priority order; DatPaths, LibretroDatabasePath
+    Games Config (GamesConfig)       fixed; the sources, in priority order; DatPaths, LibretroDatabasePath, MameListXmlPath, FbneoListPath
       RetroImageSource               a disk image file
       RetroFolderSource              a share folder or a plain ROM folder
         MetaDataMapEntry             gamelist tag mapping, under either source

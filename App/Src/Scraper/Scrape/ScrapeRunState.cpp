@@ -1,5 +1,8 @@
 #include "Scraper/Scrape/ScrapeRunState.h"
 
+#include <algorithm>
+#include <tuple>
+
 namespace RetroManager
 {
 
@@ -279,6 +282,18 @@ void ScrapeRunState::LearnGameId(const ScrapeLearnedGameId& learned)
         m_learned.push_back(learned);
 }
 
+bool ScrapeRunState::Before(const ScrapeNotGame& a, const ScrapeNotGame& b)
+{
+    return std::tie(a.systemId, a.gameName) < std::tie(b.systemId, b.gameName);
+}
+
+void ScrapeRunState::AddNotGame(const std::string& systemId, const GenericData::UniqueId& gameId, const std::string& gameName)
+{
+    const std::scoped_lock lock(m_mutex);
+    if (m_notGameKeys.insert(gameId.ToString()).second)
+        m_notGames.push_back(ScrapeNotGame{gameId, systemId, gameName});
+}
+
 void ScrapeRunState::SlotStarted(const std::string& systemId, const std::string& gameName, const std::string& slotName)
 {
     if (m_sink != nullptr)
@@ -291,6 +306,9 @@ ScrapeRunResult ScrapeRunState::Finish(bool cancelled, double seconds)
     ScrapeRunResult run;
     run.slots = std::move(m_results);
     run.learnedIds = std::move(m_learned);
+    // Workers note them in the order the answers arrive: sorted, the report reads the same for the same run.
+    run.notGames = std::move(m_notGames);
+    std::sort(run.notGames.begin(), run.notGames.end(), &ScrapeRunState::Before);
     run.alternatives = std::move(m_alternatives);
     run.pixelcadeReview = std::move(m_pixelcadeReview);
     run.counts = m_counts;

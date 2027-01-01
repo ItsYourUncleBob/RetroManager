@@ -12,13 +12,15 @@ void MameDependencies::Add(std::string name, MameMachine machine)
     m_machines[BiosHeadingMatch::Key(name)] = std::move(machine);
 }
 
-const MameMachine* MameDependencies::Find(std::string_view name) const
+const MameMachine* MameDependencies::Find(std::string_view name, const MameDependencies* next) const
 {
     const auto found = m_machines.find(BiosHeadingMatch::Key(name));
-    return found == m_machines.end() ? nullptr : &found->second;
+    if (found != m_machines.end())
+        return &found->second;
+    return next != nullptr ? next->Find(name) : nullptr;
 }
 
-std::vector<std::string> MameDependencies::Closure(std::string_view machine, bool includeDevices) const
+std::vector<std::string> MameDependencies::Closure(std::string_view machine, bool includeDevices, const MameDependencies* next) const
 {
     const std::string root = BiosHeadingMatch::Key(machine);
     std::vector<std::string> result;
@@ -30,15 +32,15 @@ std::vector<std::string> MameDependencies::Closure(std::string_view machine, boo
     {
         const std::string current = std::move(pending.back());
         pending.pop_back();
-        const MameMachine* known = Find(current);
+        const MameMachine* known = Find(current, next);
         if (known == nullptr)
             continue;
-        std::vector<std::string> next;
+        std::vector<std::string> needed;
         if (!known->romof.empty())
-            next.push_back(known->romof);
+            needed.push_back(known->romof);
         if (includeDevices)
-            next.insert(next.end(), known->devices.begin(), known->devices.end());
-        for (const std::string& name : next)
+            needed.insert(needed.end(), known->devices.begin(), known->devices.end());
+        for (const std::string& name : needed)
         {
             if (!seen.insert(name).second)
                 continue;
