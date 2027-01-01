@@ -13,7 +13,7 @@ namespace RetroManager
 {
 
 // Reads the dependencies of MAME machines from the output of `mame -listxml` (250 MB or more): a stream through the tokenizer of the DAT
-// readers (XmlTagScanner), never a document in memory. Per <machine name="...">: isbios, romof, whether it has a <rom> that is not a
+// readers (XmlTagScanner), never a document in memory. Per <machine name="...">: isbios, isdevice, runnable, romof, whether it has a <rom> that is not a
 // nodump, whether it has a <disk> that is not a nodump, and its <device_ref name="..."> list; the devices kept for a machine are those that
 // have ROMs of their own.
 //

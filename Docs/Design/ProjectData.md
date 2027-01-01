@@ -86,7 +86,10 @@ in a project bypasses every notification of the library (no repaint, no dirty fl
 ### Games side
 
 - **Sources** (`RetroFilesSource`, abstract): `UseInImport`, `UseForRoms`, `UseForMetaData`, `UseForBios`,
-  `MediaSearchPattern`, `MetaDataMode`. Their order under Games Config is their priority.
+  `MediaSearchPattern`, `MetaDataMode`, and `GameListIsComplete`, `SkipEntriesWithoutDescription` (what an import takes
+  for a game, `Import.md`), `NeverWriteIntoSource` (nothing is written into the source; the ROM index is then kept
+  beside the project) and `NewGamesNotIncluded` (a source of extra games such as ROM hacks, `Import.md`); the last four
+  are off by default. Their order under Games Config is their priority.
 - **`RetroSystem`**: the item name is the system's roms folder name; `System` holds the system-table id.
 - **`RetroGame`**: the item's own name is the game name (the gamelist `<name>`); two games of a system may share
   a name. Groups of properties: selection (`IsIncluded`, `MakeFavorite`, `MakeKidGame`, `OurRanking`,

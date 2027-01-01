@@ -41,6 +41,8 @@ struct ImportSnapshot
     ImportOptions options;
     // The folder of the project file; relative source paths are resolved against it.
     std::filesystem::path projectFolder;
+    // MameListXmlPath of the Games Config, resolved against the project folder; empty when none is set.
+    std::filesystem::path mameListXml;
     // The sources in priority order.
     std::vector<ImportSourceInfo> sources;
     std::vector<ImportSystemSnapshot> systems;

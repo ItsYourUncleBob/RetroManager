@@ -77,6 +77,7 @@ is made to keep them in step with their origins.
 | D30 | There is one Export Data command. It compares everything against the destination and its manifest, updates only what differs and removes what no longer belongs, with the plan dialog for review. Export New Data (the same, but trusting the manifest without looking at the destination) is removed; no 'rewrite everything' option for now. Export Metadata Only and Export Gamelists stay. | decided by the user (2026-12-28) |
 | D31 | Sources are read-only inputs with minimal game lists: one 1g1r-style collection is to feed many projects and destinations, each configured its own way. A source's `gamelist.xml` holds only what suits all of them (the identity of a game and generally appropriate descriptive text), never favourites, kid-game flags, play state or media. RetroManager never changes a source's `gamelist.xml`; the "Write Gamelist To Source" command of section 5.6 was built in stage 10 and removed again. Writing identification results (a game found by hash at ScreenScraper) back into a source's game list is wanted but deferred to a separate design task, which starts when the user makes the 1g1r collection available | decided (user, 2026-12-29) |
 | D32 | The ScreenScraper developer credentials are never in the repository. They are compiled into a program at build time from a git-ignored header (`Tools/MakeDevCredentials.ps1` writes it). The project owner builds their own into the programs they release publicly; anyone who builds their own version supplies their own, from their own ScreenScraper developer account. A build without them works and reports ScreenScraper as not configured. Reading them at run time was considered and not chosen | decided (user, 2026-12-30) |
+| D33 | The 1g1r collection is read only for RetroManager, except that a command may fill in missing checksums. Additional files are told from games by checks and per-source settings, not by a missing description. ROM hacks and homebrew are a second source whose games arrive not included. Details: `CollectionAsSource.md` | decided (user, 2026-12-31) |
 | D14 | A project is a folder. Each system's games and each system's scraped data are stored in their own files | decided here (section 5.5) |
 | D15 | Names: library keeps the `GD` / `GDE` / `DD` prefixes; RetroManager classes use the names in section 5 without a prefix, in the folder layout of section 3.2 | decided here |
 
@@ -643,6 +644,19 @@ For systems no scraper knows, such as the fictional console built in the RetroCo
    part in mixes like any other.
 3. Hand-edited text metadata is already possible; add import of a hand-written `gamelist.xml` as the metadata
    source.
+
+### Stage 12 - Games on a device that the project does not have (future, not designed)
+
+Asked for by the user (2026-12-31). The reverse of an export: a device may hold games that were added to it by hand or by
+another tool.
+
+1. A command on a destination reads its game lists and ROM folders, without writing anything there, and lists the games that are
+   not among the project's included games. It tells two cases apart: the game is in the project but not included, or the
+   project does not know it.
+2. The user ticks games to include. A game the project knows is included. For one it does not know, the file must first come from
+   somewhere: a source that has it, or a copy from the device into a folder source. Which of these, and where the copy goes,
+   is to be decided in the design.
+3. Matching uses the import's rules (ROM path, ids, hash, name) and its checks for files that are not games.
 
 ## 9. Risks
 

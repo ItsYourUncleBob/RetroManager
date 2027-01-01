@@ -448,6 +448,51 @@ TEST_CASE("arcade: the parent, BIOS and device sets of mame games go to bios/mam
     CHECK(s.t.Plan(s.dest).IsEmpty());
 }
 
+TEST_CASE("arcade: a ticked hack of a source of extra games takes its parent set from the first ROM source")
+{
+    TestExportProject t("BiosExtraHack");
+    t.AddFolderSource("main");
+    TestImportProject::WriteGameList(t.Project().FilesRoot() / "main", "fbneo", {Entry("origx.zip", "Example Original")});
+    t.WriteSourceFile("main", "fbneo", "origx.zip", "parent set", BaseTime);
+    RetroFolderSource* hacks = t.Project().AddFolder("hacks", "files/hacks", true, true);
+    hacks->SetNewGamesNotIncluded(true);
+    t.WriteSourceFile("hacks", "fbneo", "origxh.zip", "hack set", BaseTime);
+    t.Project().AddSystem("fbneo");
+    TestImportProject::WriteFile(t.Project().Root() / "mame.xml", R"(<?xml version="1.0"?>
+<mame build="made up">
+	<machine name="origx"><rom name="y.rom" size="1" crc="00000002"/></machine>
+	<machine name="origxh" cloneof="origx" romof="origx"><rom name="x.rom" size="1" crc="00000001"/></machine>
+</mame>
+)");
+    for (GDObject* object : t.Project().Document().Root()->Subtree())
+    {
+        if (auto* config = dynamic_cast<GamesConfig*>(object))
+            config->SetMameListXmlPath((t.Project().Root() / "mame.xml").generic_string());
+    }
+    MameDependencyReader::ClearCache();
+    t.ImportAll();
+    RetroGame* original = t.Project().Game("fbneo", "Example Original");
+    RetroGame* hack = t.Project().Game("fbneo", "origxh");
+    REQUIRE(original != nullptr);
+    REQUIRE(hack != nullptr);
+    CHECK_FALSE(hack->IsIncluded());
+    // The user wants the hack and not the original.
+    hack->SetIsIncluded(true);
+    original->SetIsIncluded(false);
+
+    Destination* dest = t.AddDestination("a");
+    const ExportRunPlan plan = t.Plan(dest);
+    CHECK_FALSE(HasProblem(plan, "not in any source"));
+    const ExportRunPlanItem* parent = BiosItem(plan, "bios/fbneo/origx.zip");
+    REQUIRE(parent != nullptr);
+    CHECK(parent->origin.sourceName == "main");
+    CHECK_FALSE(ExportService::Execute(plan).failed);
+    CHECK(TestExportProject::ReadText(t.DestinationRoot("a") / "bios/fbneo/origx.zip") == "parent set");
+    CHECK(TestExportProject::ReadText(t.DestinationRoot("a") / "roms/fbneo/origxh.zip") == "hack set");
+    CHECK_FALSE(fs::exists(t.DestinationRoot("a") / "roms/fbneo/origx.zip"));
+    MameDependencyReader::ClearCache();
+}
+
 TEST_CASE("arcade: without the setting, or with a file that cannot be used, games are exported without dependency sets and one warning says so")
 {
     ArcadeScenario none("BiosArcadeNone", false);

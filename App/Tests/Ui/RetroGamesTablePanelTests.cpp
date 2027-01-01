@@ -11,8 +11,11 @@
 #include "Data/Games/RetroSystem.h"
 #include "Data/Games/RetroTreeColumns.h"
 #include "Docking/GDEDockLayout.h"
+#include "GDCommandStack.h"
 #include "GDItem.h"
 #include "GDRegistry.h"
+#include "GDRemoveCommand.h"
+#include "GDRenameCommand.h"
 #include "UiImportFixture.h"
 #include "Views/RetroBulkCommands.h"
 #include "Views/RetroGamesTablePanel.h"
@@ -84,11 +87,11 @@ TEST_CASE("The Games panel is a fixed tab of the layout and starts empty")
     f.ui.Settle();
     CHECK(panel.System() == nullptr);
     CHECK(panel.Model().RowCount() == 0);
-    CHECK(panel.Model().ColumnCount() == 7);
+    CHECK(panel.Model().ColumnCount() == 8);
     std::vector<std::string> titles;
     for (int column = 0; column < panel.Model().ColumnCount(); ++column)
         titles.push_back(panel.Model().Column(column).title);
-    CHECK(titles == std::vector<std::string>{"Name", "Included", "Ranking", "Rating", "Dump", "Region", "ROM"});
+    CHECK(titles == std::vector<std::string>{"Name", "Included", "Ranking", "Rating", "Dump", "Region", "Source", "ROM"});
 }
 
 TEST_CASE("The Games panel shows the games of the selected system or of the system of the selected game")
@@ -292,4 +295,39 @@ TEST_CASE("The table survives closing the project while it shows games")
     CHECK(panel.System() == nullptr);
     CHECK(panel.Model().RowCount() == 0);
     CHECK(panel.Label()->Text() == "(select a system)");
+}
+
+TEST_CASE("The Source column names the source of the ROM, sorts the games of one source together and follows the source")
+{
+    UiImportFixture f;
+    Prepare(f, 4);
+    RetroGamesTablePanel& panel = f.extensions->GamesPanel();
+    f.ui.Select("Games/Systems/snes");
+    // The two imported games have a source, the added ones have none.
+    const std::vector<std::string> sources = Column(panel, RetroGamesTableModel::SourceColumn);
+    REQUIRE(sources.size() == 6);
+    const std::string name = sources.front();
+    REQUIRE_FALSE(name.empty());
+    CHECK(sources.back().empty());
+
+    panel.Table()->SortBy(RetroGamesTableModel::SourceColumn, true);
+    CHECK(Column(panel, RetroGamesTableModel::SourceColumn) == std::vector<std::string>{"", "", "", "", name, name});
+    panel.Table()->SortBy(RetroGamesTableModel::SourceColumn, false);
+    CHECK(Column(panel, RetroGamesTableModel::SourceColumn) == std::vector<std::string>{name, name, "", "", "", ""});
+
+    // A renamed source shows its new name, a removed one leaves the cells empty, and Undo brings it back.
+    auto& source = dynamic_cast<GDItem&>(f.ui.Find("Games/Games Config/" + name));
+    std::expected<std::unique_ptr<GDRenameCommand>, Error> rename = GDRenameCommand::Create(source, "Renamed Share");
+    REQUIRE(rename.has_value());
+    f.ui.editor->Stack().Execute(std::move(*rename));
+    f.ui.Settle();
+    CHECK(Column(panel, RetroGamesTableModel::SourceColumn).front() == "Renamed Share");
+    std::expected<std::unique_ptr<GDRemoveCommand>, Error> remove = GDRemoveCommand::Create(source);
+    REQUIRE(remove.has_value());
+    f.ui.editor->Stack().Execute(std::move(*remove));
+    f.ui.Settle();
+    CHECK(Column(panel, RetroGamesTableModel::SourceColumn) == std::vector<std::string>(6));
+    f.ui.editor->Stack().Undo();
+    f.ui.Settle();
+    CHECK(Column(panel, RetroGamesTableModel::SourceColumn).front() == "Renamed Share");
 }

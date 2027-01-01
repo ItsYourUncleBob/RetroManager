@@ -53,6 +53,8 @@ struct ListFilterResult
     std::size_t included = 0;
     std::size_t excluded = 0;
     std::size_t cutByLimit = 0;
+    // Games of sources with NewGamesNotIncluded: the filter did not look at them (they are not in gamesLooked).
+    std::size_t leftAlone = 0;
     // MaxGamesToKeep of the system (0: no limit).
     std::size_t maxGamesToKeep = 0;
     // Entries that matched a game, by LaunchBox id and by title; entries with no game.

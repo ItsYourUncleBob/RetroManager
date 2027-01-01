@@ -10,6 +10,8 @@
 #include "ImageTool/ImageToolHelp.h"
 #include "ImageTool/ImageToolLines.h"
 #include "ImageTool/ListCommand.h"
+#include "ImageTool/MergeApplyCommand.h"
+#include "ImageTool/MergePlanCommand.h"
 #include "ImageTool/PartitionsCommand.h"
 #include "Path.h"
 #include "Sources/DiskImage.h"
@@ -72,6 +74,8 @@ int ImageToolRunner::Run(std::span<const std::string> arguments, ImageToolContex
     case ImageToolCommand::Cat: return CatCommand::Run(options, context, **image);
     case ImageToolCommand::Extract: return ExtractCommand::Run(options, context, **image);
     case ImageToolCommand::ExtractTree: return ExtractTreeCommand::Run(options, context, **image);
+    case ImageToolCommand::MergePlan: return MergePlanCommand::Run(options, context, **image);
+    case ImageToolCommand::MergeApply: return MergeApplyCommand::Run(options, context, **image);
     default: return 2;
     }
 }

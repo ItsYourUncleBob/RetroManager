@@ -23,7 +23,8 @@ class RetroGame;
 class RetroSystem;
 
 // The games of one system as a table, for RetroGamesTablePanel: the columns are chosen here (the library's data table shows every property
-// of the class: about seventy for a game). Name, Included, Ranking (OurRanking), Rating, Dump (DumpStatus), Region and ROM (RomPath).
+// of the class: about seventy for a game). Name, Included, Ranking (OurRanking), Rating, Dump (DumpStatus), Region, Source (the name of
+// SourceForRom) and ROM (RomPath).
 //
 // The model reads the games at paint time and follows the document's signals, so every command, undo and redo keeps the rows in step. A sort
 // is view state (the project's child order is not touched): a stable sort of the row list by one column, kept while games change (a game that
@@ -40,6 +41,7 @@ public:
         RatingColumn,
         DumpColumn,
         RegionColumn,
+        SourceColumn,
         RomColumn,
         ColumnTotal
     };
@@ -87,7 +89,11 @@ private:
     void Rebuild();
     void MarkDirty();
     void ApplySort();
+    // Every row is painted again (a source's name shows in many rows).
+    void RepaintRows();
     bool Passes(const RetroGame& game) const;
+    // The name of the source the ROM came from; empty when there is none in the project.
+    std::string SourceText(const RetroGame& game) const;
 
     void OnPropertyChanged(GenericData::GDObject& object, const GenericData::DDProperty& property);
     void OnObjectAdded(GenericData::GDObject& object);

@@ -527,3 +527,155 @@ TEST_CASE("An applier that is destroyed before Commit leaves the project as it w
     CHECK(project.Stack().Count() == 0);
     CHECK_FALSE(project.Document().IsDirty());
 }
+
+namespace
+{
+
+// A collection "files/main" and a tree of hacks "files/hacks" as the second source, both for ROMs and media.
+struct HackShares
+{
+    TestImportProject project;
+    RetroFolderSource* main = nullptr;
+    RetroFolderSource* hacks = nullptr;
+
+    explicit HackShares(const std::string& name) : project(name)
+    {
+        TestListEntry quest = Entry("Quest.sfc", "Example Quest");
+        quest.screenScraperId = 321;
+        MakeShare(project, "main", {quest});
+        TestListEntry hack = Entry("Quest Hard.sfc", "Example Quest");
+        hack.screenScraperId = 321;
+        TestListEntry other = Entry("Homebrew.sfc", "Made Up Homebrew");
+        MakeShare(project, "hacks", {hack, other});
+        main = project.AddFolder("Main", "files/main", true, true);
+        hacks = project.AddFolder("Hacks", "files/hacks", true, true);
+        hacks->SetNewGamesNotIncluded(true);
+        project.AddSystem("snes");
+    }
+
+    RetroGame* ByPath(const std::string& romPath)
+    {
+        for (const auto& child : project.System("snes")->Children())
+        {
+            auto* game = dynamic_cast<RetroGame*>(child.get());
+            if (game != nullptr && game->RomPath() == romPath)
+                return game;
+        }
+        return nullptr;
+    }
+};
+
+} // namespace
+
+TEST_CASE("Extra games arrive not included; a second import, Prune and Undo keep what the user ticked")
+{
+    HackShares f("ImportExtra");
+    f.project.Save();
+    const std::filesystem::path before = f.project.SaveSnapshot("before");
+
+    const ImportResult first = f.project.Run(f.project.Request(ImportCommandKind::ImportData));
+    CHECK(first.applied.created == 3);
+    CHECK(first.applied.createdNotIncluded == 2);
+    CHECK(first.SummaryText().find("2 of the added games not included") != std::string::npos);
+    CHECK(f.ByPath("./Quest.sfc")->IsIncluded());
+    CHECK(f.ByPath("./Quest.sfc")->SourceForRom() == f.main);
+    CHECK_FALSE(f.ByPath("./Quest Hard.sfc")->IsIncluded());
+    CHECK(f.ByPath("./Quest Hard.sfc")->SourceForRom() == f.hacks);
+    CHECK_FALSE(f.ByPath("./Homebrew.sfc")->IsIncluded());
+
+    f.project.Stack().Undo();
+    GDDocument copy("ImportTest");
+    CHECK(f.project.DifferenceFrom(before, copy) == "");
+    f.project.Stack().Redo();
+    CHECK_FALSE(f.ByPath("./Homebrew.sfc")->IsIncluded());
+
+    // The user ticks one.
+    f.ByPath("./Quest Hard.sfc")->SetIsIncluded(true);
+    f.project.Save();
+    const std::size_t commands = f.project.Stack().Count();
+    for (const ImportCommandKind kind : {ImportCommandKind::ImportData, ImportCommandKind::ImportNewGames, ImportCommandKind::PruneMissingGames})
+    {
+        const ImportResult again = f.project.Run(f.project.Request(kind, "snes"));
+        CHECK_FALSE(again.ChangedProject());
+        CHECK(again.SummaryText().find("not included (their source") == std::string::npos);
+    }
+    CHECK(f.project.Stack().Count() == commands);
+    CHECK_FALSE(f.project.Document().IsDirty());
+    CHECK(f.ByPath("./Quest Hard.sfc")->IsIncluded());
+    CHECK_FALSE(f.ByPath("./Homebrew.sfc")->IsIncluded());
+
+    // The setting and the games' state are in the saved project.
+    GDDocument loaded("ImportTest");
+    CHECK(f.project.DifferenceFrom(f.project.SaveSnapshot("after"), loaded) == "");
+}
+
+TEST_CASE("A moved original is not relinked to a hack of the same file name, and a hack is not relinked to the original")
+{
+    HackShares f("ImportExtraRelink");
+    f.project.Run(f.project.Request(ImportCommandKind::ImportData));
+    f.ByPath("./Quest Hard.sfc")->SetIsIncluded(true);
+
+    // The original's file goes; the hacks folder gets a file of the same base name.
+    const std::filesystem::path main = f.project.FilesRoot() / "main" / "roms" / "snes";
+    const std::filesystem::path hacks = f.project.FilesRoot() / "hacks" / "roms" / "snes";
+    std::filesystem::remove(main / "Quest.sfc");
+    TestImportProject::WriteGameList(f.project.FilesRoot() / "main", "snes", {});
+    TestImportProject::WriteFile(hacks / "Quest.zip");
+    // The hack's file goes; the collection has one of the same base name.
+    std::filesystem::remove(hacks / "Quest Hard.sfc");
+    TestImportProject::WriteGameList(f.project.FilesRoot() / "hacks", "snes", {Entry("Homebrew.sfc", "Made Up Homebrew")});
+    TestImportProject::WriteFile(main / "Quest Hard.zip");
+
+    const ImportResult result = f.project.Run(f.project.Request(ImportCommandKind::ImportData));
+    CHECK(result.relinked == 0);
+    CHECK_FALSE(f.ByPath("./Quest.sfc")->IsIncluded());
+    CHECK_FALSE(f.ByPath("./Quest Hard.sfc")->IsIncluded());
+    REQUIRE(f.ByPath("./Quest.zip") != nullptr);
+    CHECK_FALSE(f.ByPath("./Quest.zip")->IsIncluded());
+    REQUIRE(f.ByPath("./Quest Hard.zip") != nullptr);
+    CHECK(f.ByPath("./Quest Hard.zip")->IsIncluded());
+}
+
+TEST_CASE("Switching the setting after an import keeps IsIncluded both ways")
+{
+    HackShares f("ImportExtraSwitch");
+    f.hacks->SetNewGamesNotIncluded(false);
+    f.project.Run(f.project.Request(ImportCommandKind::ImportData));
+    // Without the setting the hack was taken for another copy of the original.
+    CHECK(f.ByPath("./Quest Hard.sfc") == nullptr);
+    CHECK(f.ByPath("./Homebrew.sfc")->IsIncluded());
+
+    f.hacks->SetNewGamesNotIncluded(true);
+    const ImportResult on = f.project.Run(f.project.Request(ImportCommandKind::ImportData));
+    CHECK(on.applied.created == 1);
+    CHECK_FALSE(f.ByPath("./Quest Hard.sfc")->IsIncluded());
+    CHECK(f.ByPath("./Homebrew.sfc")->IsIncluded());
+
+    f.hacks->SetNewGamesNotIncluded(false);
+    const ImportResult off = f.project.Run(f.project.Request(ImportCommandKind::ImportData));
+    CHECK(off.applied.created == 0);
+    CHECK(off.applied.excluded == 0);
+    CHECK_FALSE(f.ByPath("./Quest Hard.sfc")->IsIncluded());
+    CHECK(f.ByPath("./Homebrew.sfc")->IsIncluded());
+}
+
+TEST_CASE("A hacks folder that cannot be read or lacks the system changes no game of the other kind")
+{
+    HackShares f("ImportExtraMissing");
+    f.project.Run(f.project.Request(ImportCommandKind::ImportData));
+    f.ByPath("./Quest Hard.sfc")->SetIsIncluded(true);
+
+    const std::string folder = f.hacks->FolderPath();
+    f.hacks->SetFolderPath("files/not there");
+    f.project.Run(f.project.Request(ImportCommandKind::ImportData));
+    f.project.Run(f.project.Request(ImportCommandKind::PruneMissingGames, "snes"));
+    CHECK(f.ByPath("./Quest Hard.sfc")->IsIncluded());
+    CHECK(f.ByPath("./Quest.sfc")->IsIncluded());
+
+    f.hacks->SetFolderPath(folder);
+    f.main->SetFolderPath("files/not there");
+    f.project.Run(f.project.Request(ImportCommandKind::ImportData));
+    f.project.Run(f.project.Request(ImportCommandKind::PruneMissingGames, "snes"));
+    CHECK(f.ByPath("./Quest Hard.sfc")->IsIncluded());
+    CHECK(f.ByPath("./Quest.sfc")->IsIncluded());
+}

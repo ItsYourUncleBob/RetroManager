@@ -19,6 +19,9 @@ RetroListFilterResultDialog::RetroListFilterResultDialog(GDEWindow& parent, cons
     if (result.maxGamesToKeep != 0)
         m_lines.push_back(std::format("MaxGamesToKeep is {}: {} matched {} left out by the limit", result.maxGamesToKeep, result.cutByLimit,
                                       result.cutByLimit == 1 ? "game was" : "games were"));
+    if (result.leftAlone != 0)
+        m_lines.push_back(std::format("{} {} of sources with NewGamesNotIncluded {} left alone", result.leftAlone, result.leftAlone == 1 ? "game" : "games",
+                                      result.leftAlone == 1 ? "was" : "were"));
     m_lines.push_back(std::format("{} entries matched a game ({} by LaunchBox id, {} by title), {} did not", result.matched, result.matchedByLaunchBox,
                                   result.matchedByTitle, result.unmatched.size()));
     if (!result.launchBoxNote.empty())

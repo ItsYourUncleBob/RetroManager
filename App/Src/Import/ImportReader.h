@@ -42,6 +42,14 @@ public:
     [[nodiscard]] static std::vector<ImportRelinkAnswer> FindRelinks(const ImportSnapshot& snapshot, const ImportSourceSet& sources, std::size_t systemIndex,
                                                                      const std::vector<ImportRelinkQuery>& queries, const std::atomic<bool>* cancel);
 
+    // Reads the MAME list into data.mame, once per import, when the command creates games, the snapshot names one, and a source that
+    // supplies games has a system with usesMameDeps. A list that cannot be used is one problem in data.problems. Runs on a worker, after
+    // the lists are read.
+    static void ReadMame(const ImportSnapshot& snapshot, ImportReadData& data, const std::atomic<bool>* cancel);
+
+    // True when the command creates games and a source that supplies them has a system with usesMameDeps.
+    [[nodiscard]] static bool ImportsArcadeSets(const ImportSnapshot& snapshot, const ImportReadData& data);
+
     // Reads the whole snapshot one list after the other on the calling thread (the synchronous core and tests).
     [[nodiscard]] static ImportReadData ReadAll(const ImportSnapshot& snapshot, const ImportSourceSet& sources, const std::atomic<bool>* cancel);
 

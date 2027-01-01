@@ -19,9 +19,10 @@ namespace RetroManager
 //
 // A file is a candidate when its last extension is one of the system's extensions (case-insensitive). The scan goes into sub-folders
 // up to RomScanOptions::maxDepth and leaves out: names that start with '.', the folders of FolderSkipList (media, images, videos,
-// manuals, downloaded_*, ...), gamelist.xml, folders that are symbolic links, and broken links. An .m3u that is a candidate hides
-// the files it names; a .cue that is a candidate hides the files its FILE lines name (the .bin tracks), when those are candidates
-// too. A folder that does not exist is an empty result, not an Error; damage in the source is an Error; a sub-folder or playlist that
+// manuals, downloaded_*, ...), gamelist.xml, folders that are symbolic links, and broken links. A folder "<name>.daphne" is a
+// candidate (when the system lists .daphne) and is not searched. Every .m3u, .cue and .gdi is read, whether or not the system lists its
+// type: the candidates it names move to RomScanResult::parts, and the playlist is a candidate itself when its type is listed or it
+// names a candidate. A folder that does not exist is an empty result, not an Error; damage in the source is an Error; a sub-folder or playlist that
 // cannot be read is a warning. A cancelled scan is an Error that says so.
 //
 // Reads the source only; safe from several threads, each with its own call.

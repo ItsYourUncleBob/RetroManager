@@ -401,3 +401,65 @@ TEST_CASE("LaunchBox data of the project's scrape cache folder is used when it i
     CHECK_FALSE(none.launchBoxUsed);
     CHECK(none.launchBoxNote.find("no Metadata.xml") != std::string::npos);
 }
+
+TEST_CASE("Filter By List File leaves the games of sources of extra games alone")
+{
+    Fixture f("FilterExtra");
+    RetroFolderSource* hacks = f.project.AddFolder("Hacks", "files/hacks", true, false);
+    hacks->SetNewGamesNotIncluded(true);
+    RetroFolderSource* main = f.project.AddFolder("Main", "files/main", true, false);
+    const auto of = [](RetroGame* game, const RetroFolderSource* source) { game->SetSourceForRomRef(ObjectRef{source->Id(), nullptr}); };
+    of(f.Game("Alpha Quest", false), main);
+    of(f.Game("Beta Quest"), main);
+    of(f.Game("Alpha Quest (Hack)", true), hacks);   // ticked, and named by the list
+    of(f.Game("Gamma Quest", false), hacks);         // not ticked, and named by the list
+    of(f.Game("Delta Quest", true), hacks);          // ticked, not named
+    f.List("Alpha Quest\nGamma Quest\n");
+    f.project.Save();
+
+    const ListFilterResult result = f.Run();
+    INFO(result.SummaryText());
+    CHECK(result.leftAlone == 3);
+    CHECK(result.gamesLooked == 2);
+    CHECK(result.included == 1);
+    CHECK(result.excluded == 1);
+    CHECK(result.unmatched == std::vector<std::string>{"Gamma Quest"});
+    CHECK(f.State() == "Alpha Quest in 0; Beta Quest out -1; Alpha Quest (Hack) in -1; Gamma Quest out -1; Delta Quest in -1; ");
+    CHECK(result.SummaryText().find("3 games of sources with NewGamesNotIncluded left alone") != std::string::npos);
+    CHECK_FALSE(f.Run().ChangedProject());
+
+    // With the setting off they are games like the others.
+    hacks->SetNewGamesNotIncluded(false);
+    const ListFilterResult off = f.Run();
+    CHECK(off.leftAlone == 0);
+    CHECK(off.gamesLooked == 5);
+    CHECK(off.SummaryText().find("NewGamesNotIncluded") == std::string::npos);
+}
+
+TEST_CASE("Filter By List File on a system with extra games only changes nothing; a game of a removed source is filtered")
+{
+    Fixture f("FilterExtraOnly");
+    RetroFolderSource* hacks = f.project.AddFolder("Hacks", "files/hacks", true, false);
+    hacks->SetNewGamesNotIncluded(true);
+    f.Game("Alpha Quest", false)->SetSourceForRomRef(ObjectRef{hacks->Id(), nullptr});
+    f.Game("Beta Quest", true)->SetSourceForRomRef(ObjectRef{hacks->Id(), nullptr});
+    f.List("Alpha Quest\n");
+    f.project.Save();
+    const std::size_t commands = f.project.Stack().Count();
+
+    const ListFilterResult result = f.Run();
+    INFO(result.SummaryText());
+    REQUIRE_FALSE(result.failed);
+    CHECK(result.leftAlone == 2);
+    CHECK(result.gamesLooked == 0);
+    CHECK_FALSE(result.ChangedProject());
+    CHECK(f.project.Stack().Count() == commands);
+    CHECK_FALSE(f.project.Document().IsDirty());
+    CHECK(f.State() == "Alpha Quest out -1; Beta Quest in -1; ");
+
+    // SourceForRom of a source that is gone: an ordinary game.
+    f.Game("Gamma Quest")->SetSourceForRomRef(ObjectRef{UniqueId(0x7777), nullptr});
+    const ListFilterResult orphan = f.Run();
+    CHECK(orphan.gamesLooked == 1);
+    CHECK(orphan.leftAlone == 2);
+}

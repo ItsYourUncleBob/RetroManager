@@ -2,6 +2,7 @@
 
 #include <format>
 
+#include "Data/Games/RetroFilesSource.h"
 #include "Data/Games/RetroGame.h"
 #include "Data/Games/RetroSystem.h"
 #include "Data/RetroProject.h"
@@ -72,6 +73,13 @@ std::expected<ListFilterSnapshot, Error> ListFilterSnapshotBuilder::Build(const 
         const auto* game = dynamic_cast<const RetroGame*>(child.get());
         if (game == nullptr)
             continue;
+        // Extra games (hacks, homebrew) are the user's to pick: they are no candidates and are not changed.
+        const auto* source = dynamic_cast<const RetroFilesSource*>(document.Find(game->SourceForRomRef().id));
+        if (source != nullptr && source->NewGamesNotIncluded())
+        {
+            ++snapshot.leftAlone;
+            continue;
+        }
         ListFilterGameInfo info;
         info.id = game->Id();
         info.name = game->Name();

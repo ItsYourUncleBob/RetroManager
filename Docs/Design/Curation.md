@@ -73,6 +73,11 @@ ignoring case) is dropped and counted; the old tool kept it. `TopListLocator` fi
    whose value changes only, so a repeat run plans nothing. One Undo reverts the whole filter. A game that changed since the snapshot is
    skipped and counted. Cancelling during the apply aborts the transaction.
 
+**Extra games are left alone.** A game whose `SourceForRom` refers to a source with `NewGamesNotIncluded` (`Import.md`) is not in the
+snapshot: it is no candidate, and neither its `IsIncluded` nor its `OurRanking` changes (a ranking it got before stays). The result
+dialog and the Output line say how many were left alone, only when there are any; they are not in the "games" count. A system with
+only such games is left as it is, with every entry unmatched. The bulk commands below work on everything selected, extra games too.
+
 A game that the list names becomes included even when it was excluded before (for example by Prune Missing Games): the filter sets the
 whole system. Decided by the user (2026-12-26): it stays so; a game excluded by Prune is included again when a list names it.
 
@@ -203,7 +208,8 @@ the only way to hide one is `GD_ATTR_HIDDEN`, which hides it from the property p
 columns wanted. **Missing library hook:** a per-class table-column list (an attribute such as `GD_ATTR_TABLE_COLUMNS(RetroGame, Name, IsIncluded, ...)` read by `GDEDataTableModel`), after which this panel could go.
 The library's Table panel stays as it is (it is the editor for everything else).
 
-**Columns:** Name, Included (Yes / No), Ranking (`OurRanking`, blank when -1), Rating (blank when 0), Dump (`DumpStatus`), Region, ROM (`RomPath`). Rows of games that are not included are muted.
+**Columns:** Name, Included (Yes / No), Ranking (`OurRanking`, blank when -1), Rating (blank when 0), Dump (`DumpStatus`), Region, Source (the name of
+the source in `SourceForRom`, blank when none; sorting by it brings the games of one source together), ROM (`RomPath`). Rows of games that are not included are muted.
 
 - **System:** the selected system, or the system of the selected game; any other selection leaves the table as it is; a closed project empties it. The label says "snes: 728 games" or "snes: 3 of 728 games" (search).
 - **Sorting:** a header click sorts, again for descending. It is **view state**: the row list is sorted, the project's child order, the undo stack and the dirty flag are not touched. Names and text columns compare lower-cased;

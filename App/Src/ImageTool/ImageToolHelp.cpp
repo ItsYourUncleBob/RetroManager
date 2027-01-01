@@ -38,6 +38,20 @@ Commands:
       (/roms/daphne/game.daphne gives <target>\game.daphne\...). Patterns work as in list.
       Example: RetroImageTool extract-tree D:\Example\batocera.img /roms/snes --to E:\Example\Collected --exclude "**/media" --exclude "**/*.xml"
 
+  merge-plan <image> <collection> --out <plan.csv> [--lists <folder>] [--system <id>]...
+      Compares the games of the image with a collection (a folder with roms/<system>/) and writes a plan: a CSV file with one
+      row per game and an action (add, present, possible duplicate, not a game, review). Nothing is written into the collection.
+      --lists names the folder of the official lists (<folder>/<system>/*.dat, No-Intro or Redump). --system limits the plan.
+      A parent/clone list ("cloneof") also says which titles are versions of one game: only the chosen title is added.
+      Arcade systems, daphne, unknown folders and systems the collection does not have are left out.
+      Example: RetroImageTool merge-plan D:\Example\batocera.img E:\Example\Collection --out E:\Example\plan.csv --lists E:\Example\Lists
+
+  merge-apply <plan.csv> <image> <collection> [--dry-run]
+      Copies the rows of the plan whose action is "add" (change "review" to "add" in a spreadsheet to accept a row) and adds them
+      to the gamelist.xml of the system, keeping the old list beside it. Nothing is overwritten or deleted. What was done is also
+      written to <plan.csv>.applied-<date-time>.jsonl. --dry-run does all checks and writes nothing.
+      Example: RetroImageTool merge-apply E:\Example\plan.csv D:\Example\batocera.img E:\Example\Collection --dry-run
+
   help         This text.
   --version    The version, as a JSON line.
 

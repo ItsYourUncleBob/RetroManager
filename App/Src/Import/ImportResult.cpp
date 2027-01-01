@@ -2,6 +2,8 @@
 
 #include <format>
 
+#include "Import/GameFileClassifier.h"
+
 namespace RetroManager
 {
 
@@ -14,6 +16,7 @@ void ImportResult::TakePlan(const ImportPlan& plan)
     relinked = plan.relinked;
     skippedEntries = plan.skippedEntries;
     lowerPriorityEntries = plan.lowerPriorityEntries;
+    fileTallies = plan.fileTallies;
     idsSet = plan.idsSet;
     idsUnmatched = plan.idsUnmatched;
     gamesLooked = plan.gamesLooked;
@@ -44,14 +47,24 @@ std::string ImportResult::SummaryText() const
         text = std::format("{}: set the game id of {} game(s); {} ids in the lists matched no game", name, applied.updated, idsUnmatched);
         break;
     }
+    if (applied.createdNotIncluded != 0)
+        text += std::format("; {} of the added games not included (their source has NewGamesNotIncluded)", applied.createdNotIncluded);
     if (skippedEntries != 0)
-        text += std::format("; {} entries skipped by the rules (no description, listed BIOS sets, no ROM path)", skippedEntries);
+        text += std::format("; {} entries skipped (no ROM path)", skippedEntries);
     if (lowerPriorityEntries != 0)
         text += std::format("; {} entries left out because a source with a higher priority supplied the game", lowerPriorityEntries);
     if (applied.skipped != 0)
         text += std::format("; {} change(s) not applied because the project changed meanwhile", applied.skipped);
     if (!problems.empty())
         text += std::format("; {} problem(s)", problems.size());
+    for (const GameFileTally& tally : fileTallies)
+    {
+        const std::string_view label = tally.reason == GameFileReason::Unsure ? "imported as" : "not imported,";
+        text += std::format("\n  {} {}: {} (", label, GameFileClassifier::ReasonText(tally.reason), tally.count);
+        for (std::size_t i = 0; i < tally.names.size(); ++i)
+            text += (i == 0 ? "" : ", ") + tally.names[i];
+        text += tally.count > tally.names.size() ? ", ...)" : ")";
+    }
     for (const std::string& note : notes)
         text += "\n  " + note;
     for (const ImportProblem& problem : problems)

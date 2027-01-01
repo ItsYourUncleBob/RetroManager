@@ -26,6 +26,7 @@
 #include "Views/ImageBrowser/RetroImageBrowserHost.h"
 #include "Views/RetroAddSystemsDialog.h"
 #include "Views/RetroBulkCommands.h"
+#include "Views/RetroChecksumCommands.h"
 #include "Views/RetroExportCommands.h"
 #include "Views/RetroGamesTablePanel.h"
 #include "Views/RetroMediaPanel.h"
@@ -70,6 +71,7 @@ RetroEditorExtensions::RetroEditorExtensions(GDEEditorApplication& editor) : m_e
     m_services = std::make_unique<RetroServiceCommands>(editor);
     m_legacy = std::make_unique<RetroLegacyImportCommands>(editor);
     m_help = std::make_unique<RetroHelpCommands>(editor);
+    m_checksums = std::make_unique<RetroChecksumCommands>(editor, *m_services);
     m_bulk = std::make_unique<RetroBulkCommands>(editor, *m_services);
     m_export = std::make_unique<RetroExportCommands>(editor, *m_services);
     m_scrape = std::make_unique<RetroScrapeCommands>(editor, *m_services);

@@ -171,16 +171,20 @@ TEST_CASE("an m3u hides the discs it names and a cue hides its bin files")
     CHECK(Paths(*scan) == std::vector<std::string>{"Alpha.cue", "Beta/Beta.m3u", "Delta.cue", "Epsilon.chd", "Gamma.bin"});
     CHECK(scan->hiddenByPlaylist == 5);
 
-    // Without .m3u in the list the m3u is no game, so it hides nothing and the discs are games.
+    // Without .m3u in the list the m3u still stands for the discs it names.
     const auto noM3u = RomScanner::Scan(*source, System("psx", {".cue", ".bin", ".chd"}));
     REQUIRE(noM3u.has_value());
-    CHECK(Paths(*noM3u) == std::vector<std::string>{"Alpha.cue", "Beta/Beta (Disc 1).chd", "Beta/Beta (Disc 2).chd", "Delta.cue", "Epsilon.chd", "Gamma.bin"});
+    CHECK(Paths(*noM3u) == std::vector<std::string>{"Alpha.cue", "Beta/Beta.m3u", "Delta.cue", "Epsilon.chd", "Gamma.bin"});
+    CHECK(noM3u->hiddenByPlaylist == 5);
+    CHECK(noM3u->parts.size() == 5);
 
-    // Without .cue in the list the bin files are the games.
+    // The same for a cue: it is read and stands for its tracks. An m3u that names no candidate is none itself.
     const auto noCue = RomScanner::Scan(*source, System("psx", {".bin"}));
     REQUIRE(noCue.has_value());
-    CHECK(Paths(*noCue) == std::vector<std::string>{"Alpha (Track 1).bin", "Alpha (Track 2).bin", "delta.BIN", "Gamma.bin"});
-    CHECK(noCue->hiddenByPlaylist == 0);
+    CHECK(Paths(*noCue) == std::vector<std::string>{"Alpha.cue", "Delta.cue", "Gamma.bin"});
+    CHECK(noCue->hiddenByPlaylist == 3);
+    // Who names what is known whatever the types are.
+    CHECK(noCue->playlistLinks.size() == 5);
 }
 
 TEST_CASE("playlist files are parsed")

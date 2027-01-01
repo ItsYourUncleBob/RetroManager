@@ -12,6 +12,7 @@
 #include "GDDescription.h"
 #include "GDItem.h"
 #include "GDRegistry.h"
+#include "Data/Games/RetroFilesSource.h"
 #include "Data/RetroApplication.h"
 #include "JsonParser.h"
 
@@ -98,6 +99,23 @@ TEST_CASE("Every parent class allows exactly the children of the plan")
         std::ranges::sort(actual);
         std::ranges::sort(expected);
         CHECK_MESSAGE(actual == expected, rule.parent);
+    }
+}
+
+TEST_CASE("A source has its import and write settings, off by default")
+{
+    for (const char* name : {"RetroImageSource", "RetroFolderSource"})
+    {
+        const DDClass* cls = GDDescription::Instance().FindClass(name);
+        REQUIRE(cls != nullptr);
+        auto object = GDRegistry::Instance().CreateItem(name, CreateMode::New);
+        REQUIRE(object.has_value());
+        const auto* source = dynamic_cast<const RetroManager::RetroFilesSource*>(object->get());
+        REQUIRE(source != nullptr);
+        CHECK_FALSE(source->GameListIsComplete());
+        CHECK_FALSE(source->SkipEntriesWithoutDescription());
+        CHECK_FALSE(source->NeverWriteIntoSource());
+        CHECK_FALSE(source->NewGamesNotIncluded());
     }
 }
 

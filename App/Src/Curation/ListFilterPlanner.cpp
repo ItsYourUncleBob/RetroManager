@@ -126,6 +126,7 @@ ListFilterPlan ListFilterPlanner::Plan(const ListFilterSnapshot& snapshot, const
     result.duplicateLines = list.duplicateLines;
     result.commentLines = list.commentLines;
     result.gamesLooked = snapshot.games.size();
+    result.leftAlone = snapshot.leftAlone;
     result.maxGamesToKeep = static_cast<std::size_t>(std::max(0, snapshot.maxGamesToKeep));
     const bool useIds = index != nullptr && !snapshot.platforms.empty();
     result.launchBoxUsed = useIds;

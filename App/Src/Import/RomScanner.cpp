@@ -4,6 +4,7 @@
 #include <format>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 
 #include "Import/FolderSkipList.h"
@@ -31,12 +32,18 @@ std::string ExtensionOf(std::string_view name)
     return StringUtil::ToLowerAscii(name.substr(dot));
 }
 
-// Predicate: the candidate's share path is in the set of lower-case hidden paths.
-struct IsHidden
+// Predicate: the candidate's share path is not in the set of lower-case hidden paths.
+struct IsNotHidden
 {
     const std::unordered_set<std::string>& hidden;
-    bool operator()(const RomCandidate& rom) const { return hidden.contains(StringUtil::ToLowerAscii(rom.sharePath)); }
+    bool operator()(const RomCandidate& rom) const { return !hidden.contains(StringUtil::ToLowerAscii(rom.sharePath)); }
 };
+
+// A folder that is a game of its own (a Daphne game is a folder "<name>.daphne").
+bool IsGameFolder(const std::string& extension)
+{
+    return extension == ".daphne";
+}
 
 // Order: relative path without regard to case, then as written.
 struct ByRelativePath
@@ -62,7 +69,7 @@ public:
     {
         if (std::expected<void, Error> walked = Visit(m_result.systemDirectory, 0); !walked)
             return walked;
-        return HidePlaylistMembers();
+        return ReadPlaylists();
     }
 
 private:
@@ -83,7 +90,14 @@ private:
         {
             if (entry.kind == FileKind::Directory)
             {
-                if (entry.isSymlink || depth >= m_options.maxDepth || FolderSkipList::IsSkippedFolder(entry.name))
+                if (entry.isSymlink || FolderSkipList::IsSkippedFolder(entry.name))
+                    continue;
+                if (const std::string extension = ExtensionOf(entry.name); IsGameFolder(extension) && m_extensions.contains(extension))
+                {
+                    AddCandidate(SharePath::Join(directory, entry.name), entry);
+                    continue;
+                }
+                if (depth >= m_options.maxDepth)
                     continue;
                 if (std::expected<void, Error> sub = Visit(SharePath::Join(directory, entry.name), depth + 1); !sub)
                     return sub;
@@ -97,31 +111,52 @@ private:
         return {};
     }
 
+    std::string RelativeOf(const std::string& sharePath) const
+    {
+        return sharePath.substr(m_result.systemDirectory.size() == 1 ? 1 : m_result.systemDirectory.size() + 1);
+    }
+
     void AddFile(const std::string& directory, const FileEntry& entry)
     {
         const std::string extension = ExtensionOf(entry.name);
-        if (!m_extensions.contains(extension))
-            return;
+        const std::string sharePath = SharePath::Join(directory, entry.name);
+        m_files.push_back(sharePath);
+        // Playlists are read whether or not the system lists their type.
+        if (extension == ".m3u" || extension == ".cue" || extension == ".gdi")
+            m_playlists.push_back(Playlist{sharePath, extension, entry, m_extensions.contains(extension), {}});
+        if (m_extensions.contains(extension))
+            AddCandidate(sharePath, entry);
+    }
+
+    void AddCandidate(const std::string& sharePath, const FileEntry& entry)
+    {
         RomCandidate rom;
-        rom.sharePath = SharePath::Join(directory, entry.name);
-        rom.relativePath = rom.sharePath.substr(m_result.systemDirectory.size() == 1 ? 1 : m_result.systemDirectory.size() + 1);
+        rom.sharePath = sharePath;
+        rom.relativePath = RelativeOf(sharePath);
         rom.size = entry.size;
         rom.modifiedTime = entry.modifiedTime;
         rom.defaultName = RomScanner::DefaultNameOf(entry.name);
-        if (extension == ".m3u" || extension == ".cue")
-            m_playlists.push_back(m_result.roms.size());
         m_result.roms.push_back(std::move(rom));
     }
 
-    // Reads each candidate .m3u and .cue and removes the candidates they name.
-    std::expected<void, Error> HidePlaylistMembers()
+    // A playlist file found by the walk and what it names (share paths).
+    struct Playlist
     {
-        std::unordered_set<std::string> hidden;
-        for (const std::size_t index : m_playlists)
+        std::string sharePath;
+        std::string extension;
+        FileEntry entry;
+        bool isCandidate = false;
+        std::vector<std::string> members;
+    };
+
+    // Reads each .m3u, .cue and .gdi, makes those candidates that stand for candidates, moves the named candidates to `parts`, and records
+    // who names what.
+    std::expected<void, Error> ReadPlaylists()
+    {
+        for (Playlist& playlist : m_playlists)
         {
             if (m_cancel != nullptr && m_cancel->load())
                 return std::unexpected(Error(std::format("scanning '{}' was cancelled", m_result.systemDirectory)));
-            const RomCandidate& playlist = m_result.roms[index];
             const std::expected<std::vector<std::byte>, Error> bytes = m_source.ReadFile(playlist.sharePath, MaxPlaylistBytes);
             if (!bytes)
             {
@@ -129,18 +164,97 @@ private:
                 continue;
             }
             const std::string_view text(reinterpret_cast<const char*>(bytes->data()), bytes->size());
-            const bool isM3u = ExtensionOf(playlist.sharePath) == ".m3u";
-            const std::vector<std::string> names = isM3u ? PlaylistParser::ParseM3u(text) : PlaylistParser::ParseCue(text);
+            const std::vector<std::string> names = playlist.extension == ".m3u"   ? PlaylistParser::ParseM3u(text)
+                                                   : playlist.extension == ".gdi" ? PlaylistParser::ParseGdi(text)
+                                                                                  : PlaylistParser::ParseCue(text);
             const std::string directory = SharePath::Parent(playlist.sharePath);
+            const std::string self = StringUtil::ToLowerAscii(playlist.sharePath);
             for (const std::string& name : names)
-                hidden.insert(StringUtil::ToLowerAscii(SharePath::Join(directory, name)));
+            {
+                std::string member = SharePath::Join(directory, name);
+                if (StringUtil::ToLowerAscii(member) != self)
+                    playlist.members.push_back(std::move(member));
+            }
+        }
+        if (m_playlists.empty())
+            return {};
+        AddPlaylistCandidates();
+        HideMembers();
+        LinkMembers();
+        return {};
+    }
+
+    // A playlist of a type the system does not list is a candidate when it names a candidate: else its game would be lost with its
+    // members. Track lists first, since an .m3u may name them.
+    void AddPlaylistCandidates()
+    {
+        std::unordered_set<std::string> candidates;
+        for (const RomCandidate& rom : m_result.roms)
+            candidates.insert(StringUtil::ToLowerAscii(rom.sharePath));
+        for (const bool m3u : {false, true})
+        {
+            for (Playlist& playlist : m_playlists)
+            {
+                if (playlist.isCandidate || (playlist.extension == ".m3u") != m3u)
+                    continue;
+                for (const std::string& member : playlist.members)
+                {
+                    if (!candidates.contains(StringUtil::ToLowerAscii(member)))
+                        continue;
+                    playlist.isCandidate = true;
+                    candidates.insert(StringUtil::ToLowerAscii(playlist.sharePath));
+                    AddCandidate(playlist.sharePath, playlist.entry);
+                    break;
+                }
+            }
+        }
+    }
+
+    void HideMembers()
+    {
+        std::unordered_set<std::string> hidden;
+        for (const Playlist& playlist : m_playlists)
+        {
+            if (!playlist.isCandidate)
+                continue;
+            for (const std::string& member : playlist.members)
+                hidden.insert(StringUtil::ToLowerAscii(member));
         }
         if (hidden.empty())
-            return {};
-        const std::size_t before = m_result.roms.size();
-        std::erase_if(m_result.roms, IsHidden{hidden});
-        m_result.hiddenByPlaylist = before - m_result.roms.size();
-        return {};
+            return;
+        const auto firstHidden = std::stable_partition(m_result.roms.begin(), m_result.roms.end(), IsNotHidden{hidden});
+        m_result.parts.assign(std::make_move_iterator(firstHidden), std::make_move_iterator(m_result.roms.end()));
+        m_result.roms.erase(firstHidden, m_result.roms.end());
+        m_result.hiddenByPlaylist = m_result.parts.size();
+    }
+
+    // A name is the file of exactly that spelling; else every file that differs only in case; else the name as written.
+    void LinkMembers()
+    {
+        std::unordered_multimap<std::string, const std::string*> byLower;
+        std::unordered_set<std::string> exact(m_files.begin(), m_files.end());
+        byLower.reserve(m_files.size());
+        for (const std::string& file : m_files)
+            byLower.emplace(StringUtil::ToLowerAscii(file), &file);
+        const std::string prefix = SharePath::Join(m_result.systemDirectory, "");
+        const std::string below = prefix == "/" ? prefix : prefix + "/";
+        for (const Playlist& playlist : m_playlists)
+        {
+            const std::string list = RelativeOf(playlist.sharePath);
+            for (const std::string& member : playlist.members)
+            {
+                if (!member.starts_with(below))
+                    continue; // outside the system's folder
+                const auto [first, last] = byLower.equal_range(StringUtil::ToLowerAscii(member));
+                if (exact.contains(member) || first == last)
+                    m_result.playlistLinks.push_back(RomPlaylistLink{RelativeOf(member), list});
+                else
+                {
+                    for (auto it = first; it != last; ++it)
+                        m_result.playlistLinks.push_back(RomPlaylistLink{RelativeOf(*it->second), list});
+                }
+            }
+        }
     }
 
     const FileSource& m_source;
@@ -148,8 +262,9 @@ private:
     const std::atomic<bool>* m_cancel;
     RomScanResult& m_result;
     std::unordered_set<std::string> m_extensions;
-    // Indexes into m_result.roms of the candidate playlists, valid until HidePlaylistMembers removes entries.
-    std::vector<std::size_t> m_playlists;
+    std::vector<Playlist> m_playlists;
+    // The share paths of every file walked.
+    std::vector<std::string> m_files;
 };
 
 } // namespace
@@ -198,6 +313,7 @@ std::expected<RomScanResult, Error> RomScanner::Scan(const FileSource& source, c
         return std::unexpected(walked.error());
 
     std::ranges::sort(result.roms, ByRelativePath());
+    std::ranges::sort(result.parts, ByRelativePath());
     return result;
 }
 

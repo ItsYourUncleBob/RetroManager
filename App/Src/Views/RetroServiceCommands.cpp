@@ -1,5 +1,6 @@
 #include "Views/RetroServiceCommands.h"
 
+#include "Views/RetroChecksumCommands.h"
 #include "Views/RetroCommandRegistration.h"
 
 #include <algorithm>
@@ -53,7 +54,7 @@ RetroServiceCommands::RetroServiceCommands(GDEEditorApplication& editor) : m_edi
                                                    "Take the game id of each game from the game lists of the sources and change nothing else");
     command->Bind(this, &RetroServiceCommands::ImportGameIds, &RetroServiceCommands::CanImportGameIds);
     command = RetroCommandRegistration::Obtain(commands, std::string(HashGamesId), "Compute Hashes",
-                                                   "Compute the CRC-32, MD5 and SHA-1 of the ROMs of the selected systems (else all) that have no hashes yet");
+                                                   "Compute the CRC-32, MD5 and SHA-1 of the ROMs of the selected systems (else all) that have no MD5 yet; playlists (.m3u) are left out");
     command->Bind(this, &RetroServiceCommands::HashGames, &RetroServiceCommands::CanHashGames);
     command = RetroCommandRegistration::Obtain(commands, std::string(IdentifyGamesId), "Identify Games",
                                                    "Name the games of the selected systems (else all) from the DAT files of the project's Games Config, found by the hashes (compute hashes first)");
@@ -83,6 +84,7 @@ void RetroServiceCommands::BuildMenu(GDEMenuModel& model) const
     model.AddCommand(std::string(ImportDataId));
     model.AddCommand(std::string(UpdateMetadataId));
     model.AddCommand(std::string(ImportGameIdsId));
+    model.AddCommand(std::string(RetroChecksumCommands::WriteChecksumsId));
     model.AddCommand(std::string(HashGamesId));
     model.AddCommand(std::string(IdentifyGamesId));
     model.AddCommand(std::string(FilterByListFileId));

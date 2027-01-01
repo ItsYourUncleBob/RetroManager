@@ -8,12 +8,14 @@ TestImageFixture::TestImageFixture(const std::string& name, std::uint32_t blockS
 {
 }
 
-TestImageFixture::TestImageFixture(const std::string& name, std::uint32_t blockSize, TestShareTree tree, bool is64Bit)
+TestImageFixture::TestImageFixture(const std::string& name, std::uint32_t blockSize, TestShareTree tree, bool is64Bit, std::uint64_t totalBytes)
     : m_folder(name), m_imagePath(m_folder.Path() / "Test.img"), m_tree(std::move(tree))
 {
     TestExt4Options options;
     options.blockSize = blockSize;
     options.is64Bit = is64Bit;
+    if (totalBytes != 0)
+        options.totalBytes = totalBytes;
     TestExt4Writer writer(options);
     m_tree.WriteTo(writer);
     m_ext4 = writer.Build();

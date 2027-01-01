@@ -3,6 +3,7 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -206,7 +207,7 @@ TEST_CASE("Planner: a source that does not supply ROMs never creates games")
     CHECK(plan.creates.empty());
 }
 
-TEST_CASE("Planner: entries without a description, ar_sprg.zip and entries without a path are skipped; scanned entries are not")
+TEST_CASE("Planner: entries without a path are skipped, ar_sprg.zip is an ordinary set; an entry without a description only when the source says so")
 {
     PlanFx fx;
     fx.Entry(0, "./namco51.zip", "Namco 51").description.clear();
@@ -214,14 +215,23 @@ TEST_CASE("Planner: entries without a description, ar_sprg.zip and entries witho
     fx.Entry(0, "", "No Path");
     fx.Entry(0, "./scanned.sfc", "Scanned", true);
     const ImportPlan plan = fx.Plan();
-    REQUIRE(plan.creates.size() == 1);
-    CHECK(plan.creates[0].values.name == "Scanned");
-    CHECK(plan.skippedEntries == 3);
+    CHECK(plan.creates.size() == 3);
+    CHECK(plan.skippedEntries == 1);
+    REQUIRE(plan.fileTallies.size() == 1);
+    CHECK(plan.fileTallies[0].reason == GameFileReason::Unsure);
+    CHECK(plan.fileTallies[0].count == 1);
 
-    PlanFx keep;
-    keep.snapshot.options.skipEntriesWithoutDescription = false;
-    keep.Entry(0, "./namco51.zip", "Namco 51").description.clear();
-    CHECK(keep.Plan().creates.size() == 1);
+    PlanFx skip;
+    skip.snapshot.sources[0].skipEntriesWithoutDescription = true;
+    skip.Entry(0, "./namco51.zip", "Namco 51").description.clear();
+    skip.Entry(0, "./scanned.sfc", "Scanned", true);
+    const ImportPlan skipped = skip.Plan();
+    REQUIRE(skipped.creates.size() == 1);
+    CHECK(skipped.creates[0].values.name == "Scanned");
+    CHECK(skipped.skippedEntries == 0);
+    REQUIRE(skipped.fileTallies.size() == 1);
+    CHECK(skipped.fileTallies[0].reason == GameFileReason::NoDescription);
+    CHECK(skipped.fileTallies[0].names == std::vector<std::string>{"Namco 51"});
 }
 
 TEST_CASE("Planner: games found by a folder scan are named after the file")
@@ -510,4 +520,198 @@ TEST_CASE("Planner: the plan of an unchanged project is empty")
     const ImportPlan plan = fx.Plan();
     CHECK(plan.IsEmpty());
     CHECK(plan.matched == 1);
+}
+
+namespace
+{
+
+const ImportGameCreate* CreateOf(const ImportPlan& plan, const std::string& romPath)
+{
+    for (const ImportGameCreate& create : plan.creates)
+    {
+        if (create.values.romPath == romPath)
+            return &create;
+    }
+    return nullptr;
+}
+
+// Every id, the hash and the name that an entry or game can be matched by.
+template <class T>
+void GiveIdentity(T& target)
+{
+    target.screenScraperId = 77;
+    target.gameId = 88;
+    target.cheevosHash = "abcdef0123456789abcdef0123456789";
+}
+
+} // namespace
+
+TEST_CASE("Planner: extra games are additions; name, ids and hash of an original do not match them, whatever the priority")
+{
+    for (const std::size_t extra : {0u, 1u})
+    {
+        CAPTURE(extra);
+        const std::size_t ordinary = 1 - extra;
+        PlanFx fx(2);
+        fx.snapshot.sources[extra].newGamesNotIncluded = true;
+        // The original is in the project; the hack has its name, ids and hash under another path.
+        auto& original = fx.Game("Quest", "./quest.sfc");
+        GiveIdentity(original.values);
+        fx.Entry(ordinary, "./quest.sfc", "Quest").developer = "Original Studio";
+        GameListEntry& hack = fx.Entry(extra, "./quest hack.sfc", "Quest");
+        GiveIdentity(hack);
+        hack.developer = "Hack Studio";
+
+        const ImportPlan plan = fx.Plan();
+        REQUIRE(plan.creates.size() == 1);
+        CHECK(plan.creates[0].values.romPath == "./quest hack.sfc");
+        CHECK(plan.creates[0].values.sourceForRom == fx.snapshot.sources[extra].id);
+        CHECK_FALSE(plan.creates[0].isIncluded);
+        CHECK(plan.lowerPriorityEntries == 0);
+        CHECK(plan.excludes.empty());
+        REQUIRE(UpdateOf(plan, original.id) != nullptr);
+        CHECK(UpdateOf(plan, original.id)->newValues.developer == "Original Studio");
+        CHECK(UpdateOf(plan, original.id)->newValues.romPath == "./quest.sfc");
+    }
+}
+
+TEST_CASE("Planner: in an empty project neither the hack nor the original swallows the other, whatever the priority")
+{
+    for (const std::size_t extra : {0u, 1u})
+    {
+        CAPTURE(extra);
+        PlanFx fx(2);
+        fx.snapshot.sources[extra].newGamesNotIncluded = true;
+        GiveIdentity(fx.Entry(1 - extra, "./quest.sfc", "Quest"));
+        GiveIdentity(fx.Entry(extra, "./quest hack.sfc", "Quest"));
+        const ImportPlan plan = fx.Plan();
+        REQUIRE(plan.creates.size() == 2);
+        CHECK(CreateOf(plan, "./quest.sfc")->isIncluded);
+        CHECK_FALSE(CreateOf(plan, "./quest hack.sfc")->isIncluded);
+    }
+}
+
+TEST_CASE("Planner: the same ROM path in both sources is one game of the source that comes first")
+{
+    for (const std::size_t extra : {0u, 1u})
+    {
+        CAPTURE(extra);
+        PlanFx fx(2);
+        fx.snapshot.sources[extra].newGamesNotIncluded = true;
+        fx.Entry(0, "./quest.sfc", "Quest");
+        fx.Entry(1, "./quest.sfc", "Quest Again");
+        const ImportPlan plan = fx.Plan();
+        REQUIRE(plan.creates.size() == 1);
+        CHECK(plan.creates[0].values.sourceForRom == UniqueId(1));
+        CHECK(plan.creates[0].isIncluded == (extra == 1));
+        CHECK(plan.lowerPriorityEntries == 1);
+    }
+}
+
+TEST_CASE("Planner: a game claimed by an extra source by its path is not matched by name afterwards, one claimed back is")
+{
+    {
+        PlanFx fx(2);
+        fx.snapshot.sources[0].newGamesNotIncluded = true;
+        auto& game = fx.Game("Quest", "./quest.sfc");
+        game.values.sourceForRom = UniqueId(2);
+        fx.Entry(0, "./quest.sfc", "Quest");
+        fx.Entry(1, "./quest (rev 1).sfc", "Quest");
+        const ImportPlan plan = fx.Plan();
+        REQUIRE(UpdateOf(plan, game.id) != nullptr);
+        CHECK(UpdateOf(plan, game.id)->newValues.sourceForRom == UniqueId(1));
+        CHECK(UpdateOf(plan, game.id)->newValues.romPath == "./quest.sfc");
+        CHECK(plan.excludes.empty()); // it keeps IsIncluded
+        REQUIRE(plan.creates.size() == 1);
+        CHECK(plan.creates[0].isIncluded);
+    }
+    {
+        // An extra game that an ordinary source takes over by its path is an ordinary one: a later source finds it by name.
+        PlanFx fx(3);
+        fx.snapshot.sources[2].newGamesNotIncluded = true;
+        auto& game = fx.Game("Quest", "./quest.sfc");
+        game.values.sourceForRom = UniqueId(3);
+        fx.Entry(0, "./quest.sfc", "Quest");
+        fx.Entry(1, "./quest-b.sfc", "Quest");
+        const ImportPlan plan = fx.Plan();
+        CHECK(plan.creates.empty());
+        CHECK(plan.lowerPriorityEntries == 1);
+    }
+}
+
+TEST_CASE("Planner: an ordinary source neither moves an extra game by its name nor asks for it under another extension")
+{
+    PlanFx fx(2);
+    fx.snapshot.sources[1].newGamesNotIncluded = true;
+    auto& hack = fx.Game("Quest", "./quest hack.sfc");
+    hack.values.sourceForRom = UniqueId(2);
+    auto& lost = fx.Game("Racer", "./racer.sfc");
+    // Only the original is left: the hack's file is gone.
+    fx.Entry(0, "./quest.sfc", "Quest");
+    fx.Entry(1, "./other hack.sfc", "Other Hack");
+    const ImportPlan plan = fx.Plan();
+    CHECK(UpdateOf(plan, hack.id) == nullptr);
+    CHECK(CreateOf(plan, "./quest.sfc") != nullptr);
+    REQUIRE(plan.relinkQueries[0].size() == 1);
+    CHECK(plan.relinkQueries[0][0].gameId == lost.id);
+}
+
+TEST_CASE("Planner: a game whose source is gone, and one of a source whose setting is off, are ordinary games")
+{
+    PlanFx fx(2);
+    auto& orphan = fx.Game("Quest", "./old.sfc");
+    orphan.values.sourceForRom = UniqueId(999);
+    auto& former = fx.Game("Racer", "./old racer.sfc");
+    former.values.sourceForRom = UniqueId(2);
+    fx.Entry(0, "./quest.sfc", "Quest");
+    fx.Entry(0, "./racer.sfc", "Racer");
+    const ImportPlan plan = fx.Plan();
+    CHECK(plan.creates.empty());
+    REQUIRE(UpdateOf(plan, orphan.id) != nullptr);
+    CHECK(UpdateOf(plan, orphan.id)->newValues.romPath == "./quest.sfc");
+    REQUIRE(UpdateOf(plan, former.id) != nullptr);
+    CHECK(UpdateOf(plan, former.id)->newValues.romPath == "./racer.sfc");
+}
+
+TEST_CASE("Planner: a missing game is excluded only when a source of its kind has the system")
+{
+    for (const ImportCommandKind kind : {ImportCommandKind::ImportData, ImportCommandKind::PruneMissingGames})
+    {
+        CAPTURE(static_cast<int>(kind));
+        for (const bool extraHasSystem : {false, true})
+        {
+            CAPTURE(extraHasSystem);
+            PlanFx fx(2, kind);
+            fx.snapshot.sources[1].newGamesNotIncluded = true;
+            auto& original = fx.Game("Quest", "./quest.sfc");
+            original.values.sourceForRom = UniqueId(1);
+            auto& hack = fx.Game("Quest Hack", "./quest hack.sfc");
+            hack.values.sourceForRom = UniqueId(2);
+            // One kind of source has the system and lists neither game.
+            fx.data.lists[0][extraHasSystem ? 0 : 1].found = false;
+            fx.Entry(extraHasSystem ? 1 : 0, "./else.sfc", "Else");
+            ImportPlan plan = fx.Plan();
+            if (plan.NeedsRelinkAnswers())
+            {
+                const std::vector<std::vector<ImportRelinkAnswer>> none(1);
+                plan = ImportPlanner::Plan(fx.snapshot, fx.data, &none);
+            }
+            REQUIRE(plan.excludes.size() == 1);
+            CHECK(plan.excludes[0].gameId == (extraHasSystem ? hack.id : original.id));
+            CHECK(std::ranges::any_of(plan.notes, [](const std::string& note) { return note.find("left as they are") != std::string::npos; }));
+        }
+    }
+}
+
+TEST_CASE("Planner: Import New Games adds extra games not included and leaves existing ones alone")
+{
+    PlanFx fx(2, ImportCommandKind::ImportNewGames);
+    fx.snapshot.sources[1].newGamesNotIncluded = true;
+    fx.Game("Quest", "./quest.sfc");
+    fx.Entry(0, "./quest.sfc", "Quest");
+    fx.Entry(1, "./quest hack.sfc", "Quest");
+    const ImportPlan plan = fx.Plan();
+    CHECK(plan.updates.empty());
+    REQUIRE(plan.creates.size() == 1);
+    CHECK_FALSE(plan.creates[0].isIncluded);
 }

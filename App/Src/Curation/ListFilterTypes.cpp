@@ -17,6 +17,8 @@ std::string ListFilterResult::SummaryText() const
                                    included, gamesLooked, excluded);
     if (maxGamesToKeep != 0)
         text += std::format(" (limit MaxGamesToKeep {}: {} matched games cut)", maxGamesToKeep, cutByLimit);
+    if (leftAlone != 0)
+        text += std::format("; {} {} of sources with NewGamesNotIncluded left alone", leftAlone, leftAlone == 1 ? "game" : "games");
     text += std::format("; {} entries matched ({} by LaunchBox id, {} by title), {} not matched, {} low confidence", matched, matchedByLaunchBox, matchedByTitle,
                         unmatched.size(), lowConfidence.size());
     if (ChangedProject())

@@ -63,6 +63,10 @@ ImportSourceInfo MakeSource(const RetroFilesSource& source, const std::filesyste
     info.useForRoms = source.UseForRoms();
     info.useForMetaData = source.UseForMetaData();
     info.useForBios = source.UseForBios();
+    info.gameListIsComplete = source.GameListIsComplete();
+    info.skipEntriesWithoutDescription = source.SkipEntriesWithoutDescription();
+    info.neverWriteIntoSource = source.NeverWriteIntoSource();
+    info.newGamesNotIncluded = source.NewGamesNotIncluded();
     info.mediaSearchPattern = source.MediaSearchPattern();
     info.mode = source.MetaDataMode();
     for (const auto& child : source.Children())
@@ -122,6 +126,7 @@ std::expected<ImportSnapshot, Error> ImportSnapshotBuilder::Build(const GenericD
     snapshot.options = request.options;
     snapshot.projectFolder = document.Path().parent_path();
     snapshot.onlySelectedGames = request.kind == ImportCommandKind::UpdateMetadata && !request.games.empty();
+    snapshot.mameListXml = Resolve(config->MameListXmlPath(), snapshot.projectFolder);
 
     if (!request.sourcesOverride.empty())
         snapshot.sources = request.sourcesOverride;

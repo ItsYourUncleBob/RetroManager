@@ -245,6 +245,8 @@ private:
                 entry.name = value.text;
             else if (name == "description")
                 entry.description = value.text;
+            else if (name == "cloneof")
+                entry.cloneOf = value.text;
         }
         if (!closed)
         {

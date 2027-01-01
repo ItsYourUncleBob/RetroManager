@@ -53,6 +53,8 @@ public:
             m_current.name = BiosHeadingMatch::Key(Attribute(attributes, count, "name"));
             m_current.machine.romof = BiosHeadingMatch::Key(Attribute(attributes, count, "romof"));
             m_current.machine.isBios = Attribute(attributes, count, "isbios") == "yes";
+            m_current.machine.isDevice = Attribute(attributes, count, "isdevice") == "yes";
+            m_current.machine.isRunnable = Attribute(attributes, count, "runnable") != "no";
         }
         else if (m_inMachine && depth == 3)
         {

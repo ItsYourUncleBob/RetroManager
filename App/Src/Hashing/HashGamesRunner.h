@@ -21,8 +21,8 @@
 namespace RetroManager
 {
 
-// Hashes the ROMs of the games that have a ROM in a source but no CRC-32, MD5 or SHA-1 yet, and writes the hashes into the games in ONE
-// transaction. Separate from importing: an import never hashes. UI-free; main thread only, except what the pool does.
+// Hashes the ROMs of the games that have a ROM in a source but no MD5 yet (playlists, .m3u, are left out), and writes the hashes (CRC-32,
+// MD5 and SHA-1, each where the game has none) into the games in ONE transaction. Separate from importing: an import never hashes. UI-free; main thread only, except what the pool does.
 //
 // Start takes the snapshot (main thread), a worker asks each source about the files, one RomHashBatch per source hashes them (the ROM index
 // at the place RomIndexLocation chooses answers what it knows, and is saved when a batch ends), and when all are done the hashes are

@@ -78,7 +78,7 @@ void ImportApplier::ApplyCreate(const ImportGameCreate& item)
     ImportGameValues values = item.values;
     Sanitize(values);
     values.ApplyTo(*game);
-    game->SetIsIncluded(true);
+    game->SetIsIncluded(item.isIncluded);
     std::expected<std::unique_ptr<GDAddChildCommand>, Error> command = GDAddChildCommand::Create(*system, std::move(game));
     if (!command)
     {
@@ -87,6 +87,8 @@ void ImportApplier::ApplyCreate(const ImportGameCreate& item)
     }
     m_transaction->Execute(std::move(*command));
     ++m_result.created;
+    if (!item.isIncluded)
+        ++m_result.createdNotIncluded;
 }
 
 void ImportApplier::ApplyUpdate(const ImportGameUpdate& item)

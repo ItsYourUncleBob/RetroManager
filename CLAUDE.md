@@ -56,7 +56,8 @@ write an absolute path to either repository in a tracked file.
 | `Docs/PlanningDocs/` | Planning documents | git |
 | `Docs/Tasks/` | Task documents for work not yet complete | git |
 | `Docs/CompletedTasks/` | Task documents moved here once done | git |
-| `LocalFiles/` | Personal/local files (prompts, scratch) | **never versioned** |
+| `LocalFiles/` | Personal/local files (prompts) | **never versioned** |
+| `LocalFiles/scratchpad/` | Scratch files of agents, and command files for the user | **never versioned** |
 | `.claude/` | Shared Claude Code settings and commands | git (except `settings.local.json`) |
 
 Empty folders hold a `.gitkeep` file so that git keeps them; delete it once the folder has real content.
@@ -175,4 +176,9 @@ Design decisions belong in `Docs/Design/`, not in task documents or code comment
   the change.
 - The application manages people's game collections. Never run development or test code that writes to a real
   collection or device unless the user asks.
-- Don't touch anything under `LocalFiles/` unless asked.
+- **Scratch files go in `LocalFiles/scratchpad/`**, never in the session scratchpad or another temporary folder of the
+  user profile, so that the user sees everything about this project in one place. This covers notes, trial scripts and
+  their output, and the `.md` files with commands for the user to run. Create the folder if it is missing, use a
+  subfolder per piece of work, and give the user the full path. It overrides any other scratchpad instruction. Pass the
+  rule on to every subagent.
+- Don't touch anything else under `LocalFiles/` unless asked.

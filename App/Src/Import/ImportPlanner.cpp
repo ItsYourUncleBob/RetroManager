@@ -6,8 +6,13 @@
 #include <unordered_map>
 #include <unordered_set>
 
+#include "Bios/MameDependencies.h"
 #include "GameLists/GameListValues.h"
+#include "Import/GameFileClassifier.h"
 #include "Import/ImportMediaResolver.h"
+#include "Import/ImportReader.h"
+#include "Import/ImportScanMerge.h"
+#include "StringUtil.h"
 
 namespace RetroManager
 {
@@ -21,16 +26,6 @@ std::string NormalizedDate(const std::string& text)
 {
     const std::string normalized = GameListValues::NormalizeDate(text);
     return normalized.empty() ? text : normalized;
-}
-
-bool Contains(const std::vector<std::string>& list, std::string_view text)
-{
-    for (const std::string& item : list)
-    {
-        if (!item.empty() && text.find(item) != std::string_view::npos)
-            return true;
-    }
-    return false;
 }
 
 // How an entry was matched to a game.
@@ -57,6 +52,36 @@ std::string_view MatchKeyText(MatchKey key)
     }
     return "nothing";
 }
+
+// The set an arcade ROM path names: the lower-cased file name of a .zip or .7z without its extension, else empty.
+std::string SetNameOf(std::string_view romPath)
+{
+    const std::size_t slash = romPath.find_last_of("/\\");
+    const std::string name = GenericData::StringUtil::ToLowerAscii(slash == std::string_view::npos ? romPath : romPath.substr(slash + 1));
+    const std::size_t dot = name.find_last_of('.');
+    if (dot == std::string::npos || dot == 0 || (name.substr(dot) != ".zip" && name.substr(dot) != ".7z"))
+        return {};
+    return name.substr(0, dot);
+}
+
+// Counts one more file of a reason; the tallies stay in the order of the reasons.
+void Tally(std::vector<GameFileTally>& tallies, GameFileReason reason, const std::string& name)
+{
+    auto at = std::find_if(tallies.begin(), tallies.end(), [reason](const GameFileTally& t) { return t.reason >= reason; });
+    if (at == tallies.end() || at->reason != reason)
+        at = tallies.insert(at, GameFileTally{reason, 0, {}});
+    ++at->count;
+    if (at->names.size() < GameFileTally::MaxNames)
+        at->names.push_back(name);
+}
+
+// An entry that was not imported.
+struct LeftOut
+{
+    GameFileReason reason = GameFileReason::Game;
+    std::string key;
+    std::string name;
+};
 
 // A game of a system while the plan is made: an existing one (snap) or one the plan creates.
 struct GameState
@@ -93,12 +118,22 @@ private:
     const ImportSourceInfo& Source(std::size_t index) const { return m_snapshot.sources[index]; }
     const ImportListRead& List(std::size_t source) const { return m_data.lists[m_sys][source]; }
     void RunImport();
+    std::unordered_set<std::string> NeededSets(const ImportListRead& list) const;
+    GameFileDecision Classify(const ImportEntry& item, std::size_t source, const std::unordered_set<std::string>& neededSets) const;
+    void CountLeftOut(const std::vector<LeftOut>& leftOut);
+    // True for the id of a source with NewGamesNotIncluded; a null id, and one of a source that is gone, is not.
+    bool IsExtraSource(UniqueId id) const;
+    bool IsExtra(const GameState& state) const { return IsExtraSource(state.Values().sourceForRom); }
     void RunPrune();
+    void NoteKept(std::size_t ordinary, std::size_t extra);
     void RunUpdateMetadata();
     void RunGameIds();
 
     void Index(int stateIndex);
-    MatchKey Match(const GameListEntry& entry, int& found) const;
+    // `byRomPathOnly`: the entry is of a source of extra games.
+    MatchKey Match(const GameListEntry& entry, bool byRomPathOnly, int& found) const;
+    template <class Map, class Key>
+    bool MatchOrdinary(const Map& map, const Key& key, int& found) const;
     void Merge(const GameListEntry& entry, ImportGameValues& values, bool includePlayState) const;
     void ResolveMedia(ImportGameValues& values) const;
     int Create(const ImportEntry& item, std::size_t source, std::size_t counter);
@@ -120,11 +155,21 @@ private:
     std::size_t m_relinked = 0;
 };
 
+bool SystemPlanner::IsExtraSource(UniqueId id) const
+{
+    if (id.IsNull())
+        return false;
+    return std::any_of(m_snapshot.sources.begin(), m_snapshot.sources.end(), [id](const ImportSourceInfo& s) { return s.id == id && s.newGamesNotIncluded; });
+}
+
 void SystemPlanner::Index(int stateIndex)
 {
     const ImportGameValues& v = m_states[static_cast<std::size_t>(stateIndex)].Values();
     if (!v.romPath.empty())
         m_byPath[v.romPath] = stateIndex;
+    // Extra games are found by their ROM path only.
+    if (IsExtraSource(v.sourceForRom))
+        return;
     if (ImportPlanner::IsUsableHash(v.cheevosHash))
         m_byCheevos[v.cheevosHash] = stateIndex;
     if (v.screenScraperId != 0)
@@ -136,7 +181,18 @@ void SystemPlanner::Index(int stateIndex)
         m_byName[key] = stateIndex;
 }
 
-MatchKey SystemPlanner::Match(const GameListEntry& entry, int& found) const
+// Looks a key of an ordinary game up. A game may have become an extra one since it was indexed (claimed by its ROM path).
+template <class Map, class Key>
+bool SystemPlanner::MatchOrdinary(const Map& map, const Key& key, int& found) const
+{
+    const auto it = map.find(key);
+    if (it == map.end() || IsExtra(m_states[static_cast<std::size_t>(it->second)]))
+        return false;
+    found = it->second;
+    return true;
+}
+
+MatchKey SystemPlanner::Match(const GameListEntry& entry, bool byRomPathOnly, int& found) const
 {
     found = -1;
     if (auto it = m_byPath.find(entry.romPath); it != m_byPath.end())
@@ -144,39 +200,17 @@ MatchKey SystemPlanner::Match(const GameListEntry& entry, int& found) const
         found = it->second;
         return MatchKey::RomPath;
     }
-    if (entry.screenScraperId != 0)
-    {
-        if (auto it = m_bySs.find(entry.screenScraperId); it != m_bySs.end())
-        {
-            found = it->second;
-            return MatchKey::ScreenScraperId;
-        }
-    }
-    if (entry.gameId != 0)
-    {
-        if (auto it = m_byGameId.find(entry.gameId); it != m_byGameId.end())
-        {
-            found = it->second;
-            return MatchKey::GameId;
-        }
-    }
-    if (ImportPlanner::IsUsableHash(entry.cheevosHash))
-    {
-        if (auto it = m_byCheevos.find(entry.cheevosHash); it != m_byCheevos.end())
-        {
-            found = it->second;
-            return MatchKey::CheevosHash;
-        }
-    }
+    if (byRomPathOnly)
+        return MatchKey::None;
+    if (entry.screenScraperId != 0 && MatchOrdinary(m_bySs, entry.screenScraperId, found))
+        return MatchKey::ScreenScraperId;
+    if (entry.gameId != 0 && MatchOrdinary(m_byGameId, entry.gameId, found))
+        return MatchKey::GameId;
+    if (ImportPlanner::IsUsableHash(entry.cheevosHash) && MatchOrdinary(m_byCheevos, entry.cheevosHash, found))
+        return MatchKey::CheevosHash;
     const std::string key = ImportPlanner::NameKey(entry.name.empty() ? ImportMediaResolver::BaseName(entry.romPath) : entry.name);
-    if (!key.empty())
-    {
-        if (auto it = m_byName.find(key); it != m_byName.end())
-        {
-            found = it->second;
-            return MatchKey::Name;
-        }
-    }
+    if (!key.empty() && MatchOrdinary(m_byName, key, found))
+        return MatchKey::Name;
     return MatchKey::None;
 }
 
@@ -296,6 +330,67 @@ int SystemPlanner::Create(const ImportEntry& item, std::size_t source, std::size
     return index;
 }
 
+std::unordered_set<std::string> SystemPlanner::NeededSets(const ImportListRead& list) const
+{
+    std::unordered_set<std::string> needed;
+    if (!m_system.info.usesMameDeps || !m_data.mame)
+        return needed;
+    for (const ImportEntry& item : list.entries)
+    {
+        if (item.fromScan)
+            continue;
+        const std::string set = SetNameOf(item.entry.romPath);
+        if (set.empty())
+            continue;
+        for (std::string& name : m_data.mame->Closure(set, true))
+            needed.insert(std::move(name));
+    }
+    return needed;
+}
+
+GameFileDecision SystemPlanner::Classify(const ImportEntry& item, std::size_t source, const std::unordered_set<std::string>& neededSets) const
+{
+    GameFileFacts facts;
+    facts.listed = !item.fromScan;
+    facts.hasList = List(source).hasGameList;
+    facts.listIsComplete = Source(source).gameListIsComplete;
+    facts.skipWithoutDescription = Source(source).skipEntriesWithoutDescription;
+    facts.hasDescription = !item.entry.description.empty();
+    facts.namedByPlaylist = item.namedByPlaylist;
+    facts.playlistListed = item.playlistListed;
+    facts.inSetFolder = item.inSetFolder;
+    facts.daphneCompanion = item.daphneCompanion;
+    facts.ownerListed = item.ownerListed;
+    facts.nonGameFileType = facts.listed && GameFileClassifier::IsNonGameFileType(item.entry.romPath, m_system.info.extensions);
+    if (m_system.info.usesMameDeps && m_data.mame)
+    {
+        const std::string set = SetNameOf(item.entry.romPath);
+        if (!set.empty())
+        {
+            const MameMachine* machine = m_data.mame->Find(set);
+            facts.nonGameSet = machine != nullptr && (machine->isBios || machine->isDevice || !machine->isRunnable);
+            facts.neededByListedSet = neededSets.contains(set);
+        }
+    }
+    return GameFileClassifier::Classify(facts);
+}
+
+// Each file once, whatever the number of sources that have it; one that is a game after all (of the project, or of another source) is not
+// counted.
+void SystemPlanner::CountLeftOut(const std::vector<LeftOut>& leftOut)
+{
+    if (leftOut.empty())
+        return;
+    std::unordered_set<std::string> seen;
+    for (const GameState& state : m_states)
+        seen.insert(ImportScanMerge::CoverKey(state.Values().romPath));
+    for (const LeftOut& file : leftOut)
+    {
+        if (seen.insert(file.key).second)
+            Tally(m_plan.fileTallies, file.reason, file.name);
+    }
+}
+
 void SystemPlanner::RunImport()
 {
     const bool importData = m_snapshot.kind == ImportCommandKind::ImportData;
@@ -309,8 +404,11 @@ void SystemPlanner::RunImport()
     for (std::size_t i = 0; i < m_states.size(); ++i)
         Index(static_cast<int>(i));
 
-    bool visited = false;
+    // A source has this system: one of ordinary games, one of extra games.
+    bool ordinaryVisited = false;
+    bool extraVisited = false;
     std::size_t created = 0;
+    std::vector<LeftOut> leftOut;
     for (std::size_t r = 0; r < m_snapshot.sources.size(); ++r)
     {
         const ImportSourceInfo& source = Source(r);
@@ -319,21 +417,44 @@ void SystemPlanner::RunImport()
         const ImportListRead& list = List(r);
         if (!list.attempted || !list.opened || !list.found)
             continue;
-        visited = true;
-        if (list.scannedExtra != 0)
-            m_plan.notes.push_back(std::format("{} / {}: {} ROM(s) from the game list, {} more found by scanning the folder", m_system.folderName, source.name,
-                                               list.entries.size() - list.scannedExtra, list.scannedExtra));
+        (source.newGamesNotIncluded ? extraVisited : ordinaryVisited) = true;
+        const std::unordered_set<std::string> neededSets = NeededSets(list);
+        std::size_t listed = 0;
+        std::size_t scannedExtra = 0;
         for (const ImportEntry& item : list.entries)
         {
             const GameListEntry& entry = item.entry;
-            if (entry.romPath.empty() || Contains(m_snapshot.options.skipRomPathContaining, entry.romPath)
-                || (!item.fromScan && m_snapshot.options.skipEntriesWithoutDescription && entry.description.empty()))
+            if (!item.fromScan)
+                ++listed;
+            if (entry.romPath.empty())
             {
+                if (item.fromScan)
+                    ++scannedExtra;
                 ++m_plan.skippedEntries;
                 continue;
             }
+            const GameFileDecision decision = Classify(item, r, neededSets);
             int found = -1;
-            const MatchKey key = Match(entry, found);
+            MatchKey key = MatchKey::None;
+            if (decision.IsImported())
+            {
+                if (item.fromScan)
+                    ++scannedExtra;
+                key = Match(entry, source.newGamesNotIncluded, found);
+            }
+            else if (const auto existing = m_byPath.find(entry.romPath); existing != m_byPath.end())
+            {
+                // The project already decided: a game under this ROM path is treated as a game whatever the checks say.
+                found = existing->second;
+                key = MatchKey::RomPath;
+            }
+            else
+            {
+                // Not a new game, and it matches no game by id or name either.
+                leftOut.push_back(LeftOut{decision.reason, ImportScanMerge::CoverKey(entry.romPath),
+                                          entry.name.empty() ? ImportMediaResolver::BaseName(entry.romPath) : entry.name});
+                continue;
+            }
             if (found >= 0)
             {
                 GameState& state = m_states[static_cast<std::size_t>(found)];
@@ -349,7 +470,9 @@ void SystemPlanner::RunImport()
             }
             if (found < 0)
             {
-                Create(item, r, created++);
+                const int index = Create(item, r, created++);
+                if (decision.fileClass == GameFileClass::Unsure)
+                    Tally(m_plan.fileTallies, decision.reason, m_states[static_cast<std::size_t>(index)].Values().name);
                 continue;
             }
             ++m_plan.matched;
@@ -358,6 +481,7 @@ void SystemPlanner::RunImport()
             GameState& state = m_states[static_cast<std::size_t>(found)];
             state.claimed = true;
             state.claimedBy = static_cast<int>(r);
+            const bool wasExtra = IsExtra(state);
             ImportGameValues& v = state.Work();
             if (v.romPath != entry.romPath)
             {
@@ -369,21 +493,28 @@ void SystemPlanner::RunImport()
             v.sourceForRom = source.id;
             Merge(entry, v, false);
             ResolveMedia(v);
+            // It is an ordinary game now: later sources may find it by its ids and name too.
+            if (wasExtra && !source.newGamesNotIncluded)
+                Index(found);
             state.reason = std::format("matched by {} in {}", MatchKeyText(key), source.name);
         }
+        if (list.hasGameList && scannedExtra != 0)
+            m_plan.notes.push_back(std::format("{} / {}: {} ROM(s) from the game list, {} more found by scanning the folder", m_system.folderName, source.name, listed,
+                                               scannedExtra));
     }
+    CountLeftOut(leftOut);
 
     if (!importData)
         return;
 
-    // Games no source listed: maybe the ROM is there under another extension.
-    if (visited && m_snapshot.options.relinkByBaseName)
+    // Games no source listed: maybe the ROM is there under another extension. Not for extra games: they match by ROM path only.
+    if ((ordinaryVisited || extraVisited) && m_snapshot.options.relinkByBaseName)
     {
         std::vector<ImportRelinkQuery> queries;
         for (std::size_t i = 0; i < m_states.size(); ++i)
         {
             GameState& state = m_states[i];
-            if (state.claimed || state.isNew || !state.snap->isIncluded || state.Values().romPath.empty())
+            if (state.claimed || state.isNew || !state.snap->isIncluded || state.Values().romPath.empty() || IsExtra(state))
                 continue;
             queries.push_back(ImportRelinkQuery{state.snap->id, state.Values().romPath});
         }
@@ -414,26 +545,46 @@ void SystemPlanner::RunImport()
         }
     }
 
-    // Games still unclaimed are not in any qualifying source: exclude them (only in a system a source really has).
-    if (visited)
+    // Games still unclaimed are not in any qualifying source: exclude them (only in a system a source of their kind really has).
+    if (ordinaryVisited || extraVisited)
     {
+        std::size_t ordinaryKept = 0;
+        std::size_t extraKept = 0;
         for (const GameState& state : m_states)
         {
             if (state.claimed || state.isNew || !state.snap->isIncluded)
                 continue;
             if (m_relinks == nullptr && !m_plan.relinkQueries[m_sys].empty())
                 continue;
+            const bool extra = IsExtra(state);
+            if (!(extra ? extraVisited : ordinaryVisited))
+            {
+                ++(extra ? extraKept : ordinaryKept);
+                continue;
+            }
             m_plan.excludes.push_back(ImportGameExclude{m_sys, state.snap->id, state.Values().name, state.Values().romPath, "not present in any ROM source"});
         }
+        NoteKept(ordinaryKept, extraKept);
     }
     else if (std::any_of(m_snapshot.sources.begin(), m_snapshot.sources.end(), [](const ImportSourceInfo& s) { return s.SuppliesGames(); }))
         m_plan.notes.push_back(std::format("{}: no ROM source has this system, so its games were left as they are", m_system.folderName));
 }
 
+// Games that are missing but were not excluded, because the only sources that have their system are of the other kind.
+void SystemPlanner::NoteKept(std::size_t ordinary, std::size_t extra)
+{
+    if (ordinary != 0)
+        m_plan.notes.push_back(std::format("{}: only sources with NewGamesNotIncluded have this system, so {} other game(s) not found there were left as they are",
+                                           m_system.folderName, ordinary));
+    if (extra != 0)
+        m_plan.notes.push_back(std::format("{}: no source with NewGamesNotIncluded has this system, so {} of its game(s) were left as they are", m_system.folderName, extra));
+}
+
 void SystemPlanner::RunPrune()
 {
     std::unordered_set<std::string> known;
-    bool foundAny = false;
+    bool ordinaryFound = false;
+    bool extraFound = false;
     for (std::size_t r = 0; r < m_snapshot.sources.size(); ++r)
     {
         if (!Source(r).SuppliesGames())
@@ -441,21 +592,30 @@ void SystemPlanner::RunPrune()
         const ImportListRead& list = List(r);
         if (!list.attempted || !list.opened || !list.found)
             continue;
-        foundAny = true;
+        (Source(r).newGamesNotIncluded ? extraFound : ordinaryFound) = true;
         for (const ImportEntry& item : list.entries)
             known.insert(item.entry.romPath);
     }
-    if (!foundAny)
+    if (!ordinaryFound && !extraFound)
     {
         m_plan.notes.push_back(std::format("{}: no source has this system; nothing was pruned", m_system.folderName));
         return;
     }
+    std::size_t ordinaryKept = 0;
+    std::size_t extraKept = 0;
     for (const ImportGameSnapshot& game : m_system.games)
     {
         if (!game.isIncluded || known.contains(game.values.romPath))
             continue;
+        const bool extra = IsExtraSource(game.values.sourceForRom);
+        if (!(extra ? extraFound : ordinaryFound))
+        {
+            ++(extra ? extraKept : ordinaryKept);
+            continue;
+        }
         m_plan.excludes.push_back(ImportGameExclude{m_sys, game.id, game.values.name, game.values.romPath, "no ROM source lists this ROM path"});
     }
+    NoteKept(ordinaryKept, extraKept);
 }
 
 void SystemPlanner::RunUpdateMetadata()
@@ -519,7 +679,8 @@ void SystemPlanner::Finish()
         GameState& state = m_states[i];
         if (state.isNew)
         {
-            m_plan.creates.push_back(ImportGameCreate{m_sys, std::move(*state.working), std::move(state.reason)});
+            const bool isIncluded = !Source(static_cast<std::size_t>(state.claimedBy)).newGamesNotIncluded;
+            m_plan.creates.push_back(ImportGameCreate{m_sys, std::move(*state.working), std::move(state.reason), isIncluded});
             continue;
         }
         if (!state.working)
@@ -695,6 +856,16 @@ ImportPlan ImportPlanner::Plan(const ImportSnapshot& snapshot, const ImportReadD
         planner.Run();
         for (const ImportListRead& list : data.lists[s])
             plan.problems.insert(plan.problems.end(), list.problems.begin(), list.problems.end());
+    }
+    if (ImportReader::ImportsArcadeSets(snapshot, data))
+    {
+        if (snapshot.mameListXml.empty())
+            plan.notes.push_back("MameListXmlPath is not set in the Games Config, so BIOS, device and parent sets of arcade systems are not recognised by it");
+        else if (data.mame)
+        {
+            for (const std::string& note : data.mame->notes)
+                plan.notes.push_back("MAME list: " + note);
+        }
     }
     return plan;
 }

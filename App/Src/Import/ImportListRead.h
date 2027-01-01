@@ -17,6 +17,13 @@ struct ImportEntry
 {
     GameListEntry entry;
     bool fromScan = false;
+    // What the reader knows about the file (GameFileFacts): an .m3u, .cue or .gdi names it (and is listed too); it lies in the folder of
+    // an arcade set, or is the ROM zip of a .daphne game (and that owner is listed too).
+    bool namedByPlaylist = false;
+    bool playlistListed = false;
+    bool inSetFolder = false;
+    bool daphneCompanion = false;
+    bool ownerListed = false;
 };
 
 // What reading one source for one system produced: plain values, made on a worker and read by the planner.
@@ -31,8 +38,6 @@ struct ImportListRead
     bool found = false;
     bool hasGameList = false;
     bool scanned = false;
-    // With a game list: how many entries were added because the folder scan found ROMs the list does not cover.
-    std::size_t scannedExtra = 0;
     std::vector<ImportEntry> entries;
     // Media by ROM path (as written in the entry), for the metadata sources; only paths with at least one file are in it.
     std::unordered_map<std::string, std::vector<ImportMediaFile>> media;

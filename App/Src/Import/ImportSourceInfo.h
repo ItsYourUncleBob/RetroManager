@@ -27,6 +27,11 @@ struct ImportSourceInfo
     bool useForRoms = false;
     bool useForMetaData = false;
     bool useForBios = false;
+    bool gameListIsComplete = false;
+    bool skipEntriesWithoutDescription = false;
+    bool neverWriteIntoSource = false;
+    // Extra games (ROM hacks, homebrew): added not included, and matched with other games by ROM path only.
+    bool newGamesNotIncluded = false;
     std::string mediaSearchPattern;
     MetaDataListMode mode = MetaDataListMode::Include;
     // (SrcTag, DstTag) of the MetaDataMapEntry children, in order, as typed.

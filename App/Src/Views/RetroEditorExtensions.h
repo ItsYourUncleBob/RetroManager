@@ -21,6 +21,7 @@ class RetroAddSystemsDialog;
 class RetroImageBrowserHost;
 class RetroLegacyImportCommands;
 class RetroBulkCommands;
+class RetroChecksumCommands;
 class RetroGamesTablePanel;
 class RetroHelpCommands;
 class RetroMediaPanel;
@@ -79,6 +80,7 @@ public:
     RetroServiceCommands& Services() { return *m_services; }
     // The bulk curation commands (Include All, Order Alphabetically ...).
     RetroBulkCommands& Bulk() { return *m_bulk; }
+    RetroChecksumCommands& Checksums() { return *m_checksums; }
     // Import Legacy Project (File menu).
     RetroLegacyImportCommands& LegacyImport() { return *m_legacy; }
     // RetroManager Help and the About information (Help menu).
@@ -123,6 +125,7 @@ private:
     RetroAddSystemsDialog* m_dialog = nullptr;
     GenericData::Connection m_closed;
     std::unique_ptr<RetroServiceCommands> m_services;
+    std::unique_ptr<RetroChecksumCommands> m_checksums;
     std::unique_ptr<RetroBulkCommands> m_bulk;
     std::unique_ptr<RetroLegacyImportCommands> m_legacy;
     std::unique_ptr<RetroHelpCommands> m_help;

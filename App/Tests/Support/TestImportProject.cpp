@@ -31,8 +31,11 @@ constexpr const char* TableText = R"({"$format": "RetroManager.Systems", "$forma
  {"Id": "ps2", "CacheId": 18, "DisplayName": "PlayStation 2", "BiosListNames": ["PS2"], "Category": "Console", "Extensions": [".chd", ".cue", ".bin", ".m3u", ".iso"]},
  {"Id": "psx", "CacheId": 19, "DisplayName": "PlayStation", "Category": "Console", "Extensions": [".chd", ".cue", ".bin"]},
  {"Id": "gba", "CacheId": 23, "DisplayName": "Game Boy Advance", "BiosListNames": ["Nintendo Gameboy Advance"], "Category": "Handheld", "Extensions": [".gba", ".zip"]},
- {"Id": "mame", "CacheId": 9, "DisplayName": "MAME", "Category": "Arcade", "Extensions": [".zip"], "IsArcade": true, "UsesMameDeps": true},
- {"Id": "neogeo", "CacheId": 15, "DisplayName": "Neo Geo", "Category": "Arcade", "Extensions": [".zip"], "IsArcade": true, "UsesMameDeps": true}
+ {"Id": "mame", "CacheId": 9, "DisplayName": "MAME", "Category": "Arcade", "Extensions": [".zip", ".chd"], "IsArcade": true, "UsesMameDeps": true},
+ {"Id": "3do", "CacheId": 40, "DisplayName": "3DO", "Category": "Console", "Extensions": [".iso", ".chd", ".cue"]},
+ {"Id": "daphne", "CacheId": 41, "DisplayName": "Daphne", "Category": "Arcade", "Extensions": [".daphne", ".zip"]},
+ {"Id": "neogeo", "CacheId": 15, "DisplayName": "Neo Geo", "Category": "Arcade", "Extensions": [".zip"], "IsArcade": true, "UsesMameDeps": true},
+ {"Id": "fbneo", "CacheId": 28, "DisplayName": "Final Burn Neo", "Category": "Arcade", "Extensions": [".zip", ".7z"], "IsArcade": true, "UsesMameDeps": true}
 ]})";
 
 template <class T>

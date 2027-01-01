@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -43,7 +44,9 @@ struct ListFilterSnapshot
     // `{ScrapeCacheRoot}/LaunchBox`, or empty when the project names no scrape cache folder.
     std::filesystem::path launchBoxFolder;
     std::filesystem::path listFile;
+    // The games the filter decides about: not those of a source with NewGamesNotIncluded, which `leftAlone` counts.
     std::vector<ListFilterGameInfo> games;
+    std::size_t leftAlone = 0;
 };
 
 } // namespace RetroManager

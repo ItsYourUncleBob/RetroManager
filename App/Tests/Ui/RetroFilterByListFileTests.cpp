@@ -3,6 +3,7 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -215,6 +216,7 @@ TEST_CASE("The result dialog lists the counts, the unmatched entries and the low
     result.excluded = 33;
     result.maxGamesToKeep = 5;
     result.cutByLimit = 2;
+    result.leftAlone = 3;
     result.matched = 9;
     result.matchedByTitle = 9;
     result.unmatched = {"Imaginary Racer", "Phantom Quest"};
@@ -240,4 +242,5 @@ TEST_CASE("The result dialog lists the counts, the unmatched entries and the low
     }
     CHECK(limit);
     CHECK(counts);
+    CHECK(std::ranges::count(dialog->SummaryLines(), std::string("3 games of sources with NewGamesNotIncluded were left alone")) == 1);
 }

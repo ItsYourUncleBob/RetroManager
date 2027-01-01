@@ -116,8 +116,11 @@ private:
             m_entry.name.clear();
             m_entry.description.clear();
             m_entry.roms.clear();
+            m_entry.cloneOf.clear();
             if (const std::string* value = AttributeValue("name"))
                 m_entry.name = *value;
+            if (const std::string* value = AttributeValue("cloneof"))
+                m_entry.cloneOf = *value;
         }
         else if (name == "name" && parent == "header")
             StartCollect(Target::HeaderName, depth);

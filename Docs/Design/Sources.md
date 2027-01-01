@@ -47,14 +47,18 @@ scan at a list and remains for callers that want only that.
 - Where: `SystemFolderMap::DirectoryFor` (today the folder is named by the system id; the one place to change when other folder
   names must map to systems).
 - A file is a candidate when its last extension, lower-cased, is one of the system's extensions. The scan goes down at most four
-  levels of sub-folders.
+  levels of sub-folders. A folder `<name>.daphne` is a candidate too (a Daphne game is a folder), when the system lists
+  `.daphne`; it is not searched.
 - Skipped: names that start with a dot (this includes `.retromanager`), folders named `media`, `images`, `videos`, `manuals`,
   `snap`, `wheel`, `marquee` and `downloaded_*` (the old import's list, any case), `gamelist.xml`, symbolic links to folders, broken
   links.
-- Playlists: a candidate `.m3u` hides the files it names (paths relative to the playlist, any case); a candidate `.cue` hides the
-  files of its `FILE` lines. A playlist that is not in the system's list hides nothing.
+- Playlists: every `.m3u`, `.cue` and `.gdi` is read, whether or not the system lists its type (paths are relative to the
+  playlist, any case). A playlist is a candidate when its type is listed, or when it names a candidate (else its game would
+  be lost with its members; `.cue` and `.gdi` are decided before `.m3u`, which may name them). The candidates a candidate
+  playlist names are moved out of `roms` into `parts`. `playlistLinks` records every file any playlist names, of any type:
+  the file of exactly that spelling, else those that differ only in case, else the name as written.
 - Result: relative path, share path, size, modification time and default name (file name without extension), sorted by path
-  without regard to case; whether a `gamelist.xml` is there (the import then reads the list); warnings for what could not be read.
+  without regard to case; the parts and playlist links; whether a `gamelist.xml` is there (the import then reads the list); warnings for what could not be read.
 
 ## Hashing
 

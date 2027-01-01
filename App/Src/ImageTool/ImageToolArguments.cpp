@@ -40,6 +40,37 @@ bool NeedsImage(ImageToolCommand command)
     return command != ImageToolCommand::Help && command != ImageToolCommand::Version;
 }
 
+// The arguments of merge-plan (image, collection) and merge-apply (plan, image, collection).
+std::expected<ImageToolOptions, Error> MergeArguments(ImageToolOptions options, const std::string& name, const std::vector<std::string>& positional,
+                                                      bool haveTo)
+{
+    const bool planning = options.command == ImageToolCommand::MergePlan;
+    if (haveTo || options.flat || options.strip != 0 || options.raw || options.recursive || options.fromStdin || !options.fromListFile.empty()
+        || !options.include.empty() || !options.exclude.empty())
+        return std::unexpected(Error(std::format("an option that '{}' does not take (try 'help')", name)));
+    if (positional.size() != (planning ? 2u : 3u))
+    {
+        return std::unexpected(Error(std::format("'{}' takes {}", name, planning ? "the image and the collection folder"
+                                                                                  : "the plan, the image and the collection folder")));
+    }
+    if (planning)
+    {
+        if (options.dryRun)
+            return std::unexpected(Error("--dry-run is for 'merge-apply'"));
+        if (options.plan.empty())
+            return std::unexpected(Error("'merge-plan' needs --out <plan.csv>"));
+        options.image = positional[0];
+        options.collection = positional[1];
+        return options;
+    }
+    if (!options.plan.empty() || !options.lists.empty() || !options.systems.empty())
+        return std::unexpected(Error("--out, --lists and --system are for 'merge-plan'"));
+    options.plan = positional[0];
+    options.image = positional[1];
+    options.collection = positional[2];
+    return options;
+}
+
 } // namespace
 
 std::expected<ImageToolOptions, Error> ImageToolArguments::Parse(std::span<const std::string> arguments)
@@ -65,6 +96,10 @@ std::expected<ImageToolOptions, Error> ImageToolArguments::Parse(std::span<const
         options.command = ImageToolCommand::Extract;
     else if (name == "extract-tree")
         options.command = ImageToolCommand::ExtractTree;
+    else if (name == "merge-plan")
+        options.command = ImageToolCommand::MergePlan;
+    else if (name == "merge-apply")
+        options.command = ImageToolCommand::MergeApply;
     else
         return std::unexpected(Error(std::format("unknown command '{}' (try 'help')", name)));
 
@@ -97,6 +132,11 @@ std::expected<ImageToolOptions, Error> ImageToolArguments::Parse(std::span<const
             options.flat = true;
             continue;
         }
+        if (argument == "--dry-run")
+        {
+            options.dryRun = true;
+            continue;
+        }
         if (argument == "--raw")
         {
             options.raw = true;
@@ -111,7 +151,7 @@ std::expected<ImageToolOptions, Error> ImageToolArguments::Parse(std::span<const
         std::string value;
         bool missing = false;
         std::string_view matched;
-        for (const std::string_view candidate : {"--to", "--from-list", "--strip", "--include", "--exclude"})
+        for (const std::string_view candidate : {"--to", "--from-list", "--strip", "--include", "--exclude", "--out", "--lists", "--system"})
         {
             if (TakeValue(arguments, i, candidate, value, missing))
             {
@@ -145,12 +185,25 @@ std::expected<ImageToolOptions, Error> ImageToolArguments::Parse(std::span<const
         }
         else if (matched == "--include")
             options.include.push_back(value);
+        else if (matched == "--out")
+            options.plan = value;
+        else if (matched == "--lists")
+            options.lists = value;
+        else if (matched == "--system")
+            options.systems.push_back(value);
         else
             options.exclude.push_back(value);
     }
 
     if (!NeedsImage(options.command))
         return options;
+
+    if (options.command == ImageToolCommand::MergePlan || options.command == ImageToolCommand::MergeApply)
+        return MergeArguments(std::move(options), name, positional, haveTo);
+    if (!options.plan.empty() || !options.lists.empty() || !options.systems.empty())
+        return std::unexpected(Error(std::format("--out, --lists and --system are for 'merge-plan', not '{}'", name)));
+    if (options.dryRun)
+        return std::unexpected(Error("--dry-run is for 'merge-apply'"));
 
     if (positional.empty())
         return std::unexpected(Error(std::format("'{}' needs the image file as its first argument", name)));

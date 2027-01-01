@@ -412,7 +412,10 @@ TEST_CASE("ImageTool: list")
         CHECK(TestToolResult::Text(*empty, "type") == "file");
         CHECK(TestToolResult::Number(*empty, "size") == 0);
         // with and without the leading slash, with backslashes
-        CHECK(TestToolRun::Run({"list", fixture.imagePath, "roms"}).out == result.out);
+        // (without the elapsed time at the end, which differs from run to run)
+        const std::string bare = TestToolRun::Run({"list", fixture.imagePath, "roms"}).out;
+        REQUIRE(result.out.find("\"elapsedSeconds\"") != std::string::npos);
+        CHECK(bare.substr(0, bare.find("\"elapsedSeconds\"")) == result.out.substr(0, result.out.find("\"elapsedSeconds\"")));
         CHECK(TestToolRun::Run({"list", fixture.imagePath, "\\roms\\"}).out.size() > 0);
     }
 
@@ -1174,7 +1177,7 @@ TEST_CASE("ImageTool: help, version and usage errors")
 {
     const TestToolResult help = TestToolRun::Run({"help"});
     CHECK(help.code == 0);
-    for (const char* command : {"partitions", "list", "hash", "cat", "extract", "extract-tree", "--from-list", "--flat", "--strip", "--raw", "--quiet", "Exit codes"})
+    for (const char* command : {"partitions", "list", "hash", "cat", "extract", "extract-tree", "merge-plan", "merge-apply", "--dry-run", "--from-list", "--flat", "--strip", "--raw", "--quiet", "Exit codes"})
         CHECK(help.out.find(command) != std::string::npos);
     CHECK(help.out.find("D:\\Example\\batocera.img") != std::string::npos);
 

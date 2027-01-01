@@ -11,6 +11,8 @@ namespace RetroManager
 struct ImportApplyResult
 {
     std::size_t created = 0;
+    // Of the created games, those added not included (their source has NewGamesNotIncluded).
+    std::size_t createdNotIncluded = 0;
     // Games with at least one property changed, and the number of properties changed.
     std::size_t updated = 0;
     std::size_t propertiesChanged = 0;

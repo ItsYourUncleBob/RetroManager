@@ -17,6 +17,8 @@ enum class ImageToolCommand
     Cat,
     Extract,
     ExtractTree,
+    MergePlan,
+    MergeApply,
 };
 
 // The parsed command line (ImageToolArguments).
@@ -37,6 +39,12 @@ struct ImageToolOptions
     bool quiet = false;
     std::vector<std::string> include;
     std::vector<std::string> exclude;
+    // merge-plan and merge-apply: the collection folder; the plan file (--out, or the first argument of merge-apply).
+    std::string collection;
+    std::string plan;
+    std::string lists;
+    std::vector<std::string> systems;
+    bool dryRun = false;
 };
 
 } // namespace RetroManager

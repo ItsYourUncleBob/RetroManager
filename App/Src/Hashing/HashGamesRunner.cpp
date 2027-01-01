@@ -12,6 +12,7 @@
 #include "Hashing/RomHasher.h"
 #include "Hashing/RomIndexLocation.h"
 #include "Import/ImportSnapshotBuilder.h"
+#include "StringUtil.h"
 
 namespace RetroManager
 {
@@ -92,7 +93,8 @@ void HashGamesRunner::Start()
             const auto* game = dynamic_cast<const RetroGame*>(gameChild.get());
             if (game == nullptr || game->RomPath().empty())
                 continue;
-            if (!game->Crc32().empty() && !game->Md5().empty() && !game->Sha1().empty())
+            // MD5 is enough to identify a game: a file whose MD5 is known is not read again.
+            if (!game->Md5().empty())
                 continue;
             std::size_t sourceIndex = m_sources.size();
             for (std::size_t i = 0; i < m_sources.size(); ++i)
@@ -102,6 +104,11 @@ void HashGamesRunner::Start()
             }
             if (sourceIndex == m_sources.size())
                 continue; // the ROM does not come from a source
+            if (StringUtil::ToLowerAscii(game->RomPath()).ends_with(".m3u"))
+            {
+                ++m_result.playlistsSkipped; // the hash of the small text file identifies nothing
+                continue;
+            }
             bySource[sourceIndex].push_back(HashGameItem{game->Id(), sourceIndex, system->Name(), game->RomPath(), false});
             ++m_result.gamesWanted;
         }
@@ -160,10 +167,11 @@ void HashGamesRunner::OnPrepareDone()
         return;
     }
     const std::filesystem::path projectFolder = m_document.Path().parent_path();
-    const RomIndexLocation location(m_request.mayWriteIntoSource);
     for (auto& run : m_runs)
     {
         const ImportSourceInfo& info = m_sources[run->sourceIndex];
+        // A source marked NeverWriteIntoSource is not even probed (the probe creates a file).
+        const RomIndexLocation location(m_request.mayWriteIntoSource && !info.neverWriteIntoSource);
         const std::string id = info.id.ToString();
         const RomIndexLocation::Choice choice = info.isImage ? location.ForImageSource(projectFolder, id) : location.ForFolderSource(info.location, projectFolder, id);
         std::string warning;

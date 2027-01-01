@@ -29,6 +29,8 @@ struct ImportResult
     std::size_t relinked = 0;
     std::size_t skippedEntries = 0;
     std::size_t lowerPriorityEntries = 0;
+    // Additional files not imported and unsure games imported, per reason.
+    std::vector<GameFileTally> fileTallies;
     std::size_t idsSet = 0;
     std::size_t idsUnmatched = 0;
     std::size_t gamesLooked = 0;

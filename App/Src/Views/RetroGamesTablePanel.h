@@ -23,7 +23,7 @@ class GDSelection;
 namespace RetroManager
 {
 
-// The "Games" panel: the games of the selected system as a table with the columns Name, Included, Ranking, Rating, Dump, Region and ROM
+// The "Games" panel: the games of the selected system as a table with the columns Name, Included, Ranking, Rating, Dump, Region, Source and ROM
 // (RetroGamesTableModel). It sits next to the library's Table panel, which shows every property of a game (about seventy columns).
 //
 // - The system is the selected system, or the system of the selected game; a selection of anything else leaves the table as it is.

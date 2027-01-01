@@ -5,6 +5,7 @@
 #include <format>
 
 #include "DDProperty.h"
+#include "Data/Games/RetroFilesSource.h"
 #include "Data/Games/RetroGame.h"
 #include "Data/Games/RetroSystem.h"
 #include "GDDocument.h"
@@ -161,6 +162,9 @@ void RetroGamesTableModel::ApplySort()
         case RegionColumn:
             key.text = StringUtil::ToLowerUnicode(game.Region());
             break;
+        case SourceColumn:
+            key.text = StringUtil::ToLowerUnicode(SourceText(game));
+            break;
         case RomColumn:
             key.text = StringUtil::ToLowerUnicode(game.RomPath());
             break;
@@ -194,6 +198,13 @@ void RetroGamesTableModel::ApplySort()
     for (const std::size_t index : order)
         sorted.push_back(m_rows[index]);
     m_rows = std::move(sorted);
+}
+
+// Looked up by id: a source that was removed from the project is still alive in the undo stack, and the reference still points to it.
+std::string RetroGamesTableModel::SourceText(const RetroGame& game) const
+{
+    const auto* source = m_document != nullptr ? dynamic_cast<const RetroFilesSource*>(m_document->Find(game.SourceForRomRef().id)) : nullptr;
+    return source != nullptr ? source->Name() : std::string();
 }
 
 RetroGame* RetroGamesTableModel::GameAt(int row) const
@@ -256,6 +267,10 @@ GDETableColumn RetroGamesTableModel::Column(int column) const
         info.title = "Region";
         info.preferredWidth = 70.0f;
         break;
+    case SourceColumn:
+        info.title = "Source";
+        info.preferredWidth = 120.0f;
+        break;
     case RomColumn:
         info.title = "ROM";
         info.preferredWidth = 260.0f;
@@ -285,6 +300,8 @@ std::string RetroGamesTableModel::CellText(int row, int column) const
         return DumpText(game->DumpStatus());
     case RegionColumn:
         return game->Region();
+    case SourceColumn:
+        return SourceText(*game);
     case RomColumn:
         return game->RomPath();
     default:
@@ -325,7 +342,11 @@ void RetroGamesTableModel::OnPropertyChanged(GDObject& object, const DDProperty&
     }
     const auto found = m_rowOf.find(&object);
     if (found == m_rowOf.end())
+    {
+        if (property.Name() == "Name" && dynamic_cast<const RetroFilesSource*>(&object) != nullptr)
+            RepaintRows();
         return;
+    }
     if (property.Name() == "Name" && !m_searchLower.empty() && !Passes(*m_rows[static_cast<std::size_t>(found->second)]))
     {
         MarkDirty();
@@ -340,6 +361,8 @@ void RetroGamesTableModel::OnObjectAdded(GDObject& object)
 {
     if (m_system != nullptr && object.Owner() == m_system)
         MarkDirty();
+    else if (dynamic_cast<const RetroFilesSource*>(&object) != nullptr)
+        RepaintRows(); // an undone removal: its name shows again
 }
 
 void RetroGamesTableModel::OnObjectRemoving(GDObject& object)
@@ -355,6 +378,11 @@ void RetroGamesTableModel::OnObjectRemoving(GDObject& object)
             return;
         }
     }
+    if (dynamic_cast<const RetroFilesSource*>(&object) != nullptr)
+    {
+        RepaintRows(); // painted after it is gone: the cells are read then
+        return;
+    }
     // A game goes: its row goes now (the pointer would dangle), the others keep their places and the rest of the rows is not collected again.
     const auto found = m_rowOf.find(&object);
     if (found == m_rowOf.end())
@@ -368,6 +396,12 @@ void RetroGamesTableModel::OnObjectRemoving(GDObject& object)
     RowsRemoved.Emit(row, 1);
     --m_busy;
     LabelChanged.Emit();
+}
+
+void RetroGamesTableModel::RepaintRows()
+{
+    if (!m_dirty && !m_rows.empty())
+        RowsChanged.Emit(0, static_cast<int>(m_rows.size()));
 }
 
 void RetroGamesTableModel::OnChildrenReordered(GDItem& parent)

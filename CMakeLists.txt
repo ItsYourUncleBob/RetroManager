@@ -77,6 +77,15 @@ file(GLOB_RECURSE RetroCoreSources CONFIGURE_DEPENDS
 list(FILTER RetroCoreSources EXCLUDE REGEX "/App/Src/ImageTool/Main[.]cpp$")
 add_library(RetroManagerCore STATIC ${RetroCoreSources})
 target_include_directories(RetroManagerCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/App/Src)
+
+# The system table is also built into the library (Systems/EmbeddedSystemTable), for a program that is copied without its assets. The
+# bytes of Systems.json are written into a generated file at configure time; a change to the table configures again.
+set(RetroSystemsJson "${CMAKE_CURRENT_SOURCE_DIR}/App/Assets/Data/Systems.json")
+file(READ "${RetroSystemsJson}" RetroSystemsHex HEX)
+string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," RetroSystemsBytes "${RetroSystemsHex}")
+file(CONFIGURE OUTPUT "${PROJECT_BINARY_DIR}/Generated/EmbeddedSystems.inc" CONTENT "@RetroSystemsBytes@\n" @ONLY)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${RetroSystemsJson}")
+target_include_directories(RetroManagerCore PRIVATE "${PROJECT_BINARY_DIR}/Generated")
 target_link_libraries(RetroManagerCore PUBLIC GDSerialization GDFormats GDNet PRIVATE GDWarnings)
 
 # RetroImageTool: a console program that reads a disk image in place (App/Src/ImageTool, Docs/Design/ImageTool.md). No UI, no SDL. Built

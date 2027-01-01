@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "Import/GameFileTally.h"
 #include "Import/ImportCommandKind.h"
 #include "Import/ImportGameValues.h"
 #include "Import/ImportProblem.h"
@@ -27,6 +28,8 @@ struct ImportGameCreate
     ImportGameValues values;
     // Why: which source listed it and why nothing in the project matched.
     std::string reason;
+    // False for a game of a source with NewGamesNotIncluded.
+    bool isIncluded = true;
 };
 
 // An existing game that changes.
@@ -64,6 +67,8 @@ struct ImportPlan
     std::size_t relinked = 0;
     std::size_t skippedEntries = 0;
     std::size_t lowerPriorityEntries = 0;
+    // Additional files that were not imported, and games imported as unsure, one tally per reason (GameFileClassifier).
+    std::vector<GameFileTally> fileTallies;
     // Import Game IDs: the ids set, and entries with an id that no game has.
     std::size_t idsSet = 0;
     std::size_t idsUnmatched = 0;

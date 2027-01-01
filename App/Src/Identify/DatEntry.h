@@ -13,6 +13,7 @@ struct DatEntry
 {
     std::string name;
     std::string description;
+    std::string cloneOf;
     std::vector<DatRom> roms;
 };
 

@@ -3,6 +3,7 @@
 #include <format>
 #include <set>
 
+#include "Bios/MameDependencyReader.h"
 #include "GameLists/GameListReader.h"
 #include "Import/ImportMediaResolver.h"
 #include "Import/ImportScanMerge.h"
@@ -75,6 +76,7 @@ ImportListRead ImportReader::ReadList(const ImportSnapshot& snapshot, const Impo
         for (const GameListProblem& problem : list->problems)
             AddProblem(read, info, system, std::format("game list entry {} ({}): {}", problem.entryIndex + 1, problem.romPath, problem.message));
     }
+    std::vector<RomPlaylistLink> playlistLinks;
     // A source that supplies ROMs is scanned whether or not it has a list: a list (a stock one names a single game) says what it knows,
     // and every other ROM file of the folder is a game too. A source read for metadata only is never scanned.
     if (SuppliesEntries(snapshot, info))
@@ -102,9 +104,8 @@ ImportListRead ImportReader::ReadList(const ImportSnapshot& snapshot, const Impo
             {
                 read.found = read.found || scan->directoryExists;
                 read.scanned = true;
-                const std::size_t added = ImportScanMerge::AddUncovered(read, *scan);
-                if (hasList)
-                    read.scannedExtra = added;
+                ImportScanMerge::AddUncovered(read, *scan);
+                playlistLinks = std::move(scan->playlistLinks);
                 for (const std::string& warning : scan->warnings)
                     AddProblem(read, info, system, warning);
             }
@@ -112,6 +113,8 @@ ImportListRead ImportReader::ReadList(const ImportSnapshot& snapshot, const Impo
     }
     if (!hasList && !read.scanned)
         return read;
+    if (SuppliesEntries(snapshot, info))
+        ImportScanMerge::MarkParts(read, playlistLinks, system.info.isArcade || system.info.usesMameDeps);
 
     // Media of a metadata source that has no search pattern: the paths its entries record.
     if (info.SuppliesMetaData() && info.mediaSearchPattern.empty() && read.hasGameList)
@@ -189,7 +192,8 @@ std::vector<ImportRelinkAnswer> ImportReader::FindRelinks(const ImportSnapshot& 
             break;
         for (std::size_t s = 0; s < sources.Count(); ++s)
         {
-            if (!sources.Info(s).SuppliesGames())
+            // A file of the same base name in a source of extra games is another game (a hack is named like its original).
+            if (!sources.Info(s).SuppliesGames() || sources.Info(s).newGamesNotIncluded)
                 continue;
             const std::shared_ptr<const FileSource> source = sources.Get(s);
             if (!source)
@@ -211,6 +215,35 @@ std::vector<ImportRelinkAnswer> ImportReader::FindRelinks(const ImportSnapshot& 
         }
     }
     return answers;
+}
+
+bool ImportReader::ImportsArcadeSets(const ImportSnapshot& snapshot, const ImportReadData& data)
+{
+    if (snapshot.kind != ImportCommandKind::ImportData && snapshot.kind != ImportCommandKind::ImportNewGames)
+        return false;
+    for (std::size_t s = 0; s < snapshot.systems.size(); ++s)
+    {
+        if (!snapshot.systems[s].info.usesMameDeps)
+            continue;
+        for (std::size_t r = 0; r < snapshot.sources.size(); ++r)
+        {
+            if (snapshot.sources[r].SuppliesGames() && data.lists[s][r].found)
+                return true;
+        }
+    }
+    return false;
+}
+
+void ImportReader::ReadMame(const ImportSnapshot& snapshot, ImportReadData& data, const std::atomic<bool>* cancel)
+{
+    if (snapshot.mameListXml.empty() || (cancel != nullptr && cancel->load()) || !ImportsArcadeSets(snapshot, data))
+        return;
+    std::expected<std::shared_ptr<const MameDependencies>, GenericData::Error> read = MameDependencyReader::ReadCached(snapshot.mameListXml, cancel);
+    if (read)
+        data.mame = std::move(*read);
+    else if (cancel == nullptr || !cancel->load())
+        data.problems.push_back(ImportProblem{{}, {}, std::format("the MAME list '{}' cannot be used ({}), so BIOS, device and parent sets are not recognised by it",
+                                                                  snapshot.mameListXml.generic_string(), read.error().ToString())});
 }
 
 ImportReadData ImportReader::ReadAll(const ImportSnapshot& snapshot, const ImportSourceSet& sources, const std::atomic<bool>* cancel)
@@ -248,6 +281,7 @@ ImportReadData ImportReader::ReadAll(const ImportSnapshot& snapshot, const Impor
         }
     }
     data.problems = sources.Problems();
+    ReadMame(snapshot, data, cancel);
     return data;
 }
 

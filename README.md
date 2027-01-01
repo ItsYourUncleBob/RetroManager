@@ -69,7 +69,9 @@ in the Output panel.
 tree: a folder with ROMs, game lists and media, or a disk image file of a Batocera share. Mark what each source
 supplies (ROMs, metadata, BIOS) in its properties, then `Collection > Import Data` (or `Import New Games`,
 `Prune Missing Games`, `Update Metadata` in the context menu of a system). A ROM folder is scanned beside its game
-list, so games the list does not name are imported too.
+list, so games the list does not name are imported too. For a folder of ROM hacks or homebrew, add it as a further
+source below your collection and switch on its `NewGamesNotIncluded`: its games arrive not included, for you to tick
+the ones you want, and importing and list filtering do not mix them up with the originals.
 
 **Browsing an image** (`Docs/Design/ImageBrowser.md`). `Collection > Browse Image...` (or right-click an image
 source) opens the image: partitions, files, search, preview, and Export File... / Export Directory... to a folder
@@ -94,13 +96,14 @@ writes a line per system to the Output panel ("snes: 412 excluded, 316 kept"). E
 threshold, its keep list of companies and the unrated switch from `Tools > Options...` (page Retro Manager).
 
 **The Games tab**, next to Table, History and Output, lists the games of the selected system with the columns Name,
-Included, Ranking, Rating, Dump, Region and ROM: click a header to sort (the project is not changed); Space, Return
+Included, Ranking, Rating, Dump, Region, Source and ROM: click a header to sort (the project is not changed); Space, Return
 on the Included cell, a double-click or the context menu toggles Included on the selected rows.
 
 **RetroImageTool** (`Docs/Design/ImageTool.md`) is a console program that reads a disk image in place, read only, without
 mounting or copying it: `partitions`, `list`, `hash`, `cat`, `extract` and `extract-tree` (named files, or a folder with include
-and exclude patterns), with JSON lines on standard output, for scripts and agents. It is built with every preset; for one file
-that needs no runtime installed, build the static preset and copy the exe:
+and exclude patterns), with JSON lines on standard output, for scripts and agents. `merge-plan` and `merge-apply` add the games of
+an image that a collection does not have: first a CSV plan to review, then a copy that overwrites nothing. It is built with every
+preset; for one file that needs no runtime installed, build the static preset and copy the exe:
 
 ```
 Tools\Build.ps1 -Preset Win64-Release-Static

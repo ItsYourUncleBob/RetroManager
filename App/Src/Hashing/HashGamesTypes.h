@@ -25,7 +25,7 @@ struct HashGamesResult
     bool cancelled = false;
     bool failed = false;
     std::string error;
-    // Games that had a ROM in a source and a hash missing, files hashed now, files answered by the ROM index, files that failed.
+    // Games that had a ROM in a source and no MD5, files hashed now, files answered by the ROM index, files that failed.
     std::size_t gamesWanted = 0;
     std::size_t filesHashed = 0;
     std::size_t filesFromIndex = 0;
@@ -35,6 +35,8 @@ struct HashGamesResult
     std::size_t valuesSet = 0;
     // Hashes not written because the project changed meanwhile.
     std::size_t skipped = 0;
+    // Games without an MD5 whose ROM is a playlist (.m3u): it is not hashed.
+    std::size_t playlistsSkipped = 0;
     std::vector<ImportProblem> problems;
 
     [[nodiscard]] std::string SummaryText() const;
